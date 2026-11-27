@@ -21,8 +21,8 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 1. New project → import the repository → **Root Directory `apps/web`** (leave "Include files outside
    the root directory" on: the site imports `packages/core`).
 2. Framework preset Next.js. Build and install commands: defaults.
-3. Region: `vercel.json` pins functions to `sin1` (Singapore), the closest region to Sri Lanka. If the
-   Supabase project is in Mumbai (`ap-south-1`), `bom1` is the better match. Keep functions and
+3. Region: `vercel.json` pins functions to `bom1` (Mumbai), the closest region to Sri Lanka and the same
+   region as the Supabase project (`ap-south-1`). Keep functions and
    database in the same region.
 4. Environment variables: everything in `.env.example`. `SUPABASE_SERVICE_ROLE_KEY`,
    `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `LICENCE_SIGNING_KEY` are secrets: set them for

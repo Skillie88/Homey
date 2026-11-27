@@ -44,7 +44,20 @@
     "cloud_title": "Cloud (paid)",
     "cloud_text": "Automatic daily backup, several phones kept in step, staff accounts, and bookings read from forwarded e-mails.",
     "responsibility_title": "Please know this about the free version",
-    "responsibility_text": "With the free version your data exists only on your phone. We have no copy and cannot bring it back if the phone is lost or broken. You are responsible for the phone, for backups and for the guest details you keep."
+    "responsibility_text": "With the free version your data exists only on your phone. We have no copy and cannot bring it back if the phone is lost or broken. You are responsible for the phone, for backups and for the guest details you keep.",
+    "screens_title": "See it on the phone",
+    "shot_today": "Today: who arrives, who stays, who still owes",
+    "shot_extras": "Add breakfast or water to the bill in two taps",
+    "shot_checkout": "Checkout in rupees, dollars or euros at today's rate",
+    "shot_receipt": "Receipt by WhatsApp, in the guest's language",
+    "shot_dashboard": "Earned and received, side by side",
+    "how_title": "How it works",
+    "step1_title": "1. Set up in three minutes",
+    "step1_text": "Name, rooms with their price, the extras you sell and the cash in your drawer.",
+    "step2_title": "2. Use it during the day",
+    "step2_text": "Add bookings, check guests in, tap extras onto the bill, write down costs when you pay them.",
+    "step3_title": "3. Look at the month",
+    "step3_text": "See what you earned, what came in, what is still owed and what is left after costs."
   },
   "download": {
     "title": "Download for Android",

@@ -13,6 +13,18 @@ export default async function Home({ params }: { params: LangParams }) {
     [h.f_platform_title, h.f_platform_text],
     [h.f_trust_title, h.f_trust_text],
   ];
+  const shots: Array<[string, string]> = [
+    ['today', h.shot_today],
+    ['extras', h.shot_extras],
+    ['checkout', h.shot_checkout],
+    ['receipt', h.shot_receipt],
+    ['dashboard', h.shot_dashboard],
+  ];
+  const steps: Array<[string, string]> = [
+    [h.step1_title, h.step1_text],
+    [h.step2_title, h.step2_text],
+    [h.step3_title, h.step3_text],
+  ];
   return (
     <>
       <section className="hero">
@@ -42,6 +54,27 @@ export default async function Home({ params }: { params: LangParams }) {
           <h3>{h.left_title}</h3>
           <p>{h.left_text}</p>
         </div>
+      </div>
+
+      <h2>{h.screens_title}</h2>
+      <div className="shots">
+        {shots.map(([name, caption]) => (
+          <figure className="shot" key={name}>
+            {/* Real screens of the app (English), captured from the same code that runs on the phone. */}
+            <img src={`/screens/${name}.png`} alt={caption} width={390} height={760} loading="lazy" decoding="async" />
+            <figcaption>{caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+
+      <h2>{h.how_title}</h2>
+      <div className="grid">
+        {steps.map(([title, text]) => (
+          <div className="card" key={title}>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </div>
+        ))}
       </div>
 
       <h2>{h.for_title}</h2>

@@ -48,7 +48,17 @@ Facts as of 27 Nov 2026, from developer.android.com:
   unless the user goes through the "advanced" flow (developer options, 24-hour wait). In-app updates
   are checked the same way as first installs.
 
-Steps (only you can do them – they need your identity documents):
+**You already have a Google Play developer account.** That account has been through Google's identity
+check, so step 1 below is done: Play developers register packages they distribute outside Play from
+the Play Console instead of opening a separate Android Developer Console account. Check the
+"Android developer verification" page in your Play Console for the exact menu; the package
+registration in steps 2–4 still has to be done once for this app.
+
+It also means publishing on Google Play as a second channel is open to you (Play needs an `.aab`
+bundle and uses Play App Signing; say so and the release workflow gets a bundle job). The website APK
+and in-app updater stay as specified.
+
+Steps (only you can do them – they need your account):
 
 1. Create an account in the **Android Developer Console** (not Play Console) – *full distribution*,
    one-time USD 25.
