@@ -38,6 +38,13 @@ export function divRound(n: bigint, d: bigint): bigint {
   return neg ? -q : q;
 }
 
+/** 10^n as a BigInt, without the `**` operator (some JS toolchains rewrite it to Math.pow, which rejects BigInt). */
+function pow10(n: number): bigint {
+  let out = 1n;
+  for (let i = 0; i < n; i++) out *= 10n;
+  return out;
+}
+
 /** round(a * b / c) with exact integer arithmetic. */
 export function mulDiv(a: number, b: number, c: number): number {
   return Number(divRound(BigInt(a) * BigInt(b), BigInt(c)));
@@ -51,8 +58,8 @@ export function toBase(minor: number, currency: string, rateE6: number): number 
   const shift = exponent(BASE_CURRENCY) - exponent(currency);
   const scaled = BigInt(minor) * BigInt(rateE6);
   const denom = BigInt(RATE_SCALE);
-  if (shift >= 0) return Number(divRound(scaled * 10n ** BigInt(shift), denom));
-  return Number(divRound(scaled, denom * 10n ** BigInt(-shift)));
+  if (shift >= 0) return Number(divRound(scaled * pow10(shift), denom));
+  return Number(divRound(scaled, denom * pow10(-shift)));
 }
 
 /** Convert LKR minor units to `currency` minor units at `rateE6`. */
@@ -63,8 +70,8 @@ export function fromBase(baseMinor: number, currency: string, rateE6: number): n
   const shift = exponent(BASE_CURRENCY) - exponent(currency);
   const num = BigInt(baseMinor) * BigInt(RATE_SCALE);
   const denom = BigInt(rateE6);
-  if (shift >= 0) return Number(divRound(num, denom * 10n ** BigInt(shift)));
-  return Number(divRound(num * 10n ** BigInt(-shift), denom));
+  if (shift >= 0) return Number(divRound(num, denom * pow10(shift)));
+  return Number(divRound(num * pow10(-shift), denom));
 }
 
 /** 300.25 -> 300250000 */
@@ -87,7 +94,7 @@ export function parseAmount(input: string, currency: string): number | null {
   const [whole = '0', frac = ''] = cleaned.replace('-', '').split('.');
   const fracPadded = (frac + '0'.repeat(exp)).slice(0, exp);
   const roundUp = frac.length > exp && Number(frac[exp]) >= 5 ? 1 : 0;
-  const minor = Number(BigInt(whole || '0') * 10n ** BigInt(exp) + BigInt(fracPadded || '0')) + roundUp;
+  const minor = Number(BigInt(whole || '0') * pow10(exp) + BigInt(fracPadded || '0')) + roundUp;
   return neg ? -minor : minor;
 }
 
