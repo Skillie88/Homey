@@ -198,7 +198,8 @@ export interface Choice<T extends string> {
 }
 
 /** Single-choice chips that wrap onto several lines when labels are long. */
-export function Chips<T extends string>({ value, options, onChange, label, testID }: { value: T | null; options: Choice<T>[]; onChange(v: T): void; label?: string; testID?: string }) {
+/** `T` is taken from `value` / `onChange`, so a union-typed state setter can be passed directly. */
+export function Chips<T extends string>({ value, options, onChange, label, testID }: { value: T | null; options: Choice<NoInfer<T>>[]; onChange(v: T): void; label?: string; testID?: string }) {
   return (
     <View style={{ gap: 4 }}>
       {label ? <Txt variant="label">{label}</Txt> : null}

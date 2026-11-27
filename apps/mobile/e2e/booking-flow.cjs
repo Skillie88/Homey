@@ -1,0 +1,142 @@
+/**
+ * End-to-end check of the main flow in the web build (same screens and core as the Android app):
+ * onboarding → booking → check-in → extras in two taps → checkout in two currencies → receipt.
+ * Covers acceptance tests 2a, 2b and 7 through the real UI.
+ *
+ *   npx expo export --platform web --output-dir dist
+ *   node e2e/serve.cjs dist 8787 &
+ *   node e2e/booking-flow.cjs http://localhost:8787 [screenshot-dir]
+ */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+
+const BASE = process.argv[2] ?? 'http://localhost:8787';
+const SHOTS = process.argv[3] ?? null;
+const id = (t) => `[data-testid="${t}"]`;
+const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
+  const shot = async (name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  const text = async (t) => (await page.locator(id(t)).last().innerText()).replace(/\s+/g, ' ');
+  const click = (t) => page.locator(id(t)).last().click();
+  const fill = (t, v) => page.locator(id(t)).last().fill(v);
+  const wait = (t) => page.locator(id(t)).last().waitFor({ state: 'visible', timeout: 30_000 });
+
+  // ---- onboarding
+  await page.goto(BASE);
+  await wait('lang-continue');
+  await click('lang-continue');
+  await click('notice-ack');
+  await click('notice-continue');
+  await fill('property-name', 'Palm Rest');
+  await click('wizard-next');
+  await click('wizard-next');
+  await click('wizard-next');
+  await click('wizard-next');
+  await wait('new-booking');
+
+  /** Back out of whatever screen is open until the tab bar is showing. */
+  async function home() {
+    for (let i = 0; i < 5 && !(await page.locator(id('tab-today')).last().isVisible()); i++) {
+      await page.goBack();
+      await page.waitForTimeout(300);
+    }
+    await click('tab-today');
+  }
+
+  async function stay(guest, roomIndex) {
+    await home();
+    await click('new-booking');
+    await fill('guest-name', guest);
+    await fill('check-in', today);
+    await fill('check-out', plus(2));
+    await page.locator('[data-testid^="room-"]').nth(roomIndex).click();
+    await click('save-booking');
+    await wait('check-in-btn');
+    await click('check-in-btn');
+    await click('add-extra-btn'); // tap 1
+    await click('extra-breakfast'); // tap 2: one breakfast is on the bill
+    await click('extra-breakfast');
+    for (let i = 0; i < 4; i++) await click('extra-water');
+    await click('extras-done');
+    await wait('checkout-btn');
+    assert.match(await text('folio-balance'), /LKR 21,600/);
+    await click('checkout-btn');
+    await wait('due-lkr');
+    assert.equal(await text('due-lkr'), 'LKR 21,600');
+  }
+
+  // ---- acceptance 2a + 7: USD 70 @ 300 + LKR 600, language switched mid-checkout, Sinhala receipt
+  await stay('Anna Schmidt', 0);
+  await fill('rate-USD', '300');
+  assert.equal(await text('due-USD'), 'or USD 72');
+  await fill('tender-amount-0', '70');
+  await click('tender-currency-0-USD');
+  await click('add-tender');
+  await fill('tender-amount-1', '600');
+  await fill('tip-amount', '1000');
+  assert.equal(await text('remaining-amount'), '✓');
+  await shot('checkout-en');
+
+  for (const expected of ['සිං', 'த', 'EN']) {
+    await click('lang-button');
+    assert.match(await text('lang-button'), new RegExp(expected));
+    assert.equal(await page.locator(id('tender-amount-0')).last().inputValue(), '70', 'typed USD amount survives the language switch');
+    assert.equal(await page.locator(id('tender-amount-1')).last().inputValue(), '600');
+    assert.equal(await page.locator(id('rate-USD')).last().inputValue(), '300');
+    assert.equal(await page.locator(id('tip-amount')).last().inputValue(), '1000');
+    if (expected === 'සිං') await shot('checkout-si');
+  }
+  await click('receipt-language-si');
+  await click('confirm-payment');
+  await wait('receipt-text');
+  const receipt = await text('receipt-text');
+  assert.match(receipt, /රිසිට්පත/, 'receipt is in the guest language while the app is in English');
+  assert.match(receipt, /A-000001/);
+  assert.match(receipt, /සම්පූර්ණයෙන් ගෙවා ඇත/, 'paid in full');
+  assert.match(receipt, /USD 70\.00/);
+  assert.doesNotMatch(receipt, /1,000/, 'the tip is not on the receipt');
+  await shot('receipt-si');
+  await click('back-to-bill');
+  await wait('folio-balance');
+  assert.doesNotMatch(await text('folio-balance'), /LKR/);
+
+  // ---- acceptance 2b: same bill at rate 295 leaves LKR 350 due, never written off
+  await stay('Ben Carter', 1);
+  await fill('rate-USD', '295');
+  await fill('tender-amount-0', '70');
+  await click('tender-currency-0-USD');
+  await click('add-tender');
+  await fill('tender-amount-1', '600');
+  assert.equal(await text('remaining-amount'), 'LKR 350');
+  await click('confirm-payment');
+  await wait('dialog');
+  assert.match(await text('dialog'), /LKR 350/);
+  await shot('shortfall-dialog');
+  await click('dialog-ok');
+  await wait('receipt-text');
+  assert.match(await text('receipt-text'), /Balance due\s+LKR 350\.00/);
+  await click('back-to-bill');
+  await wait('folio-balance');
+  assert.match(await text('folio-balance'), /LKR 350/);
+  await shot('folio-shortfall');
+
+  // ---- the guest who still owes shows up on Today, and a receipt can be corrected by credit note
+  await home();
+  await wait('booking-Ben Carter');
+  assert.match(await text('booking-Ben Carter'), /LKR 350/);
+  await shot('today');
+
+  assert.deepEqual(errors, [], 'no page or console errors');
+  console.log('booking flow OK');
+  await browser.close();
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -1,0 +1,227 @@
+import {
+  BASE_CURRENCY,
+  type GuestRow,
+  addDays,
+  addGuest,
+  createBooking,
+  diffDays,
+  findOverlaps,
+  findRepeatGuest,
+  guestStayCount,
+  isDate,
+  lastBooking,
+  listChannels,
+  listRooms,
+  rateFor,
+  receiveDeposit,
+  searchGuests,
+  type PayMethod,
+  type PaymentModel,
+} from '@homey/core';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+
+import { useAction, useCtx, useQuery, useT } from '@/lib/app';
+import { Banner, Btn, Card, Chips, DateField, Field, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
+import { confirm } from '@/ui/dialogs';
+
+const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
+
+export default function NewBooking() {
+  const t = useT();
+  const ctx = useCtx();
+  const act = useAction();
+  const params = useLocalSearchParams<{ room?: string; date?: string }>();
+  const rooms = useQuery((c) => listRooms(c));
+  const channels = useQuery((c) => listChannels(c));
+
+  const [guest, setGuest] = useState<GuestRow | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [country, setCountry] = useState('');
+  const [checkIn, setCheckIn] = useState(params.date && isDate(params.date) ? params.date : ctx.today());
+  const [checkOut, setCheckOut] = useState(addDays(params.date && isDate(params.date) ? params.date : ctx.today(), 1));
+  const [roomId, setRoomId] = useState<string | null>(params.room ?? rooms[0]?.id ?? null);
+  const [rate, setRate] = useState('');
+  const [rateTouched, setRateTouched] = useState(false);
+  const [currency, setCurrency] = useState<string>(BASE_CURRENCY);
+  const [adults, setAdults] = useState('2');
+  const [channelId, setChannelId] = useState<string | null>(channels[0]?.id ?? null);
+  const [ref, setRef] = useState('');
+  const [commission, setCommission] = useState('');
+  const [model, setModel] = useState<PaymentModel>('pay_at_property');
+  const [deposit, setDeposit] = useState('');
+  const [depositCurrency, setDepositCurrency] = useState<string>(BASE_CURRENCY);
+  const [depositMethod, setDepositMethod] = useState<PayMethod>('cash');
+  const [notes, setNotes] = useState('');
+
+  const channel = channels.find((c) => c.id === channelId);
+  const isOta = channel?.kind === 'ota';
+  const nights = isDate(checkIn) && isDate(checkOut) ? diffDays(checkIn, checkOut) : 0;
+
+  // Prefill the price from the seasonal / base rate until the user types their own.
+  useEffect(() => {
+    if (!roomId || rateTouched || !isDate(checkIn)) return;
+    const r = rateFor(ctx, roomId, checkIn);
+    setRate(String(r.rateMinor / 100));
+    setCurrency(r.currency);
+  }, [ctx, roomId, checkIn, rateTouched]);
+
+  useEffect(() => {
+    if (!channel) return;
+    setCommission(channel.default_commission_bps ? String(channel.default_commission_bps / 100) : '');
+    setModel(channel.default_payment_model);
+  }, [channel]);
+
+  const matches = useQuery((c) => (name.trim().length >= 2 && !guest ? searchGuests(c, name, 4) : []), [name, guest]);
+  const repeat = useQuery((c) => (!guest && (phone.replace(/\D/g, '').length >= 7 || (name.trim() && country.trim())) ? findRepeatGuest(c, { name, phone, country }) : null), [name, phone, country, guest]);
+  const repeatStays = useQuery((c) => (repeat ? guestStayCount(c, repeat.id) : 0), [repeat]);
+  const overlaps = useQuery((c) => (roomId && nights > 0 ? findOverlaps(c, roomId, checkIn, checkOut) : []), [roomId, checkIn, checkOut, nights]);
+  const rateMinor = amountOf(rate, currency) ?? 0;
+  const total = useMemo(() => rateMinor * Math.max(nights, 0), [rateMinor, nights]);
+
+  const pickGuest = (g: GuestRow) => {
+    setGuest(g);
+    setName(g.name);
+    setPhone(g.phone ?? '');
+    setCountry(g.country ?? '');
+  };
+
+  const sameAsLast = () => {
+    const last = lastBooking(ctx);
+    if (!last) return;
+    setRoomId(last.room_id);
+    setChannelId(last.channel_id);
+    setRate(String(last.rate_minor / 100));
+    setCurrency(last.currency);
+    setRateTouched(true);
+    setAdults(String(last.adults));
+    if (isDate(checkIn)) setCheckOut(addDays(checkIn, diffDays(last.check_in, last.check_out)));
+  };
+
+  const save = async () => {
+    if (overlaps.length > 0 && !(await confirm(t('booking.overlap_confirm'), { danger: true }))) return;
+    const id = act(() =>
+      ctx.db.tx(() => {
+        const guestId = guest?.id ?? addGuest(ctx, { name, phone, country: country.trim().toUpperCase() || null });
+        const bookingId = createBooking(ctx, {
+          guestId,
+          roomId: roomId ?? '',
+          channelId: channelId ?? '',
+          bookingRef: ref,
+          checkIn,
+          checkOut,
+          rateMinor,
+          currency,
+          adults: Number(adults) || 1,
+          commissionBps: isOta ? Math.round((Number(commission) || 0) * 100) : 0,
+          paymentModel: isOta ? model : 'pay_at_property',
+          notes: notes.trim() || null,
+        });
+        const dep = amountOf(deposit, depositCurrency);
+        if (dep && dep > 0) receiveDeposit(ctx, { bookingId, amountMinor: dep, currency: depositCurrency, method: depositCurrency === BASE_CURRENCY ? depositMethod : 'cash' });
+        return bookingId;
+      }),
+    );
+    if (id) router.replace(`/booking/${id}`);
+  };
+
+  return (
+    <Screen footer={<Btn testID="save-booking" label={t('booking.save_booking')} disabled={!name.trim() || !roomId || !channelId || nights < 1} onPress={() => void save()} />}>
+      <Stack.Screen options={{ title: t('booking.new_title') }} />
+      <Btn small kind="ghost" label={t('booking.same_as_last')} onPress={sameAsLast} />
+
+      <Section title={t('booking.guest')}>
+        <Field
+          testID="guest-name"
+          label={t('booking.guest_name')}
+          value={name}
+          onChangeText={(v) => {
+            setName(v);
+            setGuest(null);
+          }}
+        />
+        {guest ? <Banner tone="ok" text={t('booking.returning', { n: guestStayCount(ctx, guest.id) })} /> : null}
+        {matches.length > 0 ? (
+          <Card>
+            {matches.map((g) => (
+              <ListItem key={g.id} title={g.name} subtitle={[g.country, g.phone].filter(Boolean).join(' · ')} right={t('booking.use_guest')} onPress={() => pickGuest(g)} />
+            ))}
+          </Card>
+        ) : null}
+        {repeat && !matches.some((m) => m.id === repeat.id) ? <Banner text={t('booking.repeat_guest', { name: repeat.name, n: repeatStays })} action={t('booking.use_guest')} onPress={() => pickGuest(repeat)} /> : null}
+        <Row>
+          <Field style={{ flex: 2, minWidth: 160 }} label={t('common.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <Field style={{ flex: 1, minWidth: 90 }} label={t('common.country')} value={country} onChangeText={setCountry} autoCapitalize="characters" placeholder="DE" />
+        </Row>
+      </Section>
+
+      <Section title={`${t('booking.arrival')} → ${t('booking.leaving')}`}>
+        <Row>
+          <DateField
+            testID="check-in"
+            label={t('booking.arrival')}
+            value={checkIn}
+            onChange={(v) => {
+              const n = Math.max(nights, 1);
+              setCheckIn(v);
+              setCheckOut(addDays(v, n));
+            }}
+          />
+          <DateField testID="check-out" label={t('booking.leaving')} value={checkOut} onChange={setCheckOut} />
+        </Row>
+        <Chips testID="room" label={t('common.room')} value={roomId} options={rooms.map((r) => ({ value: r.id, label: r.name }))} onChange={setRoomId} />
+        {overlaps.map((o) => (
+          <Banner key={o.id} tone="danger" text={t('booking.overlap', { name: o.guest_name, from: o.check_in, to: o.check_out })} />
+        ))}
+        <Row>
+          <MoneyField
+            testID="rate"
+            style={{ flex: 2, minWidth: 160 }}
+            label={t('booking.rate')}
+            currency={currency}
+            value={rate}
+            onChangeText={(v) => {
+              setRate(v);
+              setRateTouched(true);
+            }}
+          />
+          <Field style={{ flex: 1, minWidth: 80 }} label={t('booking.adults')} value={adults} onChangeText={setAdults} keyboardType="number-pad" />
+        </Row>
+        <Chips value={currency} options={CURRENCIES} onChange={(v) => { setCurrency(v); setRateTouched(true); }} />
+        {nights > 0 ? <Txt bold>{t('booking.total_stay', { n: nights, amount: money(total, currency) })}</Txt> : null}
+      </Section>
+
+      <Section title={t('booking.channel')}>
+        <Chips testID="channel" value={channelId} options={channels.map((c) => ({ value: c.id, label: c.name }))} onChange={setChannelId} />
+        {isOta ? (
+          <>
+            <Row>
+              <Field style={{ flex: 2, minWidth: 160 }} label={t('booking.ref')} value={ref} onChangeText={setRef} />
+              <Field testID="commission" style={{ flex: 1, minWidth: 100 }} label={t('booking.commission_pct')} value={commission} onChangeText={setCommission} keyboardType="decimal-pad" />
+            </Row>
+            <Chips<PaymentModel>
+              testID="model"
+              label={t('booking.who_collects')}
+              value={model}
+              options={[
+                { value: 'pay_at_property', label: t('common.model_pay_at_property') },
+                { value: 'platform_collects', label: t('common.model_platform_collects') },
+              ]}
+              onChange={setModel}
+            />
+          </>
+        ) : null}
+      </Section>
+
+      <Section title={`${t('booking.deposit_now')} (${t('common.optional')})`}>
+        <MoneyField testID="deposit" label={t('common.amount')} currency={depositCurrency} value={deposit} onChangeText={setDeposit} placeholder="0" />
+        <Chips value={depositCurrency} options={CURRENCIES} onChange={setDepositCurrency} />
+        {depositCurrency === BASE_CURRENCY ? (
+          <Chips<PayMethod> value={depositMethod} options={(['cash', 'bank', 'card'] as PayMethod[]).map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={setDepositMethod} />
+        ) : null}
+      </Section>
+      <Field label={`${t('common.notes')} (${t('common.optional')})`} value={notes} onChangeText={setNotes} multiline />
+    </Screen>
+  );
+}

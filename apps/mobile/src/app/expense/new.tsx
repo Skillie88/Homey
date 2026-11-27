@@ -1,0 +1,109 @@
+import { BASE_CURRENCY, accountName, accountsByType, addSupplier, getRate, type PayMethod, rateFromDecimal, rateToDecimal, recordExpense } from '@homey/core';
+import * as ImagePicker from 'expo-image-picker';
+import { Stack, router } from 'expo-router';
+import { useState } from 'react';
+import { Platform } from 'react-native';
+
+import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
+import { Btn, Card, Chips, DateField, Empty, Field, MoneyField, Row, Screen, Txt, amountOf } from '@/ui';
+import { notify } from '@/ui/dialogs';
+
+/** Accounts the app posts to by itself; not offered as a category to pick. */
+const AUTOMATIC = ['exp_fx', 'exp_cash_short', 'exp_shrinkage', 'exp_commission'];
+type Paid = PayMethod | 'later';
+
+export default function NewExpense() {
+  const { t, lang } = useApp();
+  const ctx = useCtx();
+  const run = useAction();
+  const allowed = useCan('expenses');
+  const categories = useQuery((c) => accountsByType(c, 'expense').filter((a) => !AUTOMATIC.includes(a.key)));
+
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState<string>(BASE_CURRENCY);
+  const [rate, setRate] = useState('');
+  const [paid, setPaid] = useState<Paid>('cash');
+  const [supplier, setSupplier] = useState('');
+  const [date, setDate] = useState(ctx.today());
+  const [memo, setMemo] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+
+  if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
+
+  const foreign = currency !== BASE_CURRENCY;
+  const pickCurrency = (c: string) => {
+    setCurrency(c);
+    if (c !== BASE_CURRENCY) {
+      const known = getRate(ctx, c);
+      setRate(known ? String(rateToDecimal(known)) : '');
+      if (paid === 'bank' || paid === 'card') setPaid('cash');
+    }
+  };
+
+  const takePhoto = async () => {
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) return void notify(t('money.photo_failed'));
+      const result = await ImagePicker.launchCameraAsync({ quality: 0.5 });
+      if (!result.canceled && result.assets[0]) setPhotoUri(result.assets[0].uri);
+    } catch {
+      void notify(t('money.photo_failed'));
+    }
+  };
+
+  const save = () => {
+    if (!accountId) return void notify(t('money.pick_category'));
+    const amountMinor = amountOf(amount, currency);
+    if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
+    if (foreign && !(Number(rate) > 0)) return void notify(t('errors.missing_rate', { currency }));
+    const id = run(() =>
+      ctx.db.tx(() =>
+        recordExpense(ctx, {
+          date,
+          accountId,
+          amountMinor,
+          currency,
+          rateE6: foreign ? rateFromDecimal(rate) : undefined,
+          supplierId: supplier.trim() ? addSupplier(ctx, { name: supplier }) : null,
+          memo: memo.trim() || null,
+          photoUri,
+          paid: paid === 'later' ? null : paid,
+        }),
+      ),
+    );
+    if (id) router.back();
+  };
+
+  const methods: Array<{ value: Paid; label: string }> = [
+    { value: 'cash', label: t('methods.cash') },
+    ...(foreign ? [] : ([{ value: 'bank', label: t('methods.bank') }, { value: 'card', label: t('methods.card') }] as Array<{ value: Paid; label: string }>)),
+    { value: 'later', label: t('common.pay_later') },
+  ];
+
+  return (
+    <Screen footer={<Btn testID="save-cost" label={t('money.save_cost')} onPress={save} />}>
+      <Stack.Screen options={{ title: t('money.cost_title') }} />
+      <Chips testID="cost-category" label={t('money.category')} value={accountId} onChange={setAccountId} options={categories.map((a) => ({ value: a.id, label: accountName(a, lang) }))} />
+      <MoneyField testID="cost-amount" label={t('common.amount')} currency={currency} value={amount} onChangeText={setAmount} placeholder="0" />
+      <Chips testID="cost-currency" label={t('common.currency')} value={currency} onChange={pickCurrency} options={['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} />
+      {foreign ? <Field testID="cost-rate" label={t('money.rate_used', { currency })} keyboardType="decimal-pad" value={rate} onChangeText={setRate} /> : null}
+      <Chips<Paid> testID="cost-paid" label={t('money.when_paid')} value={paid} onChange={setPaid} options={methods} />
+      <Row>
+        <DateField testID="cost-date" label={t('common.date')} value={date} onChange={setDate} />
+      </Row>
+      <Field testID="cost-supplier" label={`${t('money.supplier')} (${t('common.optional')})`} value={supplier} onChangeText={setSupplier} />
+      <Field testID="cost-memo" label={`${t('money.memo')} (${t('common.optional')})`} value={memo} onChangeText={setMemo} />
+      {Platform.OS !== 'web' ? (
+        <Card>
+          <Txt variant="label">{t('money.photo')}</Txt>
+          {photoUri ? <Txt>{`📎 ${t('money.photo_added')}`}</Txt> : null}
+          <Row>
+            <Btn small kind="secondary" label={`📷 ${t('money.photo_take')}`} onPress={() => void takePhoto()} style={{ flexGrow: 1 }} />
+            {photoUri ? <Btn small kind="ghost" label={t('money.photo_remove')} onPress={() => setPhotoUri(null)} /> : null}
+          </Row>
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}

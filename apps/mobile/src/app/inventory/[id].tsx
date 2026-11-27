@@ -1,0 +1,150 @@
+import { BASE_CURRENCY, type PayMethod, countStock, defaultExtraName, listExtraItems, listInventory, purchaseStock, updateExtraItem, updateInventoryItem } from '@homey/core';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+
+import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
+import { Banner, Btn, Card, Chips, Empty, Field, MoneyField, Row, Screen, Section, Stat, Txt, amountOf, money } from '@/ui';
+import { confirm, notify } from '@/ui/dialogs';
+
+type How = PayMethod | 'later' | 'opening';
+const qtyText = (milli: number): string => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
+const toMilli = (text: string): number => Math.round(Number(text.replace(',', '.')) * 1000);
+const NONE = 'none';
+
+export default function InventoryItemScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t, lang } = useApp();
+  const ctx = useCtx();
+  const run = useAction();
+  const allowed = useCan('expenses');
+  const item = useQuery((c) => listInventory(c).find((i) => i.id === id) ?? null, [id]);
+  const extras = useQuery((c) => listExtraItems(c).filter((e) => e.kind === 'simple'));
+
+  const [qty, setQty] = useState('');
+  const [total, setTotal] = useState('');
+  const [how, setHow] = useState<How>('cash');
+  const [counted, setCounted] = useState('');
+  const [perSale, setPerSale] = useState('1');
+  const [low, setLow] = useState<string | null>(null);
+
+  if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
+  if (!item) return <Screen><Empty text={t('common.none')} /></Screen>;
+
+  const linked = extras.find((e) => e.inventory_item_id === item.id) ?? null;
+
+  const buy = () => {
+    const qtyMilli = toMilli(qty);
+    const totalCostMinor = amountOf(total || '0', BASE_CURRENCY);
+    if (!(qtyMilli > 0)) return void notify(t('errors.invalid_quantity'));
+    if (totalCostMinor === null || totalCostMinor < 0) return void notify(t('errors.invalid_amount'));
+    const ok = run(() => purchaseStock(ctx, { itemId: item.id, qtyMilli, totalCostMinor, paid: how === 'later' ? null : how }));
+    if (ok) {
+      setQty('');
+      setTotal('');
+      void notify(t('common.saved'));
+    }
+  };
+
+  const count = () => {
+    const countedMilli = toMilli(counted);
+    if (!(countedMilli >= 0) || counted.trim() === '') return void notify(t('errors.invalid_quantity'));
+    const result = run(() => countStock(ctx, { itemId: item.id, countedMilli }));
+    if (!result) return;
+    setCounted('');
+    void notify(result.diffMilli === 0 ? t('money.count_same') : t('money.count_diff', { qty: `${result.diffMilli > 0 ? '+' : ''}${qtyText(result.diffMilli)} ${item.unit}`, amount: money(result.valueMinor) }));
+  };
+
+  const link = (extraId: string) => {
+    const stockQtyMilli = toMilli(perSale);
+    if (extraId !== NONE && !(stockQtyMilli > 0)) return void notify(t('errors.invalid_quantity'));
+    run(() =>
+      ctx.db.tx(() => {
+        for (const e of extras) if (e.inventory_item_id === item.id && e.id !== extraId) updateExtraItem(ctx, e.id, { inventory_item_id: null });
+        if (extraId !== NONE) updateExtraItem(ctx, extraId, { inventory_item_id: item.id, stock_qty_milli: stockQtyMilli });
+      }),
+    );
+  };
+
+  const saveLow = () => {
+    if (low === null) return;
+    const lowMilli = toMilli(low || '0');
+    if (!(lowMilli >= 0)) return void notify(t('errors.invalid_quantity'));
+    run(() => updateInventoryItem(ctx, item.id, { low_stock_milli: lowMilli }));
+    setLow(null);
+  };
+
+  const archive = async () => {
+    if (!(await confirm(t('money.archive_ask'), { danger: true, confirmLabel: t('money.archive_item') }))) return;
+    const ok = run(() => {
+      ctx.db.tx(() => {
+        for (const e of extras) if (e.inventory_item_id === item.id) updateExtraItem(ctx, e.id, { inventory_item_id: null });
+        updateInventoryItem(ctx, item.id, { archived: 1 });
+      });
+      return true;
+    });
+    if (ok) router.back();
+  };
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: item.name }} />
+      {item.low ? <Banner tone="danger" text={`⚠ ${t('money.low')}`} /> : null}
+      <Card testID="stock-level">
+        <Row>
+          <Stat testID="stock-qty" label={t('money.on_hand')} value={`${qtyText(item.qtyMilli)} ${item.unit}`} tone={item.low ? 'danger' : undefined} />
+          <Stat label={t('money.stock_value')} value={money(item.valueMinor)} sub={`${t('money.avg_cost')}: ${money(item.avgCostMinor)}`} />
+        </Row>
+      </Card>
+
+      <Section title={t('money.buy_title')}>
+        <Card>
+          <Row>
+            <Field testID="buy-qty" style={{ flex: 1, minWidth: 110 }} label={`${t('money.buy_qty')} (${item.unit})`} keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="0" />
+            <MoneyField testID="buy-total" style={{ flex: 1, minWidth: 140 }} label={t('money.buy_total')} value={total} onChangeText={setTotal} placeholder="0" />
+          </Row>
+          <Chips<How>
+            testID="buy-how"
+            label={t('money.buy_how')}
+            value={how}
+            onChange={setHow}
+            options={[
+              { value: 'cash', label: t('methods.cash') },
+              { value: 'bank', label: t('methods.bank') },
+              { value: 'later', label: t('common.pay_later') },
+              { value: 'opening', label: t('money.buy_opening') },
+            ]}
+          />
+          <Btn testID="buy-save" label={t('money.buy_save')} onPress={buy} />
+        </Card>
+      </Section>
+
+      <Section title={t('money.count_title')}>
+        <Card>
+          <Field testID="count-qty" label={`${t('money.count_qty')} (${item.unit})`} keyboardType="decimal-pad" value={counted} onChangeText={setCounted} placeholder={qtyText(item.qtyMilli)} />
+          <Btn testID="count-save" kind="secondary" label={t('money.count_save')} onPress={count} />
+        </Card>
+      </Section>
+
+      <Section title={t('money.link_title')}>
+        <Card>
+          <Txt variant="small">{t('money.link_hint')}</Txt>
+          <Field testID="link-qty" label={`${t('money.link_qty')} (${item.unit})`} keyboardType="decimal-pad" value={linked ? qtyText(linked.stock_qty_milli) : perSale} onChangeText={setPerSale} editable={!linked} />
+          <Chips
+            testID="link-extra"
+            value={linked?.id ?? NONE}
+            onChange={link}
+            options={[{ value: NONE, label: t('money.link_none') }, ...extras.filter((e) => !e.inventory_item_id || e.inventory_item_id === item.id).map((e) => ({ value: e.id, label: defaultExtraName(e.key, e.name, lang) ?? e.name }))]}
+          />
+        </Card>
+      </Section>
+
+      <Section title={t('money.item_settings')}>
+        <Card>
+          <Field testID="low-qty" label={`${t('money.low_at')} (${item.unit})`} keyboardType="decimal-pad" value={low ?? qtyText(item.low_stock_milli)} onChangeText={setLow} onBlur={saveLow} />
+          {low !== null ? <Btn small kind="secondary" label={t('common.save')} onPress={saveLow} /> : null}
+          <Btn small kind="ghost" label={t('money.archive_item')} onPress={() => void archive()} />
+        </Card>
+      </Section>
+    </Screen>
+  );
+}
