@@ -1,0 +1,203 @@
+import {
+  type Ctx,
+  type Db,
+  DomainError,
+  LANGS,
+  type Lang,
+  type UserRow,
+  backupDue,
+  currentUser,
+  ensureRecurringDrafts,
+  getUiLanguage,
+  openSession,
+  purgeSensitive,
+  restoreSyncState,
+  setUiLanguage,
+} from '@homey/core';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+
+import { type Vars, tr } from '@/i18n';
+import { openDatabase, random } from '@/platform/database';
+import { hasPin } from '@/platform/security';
+import { notify } from '@/ui/dialogs';
+
+export type Status = 'loading' | 'error' | 'onboarding' | 'locked' | 'ready';
+export type Role = UserRow['role'];
+
+interface AppValue {
+  status: Status;
+  error: string | null;
+  db: Db | null;
+  ctx: Ctx | null;
+  lang: Lang;
+  setLang(lang: Lang): void;
+  cycleLang(): void;
+  t(key: string, vars?: Vars): string;
+  /** Re-reads the session after setup, restore or unlock. */
+  refresh(): Promise<void>;
+  unlock(): void;
+  lock(): void;
+}
+
+const AppContext = createContext<AppValue | null>(null);
+const AUTO_LOCK_MS = 2 * 60 * 1000;
+
+export const host = { random };
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<Status>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [db, setDb] = useState<Db | null>(null);
+  const [ctx, setCtx] = useState<Ctx | null>(null);
+  const [lang, setLangState] = useState<Lang>('en');
+  const dbRef = useRef<Db | null>(null);
+  const backgroundedAt = useRef<number | null>(null);
+
+  const load = useCallback(async (unlocked: boolean) => {
+    try {
+      const database = dbRef.current ?? (await openDatabase());
+      dbRef.current = database;
+      restoreSyncState(database);
+      setDb(database);
+      setLangState(getUiLanguage(database));
+      const session = openSession(database, host);
+      setCtx(session);
+      if (!session) return setStatus('onboarding');
+      if (!unlocked && (await hasPin())) return setStatus('locked');
+      // Housekeeping that must not block the UI if it fails.
+      try {
+        ensureRecurringDrafts(session);
+        purgeSensitive(session);
+      } catch {
+        /* shown later in "needs attention" */
+      }
+      setStatus('ready');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setStatus('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(false);
+  }, [load]);
+
+  // Auto-lock after two minutes in the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background' || state === 'inactive') backgroundedAt.current = Date.now();
+      else if (state === 'active' && backgroundedAt.current) {
+        const away = Date.now() - backgroundedAt.current;
+        backgroundedAt.current = null;
+        if (away > AUTO_LOCK_MS) void hasPin().then((pin) => pin && setStatus((s) => (s === 'ready' ? 'locked' : s)));
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  const setLang = useCallback((next: Lang) => {
+    // Only the language key is written; no screen is unmounted, so nothing typed is lost.
+    setLangState(next);
+    if (dbRef.current) setUiLanguage(dbRef.current, next);
+  }, []);
+
+  const value = useMemo<AppValue>(
+    () => ({
+      status,
+      error,
+      db,
+      ctx,
+      lang,
+      setLang,
+      cycleLang: () => setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]),
+      t: (key, vars) => tr(lang, key, vars),
+      refresh: () => load(true),
+      unlock: () => void load(true),
+      lock: () => setStatus('locked'),
+    }),
+    [status, error, db, ctx, lang, setLang, load],
+  );
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): AppValue {
+  const v = useContext(AppContext);
+  if (!v) throw new Error('AppProvider missing');
+  return v;
+}
+
+export function useT() {
+  return useApp().t;
+}
+
+/** The ready session. Screens behind the gate can rely on it. */
+export function useCtx(): Ctx {
+  const { ctx } = useApp();
+  if (!ctx) throw new Error('No session');
+  return ctx;
+}
+
+/** Read from the database and re-read whenever any write commits. */
+export function useQuery<T>(fn: (ctx: Ctx) => T, deps: unknown[] = []): T {
+  const ctx = useCtx();
+  const version = useSyncExternalStore(
+    (cb) => ctx.db.subscribe(cb),
+    () => ctx.db.version,
+    () => ctx.db.version,
+  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => fn(ctx), [ctx, version, ...deps]);
+}
+
+export function useUser(): UserRow {
+  return useQuery((ctx) => currentUser(ctx));
+}
+
+const PERMISSIONS: Record<string, Role[]> = {
+  profit: ['owner'],
+  settings: ['owner'],
+  cash: ['owner'],
+  expenses: ['owner', 'manager'],
+  bookings: ['owner', 'manager'],
+  checkout: ['owner', 'manager'],
+  extras: ['owner', 'manager', 'staff'],
+};
+
+export function can(role: Role, what: keyof typeof PERMISSIONS | string): boolean {
+  return PERMISSIONS[what]?.includes(role) ?? false;
+}
+
+export function useCan(what: string): boolean {
+  return can(useUser().role, what);
+}
+
+export function useBackupDue(): boolean {
+  return useQuery((ctx) => backupDue(ctx.db, ctx.now()));
+}
+
+/** Message for any thrown error, translated when it is a domain rule. */
+export function errorMessage(e: unknown, t: (key: string, vars?: Vars) => string): string {
+  if (e instanceof DomainError) {
+    const key = `errors.${e.code}`;
+    const msg = t(key, e.vars);
+    return msg === key ? e.message : msg;
+  }
+  return e instanceof Error ? e.message : String(e);
+}
+
+/** Run a write action; show a translated message instead of crashing when a rule refuses it. */
+export function useAction() {
+  const t = useT();
+  return useCallback(
+    <T,>(fn: () => T): T | undefined => {
+      try {
+        return fn();
+      } catch (e) {
+        notify(errorMessage(e, t));
+        return undefined;
+      }
+    },
+    [t],
+  );
+}

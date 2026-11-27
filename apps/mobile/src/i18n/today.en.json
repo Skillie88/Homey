@@ -1,0 +1,19 @@
+{
+  "arrivals": "Arriving",
+  "in_house": "Staying now",
+  "departures": "Leaving today",
+  "unpaid": "Left without paying everything",
+  "nothing": "No guests today. Tap the button below to add a booking.",
+  "new_booking": "New booking",
+  "quick_sale": "Sell to a walk-in",
+  "attention": "Needs your attention",
+  "backup_due": "No backup for {{days}} days. Save a backup file now.",
+  "drafts": "{{n}} monthly costs waiting for you to confirm",
+  "bills": "Unpaid bills: {{amount}}",
+  "low_stock": "{{n}} items are running low",
+  "late_arrival": "Should have arrived {{date}}",
+  "check_in": "Check in",
+  "owes": "Owes {{amount}}",
+  "leaves": "Leaves {{date}}",
+  "stays": "{{from}} → {{to}}"
+}
