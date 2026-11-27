@@ -1,0 +1,85 @@
+# Distribution: APK from our website, updates, checksums, developer verification
+
+## What CI produces
+
+* `ci.yml` (every pull request): builds the release APKs for `arm64-v8a` and `armeabi-v7a`, fails if
+  either is over **30 MB**, uploads them with `SHA256SUMS` as a test artifact (signed with the debug
+  key – not for distribution).
+* `release.yml` (tag `v*`): runs the ledger tests, builds the APKs **signed with your upload key**,
+  writes `SHA256SUMS` and the signing-certificate fingerprint, and publishes a GitHub release.
+  Secrets needed: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD`.
+
+After a release, copy the file URLs, sizes and SHA-256 values into `apps/web/releases.json`; the
+download page and `GET /api/update` read that file.
+
+## Signing key (do this once, carefully)
+
+```
+keytool -genkeypair -v -keystore homey-upload.keystore -alias homey -keyalg RSA -keysize 4096 -validity 10000
+keytool -list -v -keystore homey-upload.keystore -alias homey   # note the SHA-256 fingerprint
+```
+
+Keep the keystore and its passwords offline in two separate places. **If the key is lost, the app
+can never be updated again** (Android refuses an update signed with another key) and the package
+cannot be re-registered under developer verification.
+
+## In-app update
+
+1. On launch, when online, the app calls `/api/update?versionCode=N`.
+2. If a newer version exists it shows the version, notes and SHA-256, and downloads the APK for the
+   phone's CPU type to the app cache.
+3. It computes the file's SHA-256 and **refuses to continue if it differs from the manifest**.
+4. It hands the file to the Android package installer (`REQUEST_INSTALL_PACKAGES`); Android itself
+   then checks that the signature matches the installed app.
+
+The update check never blocks the app: offline, the app simply keeps working.
+
+## Android developer verification (your action required)
+
+Facts as of 27 Nov 2026, from developer.android.com:
+
+* Enforcement so far: Brazil, Indonesia, Singapore, Thailand, for installs from seven app stores,
+  since 30 Sep 2026. **Direct website installs are not yet enforced anywhere.**
+* Global rollout **starts January 2027** and widens "to all countries and all installation sources
+  over several months"; 1 March 2027 is the readiness date given to other distributors. Sri Lanka
+  has no country-specific date – plan for **1 March 2027**.
+* After enforcement, an APK from an unregistered developer/package is blocked on certified devices
+  unless the user goes through the "advanced" flow (developer options, 24-hour wait). In-app updates
+  are checked the same way as first installs.
+
+Steps (only you can do them – they need your identity documents):
+
+1. Create an account in the **Android Developer Console** (not Play Console) – *full distribution*,
+   one-time USD 25.
+   * Individual: government photo ID, proof of address, verified e-mail and phone.
+   * Organisation: additionally a D-U-N-S number (free, can take up to 28 days – **start now**), a
+     website verified in Google Search Console, organisation documents.
+   * The free *limited distribution* account (50 devices, "no commercial intent") is not suitable.
+2. Decide the final package name (`ANDROID_PACKAGE` in `apps/mobile/app.config.ts`, currently the
+   placeholder `lk.homey.app`) **before** registering – it cannot be changed afterwards.
+3. Register the package: enter the name, add the SHA-256 fingerprint of the upload key, and prove
+   ownership by uploading an APK signed with that key that contains the console's snippet in its
+   `assets/` folder. Put the snippet file in `apps/mobile/assets/` and tell me the file name; it is
+   bundled automatically.
+4. Wait for status "Registered", then publish.
+
+Not confirmed: which documents Google accepts from Sri Lanka, payment methods there, and whether a
+phone that is **offline** can install an update of a registered app (the installer API has a
+`NETWORK_UNAVAILABLE` failure reason; the updater shows a "connect to the internet and try again"
+message for it).
+
+## Checksums for users
+
+The download page shows the full SHA-256 of each APK and how to compare it:
+
+* Android: any "hash checker" app, or Files → file details on some phones
+* Windows: `certutil -hashfile homey-0.1.0-arm64-v8a.apk SHA256`
+* macOS / Linux: `shasum -a 256 homey-0.1.0-arm64-v8a.apk`
+
+## Size and performance budget
+
+* Per-ABI APK (no universal APK), Hermes bytecode, R8 minify + resource shrinking, two font families
+  in two weights (≈ 640 KB), no icon font, no chart library.
+* Minimum Android 8.0 (API 26).
+* The 30 MB limit is enforced by CI on every pull request.

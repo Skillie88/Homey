@@ -1,0 +1,82 @@
+name: Release APK
+
+# Push a tag like v0.1.0 to build the signed APKs and publish them with their SHA-256 checksums.
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64   the upload keystore, base64 encoded (keep the original offline, in two places)
+#   ANDROID_KEYSTORE_PASSWORD
+#   ANDROID_KEY_ALIAS
+#   ANDROID_KEY_PASSWORD
+# The same key must be the one registered for the package under Android developer verification.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Tests must pass before anything is signed
+        run: npm test -w @homey/core
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+      - name: Restore the signing key
+        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build signed release APKs
+        working-directory: apps/mobile/android
+        run: >-
+          ./gradlew assembleRelease --no-daemon
+          -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore"
+          -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD"
+          -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS"
+          -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+        env:
+          NODE_ENV: production
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Name files, write checksums, enforce the 30 MB limit
+        id: files
+        run: |
+          out=release-files
+          mkdir -p "$out"
+          version="${GITHUB_REF_NAME#v}"
+          for f in apps/mobile/android/app/build/outputs/apk/release/*.apk; do
+            abi=$(basename "$f" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            cp "$f" "$out/homey-$version-$abi.apk"
+          done
+          cd "$out"
+          sha256sum *.apk > SHA256SUMS
+          cat SHA256SUMS
+          for f in *.apk; do
+            if [ "$(stat -c %s "$f")" -gt $((30 * 1024 * 1024)) ]; then echo "::error::$f is larger than 30 MB"; exit 1; fi
+          done
+          keytool -printcert -jarfile "$(ls *.apk | head -1)" | grep -E 'SHA256' > SIGNING-CERTIFICATE.txt || true
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          generate_release_notes: true
+      - name: Remove the signing key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"

@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Ledger tests, typecheck, UI flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PG_TEST_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Core – typecheck
+        run: npm run typecheck -w @homey/core
+      - name: Core – event mappings and acceptance tests (trial balance = 0)
+        run: npm test -w @homey/core
+      - name: App – typecheck
+        run: npm run typecheck -w @homey/mobile
+      - name: App – translations complete in EN / SI / TA
+        run: node apps/mobile/scripts/check-i18n.mjs
+      - name: Website – build
+        run: npm run build -w @homey/web --if-present
+      - name: App – web build
+        run: npx expo export --platform web --output-dir dist
+        working-directory: apps/mobile
+        env:
+          CI: '1'
+      - name: App – booking, checkout and receipt flow in a browser
+        working-directory: apps/mobile
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node e2e/serve.cjs dist 8787 &
+          sleep 2
+          node e2e/booking-flow.cjs http://localhost:8787
+
+  apk:
+    name: Android APK (size and checksum)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build release APKs (one per CPU type)
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        env:
+          NODE_ENV: production
+      - name: Checksums and size limit (30 MB)
+        working-directory: apps/mobile/android/app/build/outputs/apk/release
+        run: |
+          ls -la
+          sha256sum *.apk | tee SHA256SUMS
+          for f in *.apk; do
+            size=$(stat -c %s "$f")
+            echo "$f: $((size / 1024 / 1024)) MB"
+            if [ "$size" -gt $((30 * 1024 * 1024)) ]; then echo "::error::$f is larger than 30 MB"; exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homey-apk-unsigned-for-testing
+          path: |
+            apps/mobile/android/app/build/outputs/apk/release/*.apk
+            apps/mobile/android/app/build/outputs/apk/release/SHA256SUMS
+          retention-days: 14

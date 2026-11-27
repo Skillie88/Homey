@@ -29,7 +29,7 @@ const config: ExpoConfig = {
     },
     // REQUEST_INSTALL_PACKAGES: the in-app updater hands the verified APK to the system installer.
     permissions: ['REQUEST_INSTALL_PACKAGES', 'USE_BIOMETRIC', 'USE_FINGERPRINT', 'CAMERA'],
-    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'],
+    blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.RECORD_AUDIO', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'],
     allowBackup: false,
   },
   web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png' },
@@ -50,6 +50,7 @@ const config: ExpoConfig = {
         },
       },
     ],
+    './plugins/withAbiSplits',
   ],
   experiments: { typedRoutes: false },
   extra: { siteUrl: SITE_URL, versionCode: VERSION_CODE },
