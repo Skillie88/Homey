@@ -1,0 +1,57 @@
+# Homey – bookkeeping for Sri Lankan guesthouses and homestays
+
+Offline-first Android app that answers one question for the owner: **what did I earn this month, what
+did I actually receive, and what is left after fixed and variable costs?** – per month, per guest and
+per extra. Double-entry underneath, plain language on top. English, Sinhala, Tamil.
+
+> "Homey" is a working name taken from the repository. Name, Android package and site URL are set in
+> `apps/mobile/app.config.ts` and `apps/web/src/config.ts`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `docs/` | Design: architecture, data model, event → journal mapping, screens, acceptance tests, PDPA, distribution, cloud |
+| `packages/core/` | The ledger: money, schema, events, reports, receipts, backup, sync, importer, iCal, licence, ESC/POS. Pure TypeScript, synchronous, no React |
+| `apps/mobile/` | Expo / React Native Android app (also builds for the browser for testing and previews) |
+| `apps/web/` | Next.js site for Vercel: download page with checksums, update manifest, Stripe, licence, legal pages, web dashboard |
+| `supabase/` | Postgres schema (generated from the device schema), RLS, sync functions, edge functions |
+| `.github/workflows/` | CI (tests, typecheck, UI flow, APK size) and signed releases |
+
+## Run it
+
+```bash
+npm install
+
+npm test                                   # ledger: every event mapping + the 9 acceptance tests
+npm run typecheck
+
+cd apps/mobile
+npx expo start --web                       # the app in a browser (unencrypted preview database)
+npx expo run:android                       # on a phone / emulator (needs Android Studio)
+node scripts/check-i18n.mjs                # EN / SI / TA have the same keys and placeholders
+
+npx expo export --platform web --output-dir dist
+node e2e/serve.cjs dist 8787 & node e2e/booking-flow.cjs http://localhost:8787   # UI flow test
+
+cd ../web && npm run dev                   # website
+```
+
+Postgres sync test (optional): see `docs/07-cloud.md`.
+
+## How the money logic is organised
+
+* Every user action is one function in `packages/core/src/events/` that writes the business rows, one
+  balanced journal entry and an audit-log row in a single transaction.
+* Journal tables are append-only (database triggers refuse UPDATE and DELETE). Corrections are
+  reversing entries, voids with a reason, or credit notes.
+* Amounts are integers in minor units with a currency code; every foreign line stores its rate.
+* Two bases everywhere: **earned** (by service date) and **received / paid** (by money movement).
+* Taxes and service charge are configurable per property and **off by default**.
+
+Start reading at `docs/02-event-journal-mapping.md`, then `packages/core/test/acceptance.test.ts`.
+
+## Releasing
+
+Tag `vX.Y.Z` → `release.yml` builds signed per-ABI APKs with `SHA256SUMS`. One-time setup (signing
+key, repository secrets, Android developer verification) is described in `docs/06-distribution.md`.

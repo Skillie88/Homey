@@ -27,6 +27,7 @@ import {
   renderReceiptText,
   saveCheckoutDraft,
   setUiLanguage,
+  syncConflicts,
   syncOnce,
   t,
   takePayment,
@@ -175,6 +176,9 @@ describe('acceptance', () => {
       expect(db.all<{ series: string; number: number }>('SELECT series, number FROM receipts ORDER BY series')).toEqual([{ series: 'A', number: 1 }, { series: 'B', number: 1 }]);
       expect(db.scalar<number>('SELECT COUNT(*) FROM expenses', [], 0)).toBe(1);
     }
+
+    expect(syncConflicts(a.db)).toEqual([]);
+    expect(syncConflicts(dbB)).toEqual([]);
 
     // Syncing again is a no-op.
     const seq = server.lastSeq;

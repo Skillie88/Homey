@@ -17,6 +17,7 @@ import {
   countStock,
   createBooking,
   dashboard,
+  dueInBase,
   ensureRecurringDrafts,
   addRecurringExpense,
   confirmDraft,
@@ -115,6 +116,23 @@ describe('event 1: deposit', () => {
     expect(getFolio(w.ctx, id).balances).toEqual([{ currency: 'USD', txn: 4_000, base: 1_200_000 }]);
     // Deposit carried at 5 800, relieves receivable carried at 6 000: FX loss 200.
     expect(balance(w.ctx, 'exp_fx')).toBe(20_000);
+    expectBalanced(w.ctx);
+  });
+
+  it('the amount shown as due equals what a payment of that amount settles', () => {
+    const w = world('2026-11-20');
+    const id = usdBooking(w, { channel: 'booking_com', model: 'pay_at_property' });
+    receiveDeposit(w.ctx, { bookingId: id, amountMinor: 500_000, currency: 'LKR', method: 'cash' });
+    w.setDate('2026-12-01');
+    checkIn(w.ctx, id);
+    addExtra(w.ctx, { bookingId: id, extraItemId: w.extra('breakfast') });
+    const rates = { USD: 307_000_000 };
+    const due = dueInBase(getFolio(w.ctx, id), rates);
+    // USD 60 + LKR 1 500; the LKR 5 000 deposit covered the breakfast and USD 11.67 at the check-in rate.
+    expect(due).toBeGreaterThan(0);
+    const result = takePayment(w.ctx, { bookingId: id, rates, tenders: [{ amountMinor: due, currency: 'LKR', method: 'cash' }] });
+    expect(result.balances).toEqual([]);
+    expect(getFolio(w.ctx, id).settled).toBe(true);
     expectBalanced(w.ctx);
   });
 

@@ -6,7 +6,7 @@ import { type ChargeKind, chargeCredits, loadPricing, priceCharge } from '../pri
 import { type BookingView, getBooking, voidLineEntries } from './bookings';
 import { issueStock, restoreStock } from './inventory';
 import { type ExtraItemRow, requireRate } from './setup';
-import { depositBuckets, receivableBuckets } from './settle';
+import { allocateSettlement, depositBuckets, receivableBuckets } from './settle';
 
 export type FolioKind = 'night' | 'extra' | 'ride' | 'discount' | 'fee';
 
@@ -411,12 +411,25 @@ export function getFolio(ctx: Ctx, bookingId: string): Folio {
 }
 
 /**
- * Amount still to collect, expressed in LKR at `rates`: open charges less credits and deposits held.
- * Negative means the property owes the guest.
+ * Amount still to collect, expressed in LKR at `rates`. Negative means the property owes the guest.
+ * Uses the same allocation as the real settlement (deposits and credits first), so the figure shown
+ * on the checkout screen is exactly what a payment of that amount will clear.
  */
 export function dueInBase(folio: Pick<Folio, 'balances' | 'deposits'>, rates: Record<string, number>): number {
-  const value = (amount: number, currency: string) => toBase(amount, currency, currency === BASE_CURRENCY ? RATE_ONE : (rates[currency] ?? 0));
-  const owed = folio.balances.reduce((s, b) => s + value(b.txn, b.currency), 0);
-  const held = folio.deposits.reduce((s, d) => s + (rates[d.currency] ? value(d.amount, d.currency) : d.base), 0);
-  return owed - held;
+  const rate = (currency: string) => (currency === BASE_CURRENCY ? RATE_ONE : (rates[currency] ?? 0));
+  const owed = folio.balances.filter((b) => b.txn > 0).map((b) => ({ currency: b.currency, txn: b.txn, base: b.base }));
+  const sources = [
+    ...folio.deposits.map((d) => ({ currency: d.currency, txn: d.amount, value: d.base })),
+    ...folio.balances.filter((b) => b.txn < 0).map((b) => ({ currency: b.currency, txn: -b.txn, value: -b.base })),
+  ];
+  if (owed.some((o) => rate(o.currency) <= 0)) {
+    // A rate is missing: value what can be valued; the checkout screen asks for the rate before paying.
+    const known = owed.filter((o) => rate(o.currency) > 0).reduce((s, o) => s + toBase(o.txn, o.currency, rate(o.currency)), 0);
+    return known - sources.reduce((s, x) => s + x.value, 0);
+  }
+  const allRates = Object.fromEntries(owed.map((o) => [o.currency, rate(o.currency)]));
+  const result = allocateSettlement(sources, owed, allRates);
+  const stillOwed = owed.reduce((s, o, i) => s + toBase(o.txn - result.cleared[i].txn, o.currency, rate(o.currency)), 0);
+  const unusedCredit = sources.reduce((s, x, i) => s + (x.value - result.used[i].value), 0);
+  return stillOwed - unusedCredit;
 }

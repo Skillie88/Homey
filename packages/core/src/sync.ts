@@ -26,6 +26,7 @@ export interface SyncTransport {
 
 const CURSOR_KEY = 'sync_cursor';
 const ENABLED_KEY = 'sync_enabled';
+const CONFLICTS_KEY = 'sync_conflicts';
 
 export function isSyncEnabled(db: Db): boolean {
   return db.getMeta(ENABLED_KEY) === '1';
@@ -83,6 +84,7 @@ export function isNewer(a: Row, b: Row): boolean {
 /** Apply rows received from the server. Returns how many changed something locally. */
 export function applyPulled(db: Db, rows: SyncRow[]): number {
   let changed = 0;
+  const conflicts: string[] = [];
   const wasTracking = db.trackOutbox;
   db.trackOutbox = false;
   try {
@@ -100,13 +102,28 @@ export function applyPulled(db: Db, rows: SyncRow[]): number {
           const set = cols.filter((c) => c !== 'id');
           db.run(`UPDATE ${table} SET ${set.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...set.map((c) => row[c] ?? null), row.id as string]);
           changed++;
+        } else if (def.kind === 'A' && table === 'journal_lines' && existing.base_minor !== row.base_minor) {
+          // Two devices posted the same "happens once" fact with different amounts (e.g. a different
+          // exchange rate at check-in). Local rows are never rewritten; the difference is surfaced so
+          // the owner can correct it with a visible adjusting entry instead of a silent overwrite.
+          conflicts.push(String(row.id));
         }
+      }
+      if (conflicts.length > 0) {
+        const known = new Set<string>(JSON.parse(db.getMeta(CONFLICTS_KEY) ?? '[]') as string[]);
+        for (const id of conflicts) known.add(id);
+        db.setMeta(CONFLICTS_KEY, JSON.stringify([...known]));
       }
     });
   } finally {
     db.trackOutbox = wasTracking;
   }
   return changed;
+}
+
+/** Journal line ids where this device and the server disagree (see `applyPulled`). Normally empty. */
+export function syncConflicts(db: Db): string[] {
+  return JSON.parse(db.getMeta(CONFLICTS_KEY) ?? '[]') as string[];
 }
 
 export interface SyncResult {

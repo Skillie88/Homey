@@ -1,8 +1,10 @@
 import { BACKUP_REMINDER_DAYS, type TodayBooking, backupAgeDays, todayOverview } from '@homey/core';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { useCan, useQuery, useT } from '@/lib/app';
+import { hasPin } from '@/platform/security';
 import { Banner, Btn, Card, Divider, Empty, ListItem, Screen, Section, money } from '@/ui';
 
 export default function TodayScreen() {
@@ -10,6 +12,12 @@ export default function TodayScreen() {
   const canBook = useCan('bookings');
   const o = useQuery((ctx) => todayOverview(ctx));
   const backupAge = useQuery((ctx) => backupAgeDays(ctx.db, ctx.now()));
+  const [pinSet, setPinSet] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      void hasPin().then(setPinSet);
+    }, []),
+  );
   const open = (b: TodayBooking) => router.push(`/booking/${b.id}`);
   const due = (b: TodayBooking) => (b.dueBase > 0 ? t('today.owes', { amount: money(b.dueBase) }) : null);
 
@@ -31,6 +39,8 @@ export default function TodayScreen() {
     canBook && backupAge !== null && backupAge >= BACKUP_REMINDER_DAYS ? <Banner key="b" tone="danger" text={t('today.backup_due', { days: backupAge })} action={t('common.ok')} onPress={() => router.push('/settings/backup')} /> : null,
     canBook && o.draftExpenses > 0 ? <Banner key="d" text={t('today.drafts', { n: o.draftExpenses })} action={t('common.ok')} onPress={() => router.push('/expenses')} /> : null,
     canBook && o.unpaidBills > 0 ? <Banner key="u" text={t('today.bills', { amount: money(o.unpaidBills) })} action={t('common.ok')} onPress={() => router.push('/expenses')} /> : null,
+    !pinSet ? <Banner key="p" tone="ok" text={t('today.set_pin')} action={t('common.ok')} onPress={() => router.push('/settings/security')} /> : null,
+    canBook && o.lowStock > 0 ? <Banner key="s" text={t('today.low_stock', { n: o.lowStock })} action={t('common.ok')} onPress={() => router.push('/inventory')} /> : null,
   ].filter(Boolean);
   const empty = o.arrivals.length + o.inHouse.length + o.departures.length + o.unpaid.length === 0;
 

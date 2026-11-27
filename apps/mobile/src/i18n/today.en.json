@@ -15,5 +15,6 @@
   "check_in": "Check in",
   "owes": "Owes {{amount}}",
   "leaves": "Leaves {{date}}",
-  "stays": "{{from}} → {{to}}"
+  "stays": "{{from}} → {{to}}",
+  "set_pin": "Protect the app with a PIN"
 }
