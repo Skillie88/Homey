@@ -1,4 +1,4 @@
-import { type CashSummary, type JournalEntryView, type ProfitAndLoss, type TrialBalance, formatAmount } from '@homey/core';
+import { type CashSummary, type JournalEntryView, type ProfitAndLoss, type TrialBalance, type XlsxSheet, formatAmount } from '@homey/core';
 
 /** Pure builders for the accountant exports (CSV and the monthly HTML/PDF report). No I/O here. */
 
@@ -58,6 +58,30 @@ export function trialBalanceCsv(tb: TrialBalance, nameOf: NameOf): string {
   rows.push(['', 'Total', '', decimal(tb.totalDebit), decimal(tb.totalCredit)]);
   rows.push(['', 'Difference', '', decimal(tb.difference), '']);
   return toCsv(rows);
+}
+
+/**
+ * The same figures as the CSV files, as sheets of one Excel workbook with amounts as real numbers
+ * (LKR with two decimals), so an accountant can sum and filter straight away.
+ */
+export function accountantSheets(input: { entries: JournalEntryView[]; trial: TrialBalance; pnl: ProfitAndLoss; nameOf: NameOf; eventLabel?: (eventType: string) => string }): XlsxSheet[] {
+  const num = (minor: number) => minor / 100;
+  const label = input.eventLabel ?? ((e: string) => e);
+  const journal: XlsxSheet = { name: 'Journal', rows: [['Date', 'Entry', 'Event', 'Memo', 'Reverses', 'Line', 'Account code', 'Account', 'Debit LKR', 'Credit LKR', 'Currency', 'Amount', 'Rate']] };
+  const ordered = [...input.entries].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+  for (const e of ordered) {
+    for (const l of e.lines) {
+      journal.rows.push([e.date, e.id, label(e.eventType), e.memo, e.reversesEntryId, l.lineNo, l.code, input.nameOf(l), l.base > 0 ? num(l.base) : null, l.base < 0 ? num(-l.base) : null, l.currency, num(l.txn), l.rateE6 / 1_000_000]);
+    }
+  }
+  const trial: XlsxSheet = { name: 'Trial balance', rows: [['Code', 'Account', 'Type', 'Debit LKR', 'Credit LKR']] };
+  for (const r of input.trial.rows) trial.rows.push([r.code, input.nameOf(r), r.type, r.debit ? num(r.debit) : null, r.credit ? num(r.credit) : null]);
+  trial.rows.push([null, 'Total', null, num(input.trial.totalDebit), num(input.trial.totalCredit)], [null, 'Difference', null, num(input.trial.difference)]);
+  const pnl: XlsxSheet = { name: 'Profit and loss', rows: [['Code', 'Account', 'Type', 'Fixed / variable', 'Amount LKR']] };
+  for (const r of input.pnl.revenue) pnl.rows.push([r.code, input.nameOf(r), 'revenue', null, num(r.amount)]);
+  for (const r of input.pnl.expenses) pnl.rows.push([r.code, input.nameOf(r), 'expense', r.behavior, num(r.amount)]);
+  pnl.rows.push([null, 'Total revenue', null, null, num(input.pnl.totalRevenue)], [null, 'Total costs', null, null, num(input.pnl.totalExpenses)], [null, 'Net profit', null, null, num(input.pnl.net)]);
+  return [journal, trial, pnl];
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

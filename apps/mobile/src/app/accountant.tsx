@@ -14,6 +14,7 @@ import {
   monthOf,
   monthStart,
   profitAndLoss,
+  toXlsx,
   trialBalance,
   verifyLedger,
 } from '@homey/core';
@@ -22,8 +23,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { errorMessage, useApp, useCan, useQuery } from '@/lib/app';
-import { journalCsv, monthlyReportHtml, periodLabel, trialBalanceCsv } from '@/lib/exports';
-import { shareHtmlAsPdf, shareText } from '@/platform/files';
+import { accountantSheets, journalCsv, monthlyReportHtml, periodLabel, trialBalanceCsv } from '@/lib/exports';
+import { shareBytes, shareHtmlAsPdf, shareText } from '@/platform/files';
 import { Banner, Btn, Card, Chips, Divider, Empty, Line, ListItem, Screen, Section, Txt, money } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { MonthPicker } from '@/ui/MonthPicker';
@@ -76,6 +77,14 @@ export default function AccountantScreen() {
   };
   const exportJournal = () => run(() => shareText(journalCsv(journal(ctxExport, { from, to, limit: 100_000 }), nameOf, eventLabel), `homey-journal-${month}.csv`, 'text/csv'));
   const exportTrial = () => run(() => shareText(trialBalanceCsv(tb, nameOf), `homey-trial-balance-${asOf}.csv`, 'text/csv'));
+  const exportXlsx = () =>
+    run(() =>
+      shareBytes(
+        toXlsx(accountantSheets({ entries: journal(ctxExport, { from, to, limit: 100_000 }), trial: tb, pnl: profitAndLoss(ctxExport, from, to), nameOf, eventLabel })),
+        `homey-accounts-${month}.xlsx`,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ),
+    );
   const exportReport = () =>
     run(() => {
       const d = dashboard(ctxExport, month);
@@ -216,6 +225,7 @@ export default function AccountantScreen() {
       {tab === 'journal' ? (
         <>
           <Btn testID="export-journal" kind="secondary" label={t('dash.export_journal')} onPress={() => void exportJournal()} />
+          <Btn testID="export-xlsx" kind="secondary" label={t('dash.export_xlsx')} onPress={() => void exportXlsx()} />
           {entries.length === 0 ? <Empty text={t('common.none')} /> : null}
           {entries.slice(0, limit).map((e) => (
             <Card key={e.id}>

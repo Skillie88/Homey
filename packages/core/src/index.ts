@@ -25,3 +25,4 @@ export * from './ical';
 export * from './importer';
 export * from './escpos';
 export * from './update';
+export * from './xlsx';

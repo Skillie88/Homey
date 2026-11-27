@@ -155,5 +155,6 @@
   "month_10": "October",
   "month_11": "November",
   "month_12": "December",
-  "advances": "Paid in advance by guests"
+  "advances": "Paid in advance by guests",
+  "export_xlsx": "Excel file (.xlsx)"
 }
