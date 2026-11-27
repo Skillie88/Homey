@@ -47,6 +47,11 @@ const config: ExpoConfig = {
           enableMinifyInReleaseBuilds: true,
           enableShrinkResourcesInReleaseBuilds: true,
           buildArchs: ['arm64-v8a', 'armeabi-v7a'],
+          // Store native libraries compressed inside the APK. Without this the 64-bit APK is 36 MB;
+          // the download stays under the 30 MB limit, at the cost of the libraries being unpacked on
+          // the phone at install time. The JS bundle is left uncompressed so start-up stays fast on
+          // 2 GB phones.
+          useLegacyPackaging: true,
         },
       },
     ],

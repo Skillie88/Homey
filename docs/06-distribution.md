@@ -91,5 +91,7 @@ The download page shows the full SHA-256 of each APK and how to compare it:
 
 * Per-ABI APK (no universal APK), Hermes bytecode, R8 minify + resource shrinking, two font families
   in two weights (≈ 640 KB), no icon font, no chart library.
+* Native libraries are stored compressed in the APK (`useLegacyPackaging`). Measured in CI before
+  that switch: arm64-v8a 36.0 MB (over the limit), armeabi-v7a 27.2 MB.
 * Minimum Android 8.0 (API 26).
 * The 30 MB limit is enforced by CI on every pull request.
