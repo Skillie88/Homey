@@ -56,6 +56,13 @@ export function DashboardClient({ lang, t, errorText, loadingText, cloud, catego
     };
   }, [source, propertyId, month]);
 
+  // The dashboard is part of the signed-in area. (Without any Cloud backend configured, the page shows
+  // a clearly labelled example instead, so the site can be previewed.)
+  const mustSignIn = !!cloud && !sessionLoading && !session;
+  useEffect(() => {
+    if (mustSignIn) window.location.replace(`/${lang}/login`);
+  }, [mustSignIn, lang]);
+
   const stat = (label: string, value: string, hint?: string, tone?: 'good' | 'bad', id?: string) => (
     <div className="card stat" data-testid={id}>
       <div className="label">{label}</div>
@@ -64,13 +71,15 @@ export function DashboardClient({ lang, t, errorText, loadingText, cloud, catego
     </div>
   );
 
+  if (mustSignIn || (!!cloud && sessionLoading)) return <p className="muted">{loadingText}</p>;
+
   return (
     <>
       <h1>{t.title}</h1>
       {source.kind === 'demo' ? (
         <div className="notice" data-testid="demo-notice">
           <p>{t.demo_notice}</p>
-          <Link className="btn small" href={`/${lang}/account`}>
+          <Link className="btn small" href={`/${lang}/login`}>
             {t.sign_in}
           </Link>
         </div>

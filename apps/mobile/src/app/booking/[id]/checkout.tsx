@@ -13,6 +13,7 @@ import {
   fromBase,
   getFolio,
   getRate,
+  getRateInfo,
   issueReceipt,
   loadCheckoutDraft,
   rateToDecimal,
@@ -64,6 +65,14 @@ export default function CheckoutScreen() {
     }, 400);
     return () => clearTimeout(timer);
   }, [ctx, id, tenders, rates, tip, tipCurrency, discount, discountReason, receiptLanguage]);
+
+  // Rates are typed in by the owner, not fetched: warn when the saved one is from an earlier day
+  // and the owner has not changed it on this screen.
+  const stale = useQuery((c) =>
+    FOREIGN.map((cur) => ({ cur, info: getRateInfo(c, cur) })).filter((x) => x.info && x.info.rateDate < c.today() && String(rateToDecimal(x.info.rateE6)) === (rates[x.cur] ?? '')),
+    [rates],
+  );
+  const usesForeign = (cur: string) => folio.balances.some((x) => x.currency === cur) || tenders.some((x) => x.currency === cur && x.amount);
 
   const ratesE6 = useMemo(() => {
     const out: Record<string, number> = { LKR: 1_000_000 };
@@ -161,6 +170,11 @@ export default function CheckoutScreen() {
           ))}
         </Row>
         {missingRate ? <Banner tone="danger" text={t('errors.missing_rate', { currency: missingRate })} /> : null}
+        {stale
+          .filter((x) => usesForeign(x.cur))
+          .map((x) => (
+            <Banner key={x.cur} text={t('booking.rate_stale', { currency: x.cur, date: x.info?.rateDate ?? '' })} />
+          ))}
       </Section>
 
       <Section title={t('booking.paying_with')}>

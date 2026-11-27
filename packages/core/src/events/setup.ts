@@ -587,6 +587,16 @@ export function getRate(ctx: Ctx, currency: string, date?: string): number | nul
   );
 }
 
+/** The latest rate together with the day it was entered, so screens can warn when it is not today's. */
+export function getRateInfo(ctx: Ctx, currency: string, date?: string): { rateE6: number; rateDate: string } | null {
+  if (currency === BASE_CURRENCY) return { rateE6: RATE_ONE, rateDate: date ?? ctx.today() };
+  const row = ctx.db.get<{ rate_e6: number; rate_date: string }>(
+    'SELECT rate_e6, rate_date FROM fx_rates WHERE property_id = ? AND currency = ? AND rate_date <= ? ORDER BY rate_date DESC LIMIT 1',
+    [ctx.propertyId, currency, date ?? ctx.today()],
+  );
+  return row ? { rateE6: row.rate_e6, rateDate: row.rate_date } : null;
+}
+
 export function requireRate(ctx: Ctx, currency: string, given?: number | null, date?: string): number {
   if (currency === BASE_CURRENCY) return RATE_ONE;
   const r = given ?? getRate(ctx, currency, date);

@@ -124,5 +124,6 @@
   "ical_block": "{{channel}} · {{from}} → {{to}}",
   "ical_error": "Could not load: {{message}}",
   "ical_none": "No unknown bookings.",
-  "ical_offline": "No connection. Try again when you are online."
+  "ical_offline": "No connection. Try again when you are online.",
+  "rate_stale": "The {{currency}} rate was last entered on {{date}}. Check today's rate before taking the payment."
 }

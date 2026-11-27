@@ -8,6 +8,7 @@ import '../globals.css';
 import { Header } from '@/components/Header';
 import { isLang, site } from '@/config';
 import { getDict } from '@/i18n';
+import { publicCloudConfig } from '@/lib/public-config';
 
 type Params = Promise<{ lang: string }>;
 
@@ -36,7 +37,7 @@ export default async function LangLayout({ children, params }: { children: React
         <a className="skip" href="#main">
           {d.nav.skip}
         </a>
-        <Header lang={lang} labels={d.nav} />
+        <Header lang={lang} labels={d.nav} cloud={publicCloudConfig()} />
         <main id="main">
           <div className="wrap">{children}</div>
         </main>

@@ -121,21 +121,10 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
 
   const banner = message ? <div className={`notice ${message.tone}`}>{message.text}</div> : null;
 
+  // The account page is part of the signed-in area: visitors without a session go to the sign-in page.
   if (!session) {
-    return (
-      <div className="card stack">
-        <h2>{t.sign_in_title}</h2>
-        <p>{t.sign_in_text}</p>
-        {banner}
-        <label className="field">
-          {t.email}
-          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="email" />
-        </label>
-        <button type="button" className="btn" disabled={busy} onClick={() => void sendLink()} data-testid="send-link">
-          {t.send_link}
-        </button>
-      </div>
-    );
+    if (typeof window !== 'undefined') window.location.replace(`/${lang}/login`);
+    return <p className="muted">{t.loading}</p>;
   }
 
   const planName = (plan: string | null) => (plan === 'cloud' ? t.plan_cloud : plan === 'pro' ? t.plan_pro : t.plan_free);

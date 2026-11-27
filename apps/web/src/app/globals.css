@@ -494,3 +494,35 @@ table.simple td {
   line-height: 1.4;
   color: var(--muted, #5c6966);
 }
+
+/* Sign-in / sign-out button in the header, and the darker bar of the signed-in area. */
+.navbtn {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: #fff;
+  color: var(--primary-dark);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.nav a.navbtn:hover,
+.navbtn:hover {
+  background: rgba(255, 255, 255, 0.85);
+  text-decoration: none;
+}
+.header.app {
+  background: var(--primary-dark);
+}
+.card.narrow {
+  max-width: 460px;
+}
+.nav a.navbtn,
+.nav button.navbtn {
+  color: var(--primary-dark);
+  padding: 6px 14px;
+  min-height: 36px;
+  align-self: center;
+}
