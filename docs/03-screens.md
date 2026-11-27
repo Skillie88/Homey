@@ -65,7 +65,8 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 | S8 | Security | 1 | PIN, fingerprint, auto-lock |
 | S9 | Audit log | 1 | Who, when, what |
 | S10 | About, updates, checksums | 1 | Version, update check, SHA-256 of installed build |
-| S11 | Cloud plan | 2 | Sign in, subscribe (Stripe), sync status, devices, staff and roles, inbound e-mail address, import drafts, delete my cloud data |
+| S11 | Cloud plan (`/cloud`) | 2 | Sign in by e-mail code, subscribe (Stripe, on the website), sync status, staff and roles, inbound e-mail address, import drafts, delete my cloud data |
+| S11b | Channel calendars (`/ical`) | 2 | iCal link per room and channel, hourly check, unknown bookings → add details |
 | S12 | Import drafts | 2 | LLM-extracted bookings awaiting one-tap confirmation |
 | S13 | Printer | 2 | 58 mm Bluetooth pairing, test print |
 | S14 | Properties switcher | 3 | Pro plan |

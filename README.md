@@ -51,6 +51,20 @@ Postgres sync test (optional): see `docs/07-cloud.md`.
 
 Start reading at `docs/02-event-journal-mapping.md`, then `packages/core/test/acceptance.test.ts`.
 
+## Status
+
+| Area | State |
+|---|---|
+| Ledger core, 12 event mappings, 9 acceptance tests | Done; `npm test` (SQLite) and `pg-sync.test.ts` (Postgres) pass locally and in CI |
+| App: setup, bookings, calendar, folio, extras, checkout, receipts, costs, cash, stock, dashboard, accountant view, backup, PIN | Done; verified in a browser build by `e2e/booking-flow.cjs`. **Not yet run on a physical Android phone** |
+| English, Sinhala, Tamil | All strings translated (machine-assisted). **Needs review by native speakers** |
+| Cloud sync, staff roles, e-mail import, iCal | Server functions tested against Postgres; app screens written. **Not yet run against a live Supabase project** |
+| Website, Stripe, licence tokens | Builds; routes tested with mocks. **Needs real Supabase / Stripe / Vercel projects and keys** |
+| Thermal printer | ESC/POS encoding done and tested; the Bluetooth transport is still to do (needs a device) |
+| Screenshot / WhatsApp share-to-app import | Not done (e-mail forwarding works) |
+| Phase 3: channel manager, multi-property | Not started (channel manager needs a vendor decision) |
+| Legal texts (privacy, terms, DPA), PDPA notes | Templates. **Need review by Sri Lankan counsel** |
+
 ## Releasing
 
 Tag `vX.Y.Z` → `release.yml` builds signed per-ABI APKs with `SHA256SUMS`. One-time setup (signing
