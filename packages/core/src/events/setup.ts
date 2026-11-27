@@ -1,0 +1,671 @@
+import { acct, ensurePlatformReceivable, seedAccounts, cashAccountKey } from '../accounts';
+import { type Ctx, type CtxOptions, type Db, DomainError, audit, createCtx, stamp } from '../db';
+import { assertDate } from '../dates';
+import { type RandomBytes, randomId, stableId } from '../ids';
+import { cr, dr, post } from '../ledger';
+import { BASE_CURRENCY, RATE_ONE, assertMinor, isCurrency, toBase } from '../money';
+
+export type Language = 'en' | 'si' | 'ta';
+export type PaymentModel = 'pay_at_property' | 'platform_collects';
+
+export interface ChannelSeed {
+  key: string;
+  name: string;
+  kind: 'direct' | 'ota';
+  commissionBps: number;
+  paymentModel: PaymentModel;
+  payoutDelayDays: number;
+}
+
+export const DEFAULT_CHANNELS: ChannelSeed[] = [
+  { key: 'direct', name: 'Direct', kind: 'direct', commissionBps: 0, paymentModel: 'pay_at_property', payoutDelayDays: 0 },
+  { key: 'walk_in', name: 'Walk-in', kind: 'direct', commissionBps: 0, paymentModel: 'pay_at_property', payoutDelayDays: 0 },
+  { key: 'whatsapp', name: 'WhatsApp', kind: 'direct', commissionBps: 0, paymentModel: 'pay_at_property', payoutDelayDays: 0 },
+  { key: 'booking_com', name: 'Booking.com', kind: 'ota', commissionBps: 1500, paymentModel: 'pay_at_property', payoutDelayDays: 30 },
+  { key: 'agoda', name: 'Agoda', kind: 'ota', commissionBps: 1500, paymentModel: 'platform_collects', payoutDelayDays: 7 },
+  { key: 'airbnb', name: 'Airbnb', kind: 'ota', commissionBps: 1550, paymentModel: 'platform_collects', payoutDelayDays: 2 },
+  { key: 'other', name: 'Other', kind: 'ota', commissionBps: 0, paymentModel: 'pay_at_property', payoutDelayDays: 0 },
+];
+
+export interface ExtraSeed {
+  key: string;
+  icon: string;
+  priceMinor: number;
+  revenue: string;
+  kind: 'simple' | 'ride';
+  rideMode?: 'pass_through' | 'we_collect';
+  rideCommissionMinor?: number;
+  cogs?: string;
+  estCostMinor?: number;
+}
+
+/** Default extras template offered during setup (prices in LKR minor units, editable). */
+export const DEFAULT_EXTRAS: ExtraSeed[] = [
+  { key: 'breakfast', icon: 'breakfast', priceMinor: 150_000, revenue: 'rev_breakfast', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 60_000 },
+  { key: 'water', icon: 'water', priceMinor: 15_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 8_000 },
+  { key: 'soft_drink', icon: 'soft_drink', priceMinor: 30_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 18_000 },
+  { key: 'beer', icon: 'beer', priceMinor: 90_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 60_000 },
+  { key: 'meal', icon: 'meal', priceMinor: 200_000, revenue: 'rev_meals', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 90_000 },
+  { key: 'laundry', icon: 'laundry', priceMinor: 120_000, revenue: 'rev_laundry', kind: 'simple', cogs: 'exp_laundry_supplies', estCostMinor: 30_000 },
+  { key: 'airport_pickup', icon: 'car', priceMinor: 1_200_000, revenue: 'rev_rides', kind: 'ride', rideMode: 'we_collect', rideCommissionMinor: 200_000 },
+  { key: 'tuk_tuk', icon: 'tuk_tuk', priceMinor: 0, revenue: 'rev_rides', kind: 'ride', rideMode: 'pass_through', rideCommissionMinor: 0 },
+  { key: 'tour', icon: 'tour', priceMinor: 0, revenue: 'rev_rides', kind: 'ride', rideMode: 'pass_through', rideCommissionMinor: 0 },
+  { key: 'late_checkout', icon: 'clock', priceMinor: 300_000, revenue: 'rev_other', kind: 'simple' },
+];
+
+export interface CreatePropertyInput {
+  name: string;
+  language?: Language;
+  ownerName?: string;
+  deviceName?: string;
+  /** Receipt series letter for this device. */
+  series?: string;
+}
+
+export interface Session {
+  propertyId: string;
+  userId: string;
+  deviceId: string;
+}
+
+type CtxHost = Pick<CtxOptions, 'random' | 'clock' | 'tzOffsetMin'>;
+
+/** First-run: creates the property, this device, the owner user, the chart of accounts and default channels. */
+export function createProperty(db: Db, host: CtxHost, input: CreatePropertyInput): Ctx {
+  if (!input.name.trim()) throw new DomainError('name_required');
+  if (db.getMeta('property_id')) throw new DomainError('already_set_up');
+  const propertyId = randomId(host.random);
+  const userId = randomId(host.random);
+  const deviceId = db.getMeta('device_id') ?? randomId(host.random);
+  const ctx = createCtx({ db, propertyId, userId, deviceId, ...host });
+  db.tx(() => {
+    db.setMeta('property_id', propertyId);
+    db.setMeta('user_id', userId);
+    db.setMeta('device_id', deviceId);
+    db.insert('property', {
+      id: propertyId,
+      property_id: propertyId,
+      name: input.name.trim(),
+      base_currency: BASE_CURRENCY,
+      tz_offset_min: host.tzOffsetMin ?? 330,
+      default_language: input.language ?? 'en',
+      receipt_footer: null,
+      service_charge_bps: 0,
+      locked_through: null,
+      passport_retention_days: 90,
+      created_at: ctx.now(),
+      ...stamp(ctx),
+    });
+    db.insert('users', {
+      id: userId,
+      property_id: propertyId,
+      name: input.ownerName?.trim() || 'Owner',
+      role: 'owner',
+      pin_hash: null,
+      active: 1,
+      ...stamp(ctx),
+    });
+    db.insert('devices', {
+      id: deviceId,
+      property_id: propertyId,
+      name: input.deviceName ?? 'Phone',
+      series: input.series ?? 'A',
+      ...stamp(ctx),
+    });
+    seedAccounts(ctx);
+    DEFAULT_CHANNELS.forEach((c, i) => insertChannel(ctx, { ...c, id: stableId(propertyId, 'channel', c.key), sort: i }));
+    audit(ctx, 'create', 'property', propertyId, { name: input.name });
+  });
+  return ctx;
+}
+
+/** Re-open an already set-up database. Returns null on a fresh install. */
+export function openSession(db: Db, host: CtxHost): Ctx | null {
+  const propertyId = db.getMeta('property_id');
+  const userId = db.getMeta('user_id');
+  const deviceId = db.getMeta('device_id');
+  if (!propertyId || !userId || !deviceId) return null;
+  const tz = db.scalar<number>('SELECT tz_offset_min FROM property WHERE id = ?', [propertyId], 330);
+  return createCtx({ db, propertyId, userId, deviceId, ...host, tzOffsetMin: tz });
+}
+
+export function ensureDeviceId(db: Db, random: RandomBytes): string {
+  let id = db.getMeta('device_id');
+  if (!id) {
+    id = randomId(random);
+    db.setMeta('device_id', id);
+  }
+  return id;
+}
+
+export interface PropertyRow {
+  id: string;
+  name: string;
+  base_currency: string;
+  tz_offset_min: number;
+  default_language: Language;
+  receipt_footer: string | null;
+  service_charge_bps: number;
+  locked_through: string | null;
+  passport_retention_days: number;
+}
+
+export function getProperty(ctx: Ctx): PropertyRow {
+  const p = ctx.db.get<PropertyRow>('SELECT * FROM property WHERE id = ?', [ctx.propertyId]);
+  if (!p) throw new Error('Property not found');
+  return p;
+}
+
+export function updateProperty(
+  ctx: Ctx,
+  patch: Partial<Pick<PropertyRow, 'name' | 'default_language' | 'receipt_footer' | 'service_charge_bps' | 'locked_through' | 'passport_retention_days'>>,
+): void {
+  ctx.db.tx(() => {
+    const before = getProperty(ctx);
+    if (patch.service_charge_bps !== undefined && (patch.service_charge_bps < 0 || patch.service_charge_bps > 5000)) {
+      throw new DomainError('invalid_rate');
+    }
+    ctx.db.update('property', ctx.propertyId, { ...patch, ...stamp(ctx) });
+    audit(ctx, 'update', 'property', ctx.propertyId, { before: pick(before, Object.keys(patch)), after: patch });
+  });
+}
+
+function pick(obj: object, keys: string[]): Record<string, unknown> {
+  const o = obj as Record<string, unknown>;
+  return Object.fromEntries(keys.map((k) => [k, o[k]]));
+}
+
+// ---------------------------------------------------------------- channels
+
+function insertChannel(ctx: Ctx, c: ChannelSeed & { id: string; sort: number }): void {
+  ctx.db.insert('channels', {
+    id: c.id,
+    property_id: ctx.propertyId,
+    key: c.key,
+    name: c.name,
+    kind: c.kind,
+    default_commission_bps: c.commissionBps,
+    default_payment_model: c.paymentModel,
+    payout_delay_days: c.payoutDelayDays,
+    ical_url: null,
+    sort: c.sort,
+    archived: 0,
+    ...stamp(ctx),
+  });
+  if (c.kind === 'ota') ensurePlatformReceivable(ctx, c.id, c.name);
+}
+
+export interface ChannelRow {
+  id: string;
+  key: string;
+  name: string;
+  kind: 'direct' | 'ota';
+  default_commission_bps: number;
+  default_payment_model: PaymentModel;
+  payout_delay_days: number;
+  ical_url: string | null;
+  archived: number;
+}
+
+export function channelId(ctx: Pick<Ctx, 'propertyId'>, key: string): string {
+  return stableId(ctx.propertyId, 'channel', key);
+}
+
+export function listChannels(ctx: Ctx): ChannelRow[] {
+  return ctx.db.all<ChannelRow>('SELECT * FROM channels WHERE property_id = ? AND archived = 0 ORDER BY sort, name', [ctx.propertyId]);
+}
+
+export function addChannel(ctx: Ctx, c: Omit<ChannelSeed, 'key'>): string {
+  const id = ctx.newId();
+  ctx.db.tx(() => {
+    const sort = ctx.db.scalar<number>('SELECT COALESCE(MAX(sort), 0) + 1 FROM channels WHERE property_id = ?', [ctx.propertyId], 0);
+    insertChannel(ctx, { ...c, key: 'custom', id, sort });
+    audit(ctx, 'create', 'channel', id, c);
+  });
+  return id;
+}
+
+export function updateChannel(
+  ctx: Ctx,
+  id: string,
+  patch: Partial<Pick<ChannelRow, 'name' | 'default_commission_bps' | 'default_payment_model' | 'payout_delay_days' | 'ical_url' | 'archived'>>,
+): void {
+  ctx.db.tx(() => {
+    ctx.db.update('channels', id, { ...patch, ...stamp(ctx) });
+    audit(ctx, 'update', 'channel', id, patch);
+  });
+}
+
+// ------------------------------------------------------------------- rooms
+
+export interface RoomInput {
+  name: string;
+  baseRateMinor: number;
+  currency: string;
+  capacity?: number;
+}
+
+export interface RoomRow {
+  id: string;
+  name: string;
+  base_rate_minor: number;
+  currency: string;
+  capacity: number;
+  sort: number;
+  archived: number;
+}
+
+export function addRoom(ctx: Ctx, input: RoomInput): string {
+  if (!input.name.trim()) throw new DomainError('name_required');
+  assertMinor(input.baseRateMinor, 'rate');
+  if (!isCurrency(input.currency)) throw new DomainError('invalid_currency');
+  const id = ctx.newId();
+  ctx.db.tx(() => {
+    const sort = ctx.db.scalar<number>('SELECT COALESCE(MAX(sort), 0) + 1 FROM rooms WHERE property_id = ?', [ctx.propertyId], 0);
+    ctx.db.insert('rooms', {
+      id,
+      property_id: ctx.propertyId,
+      name: input.name.trim(),
+      base_rate_minor: input.baseRateMinor,
+      currency: input.currency,
+      capacity: input.capacity ?? 2,
+      sort,
+      archived: 0,
+      ...stamp(ctx),
+    });
+    audit(ctx, 'create', 'room', id, input);
+  });
+  return id;
+}
+
+export function updateRoom(ctx: Ctx, id: string, patch: Partial<Pick<RoomRow, 'name' | 'base_rate_minor' | 'currency' | 'capacity' | 'archived'>>): void {
+  ctx.db.tx(() => {
+    ctx.db.update('rooms', id, { ...patch, ...stamp(ctx) });
+    audit(ctx, 'update', 'room', id, patch);
+  });
+}
+
+export function listRooms(ctx: Ctx): RoomRow[] {
+  return ctx.db.all<RoomRow>('SELECT * FROM rooms WHERE property_id = ? AND archived = 0 ORDER BY sort, name', [ctx.propertyId]);
+}
+
+export interface SeasonalRateInput {
+  roomId?: string | null;
+  name: string;
+  startDate: string;
+  endDate: string;
+  rateMinor: number;
+  currency: string;
+}
+
+export function addSeasonalRate(ctx: Ctx, input: SeasonalRateInput): string {
+  assertDate(input.startDate);
+  assertDate(input.endDate);
+  if (input.endDate < input.startDate) throw new DomainError('invalid_dates');
+  const id = ctx.newId();
+  ctx.db.tx(() => {
+    ctx.db.insert('seasonal_rates', {
+      id,
+      property_id: ctx.propertyId,
+      room_id: input.roomId ?? null,
+      name: input.name,
+      start_date: input.startDate,
+      end_date: input.endDate,
+      rate_minor: input.rateMinor,
+      currency: input.currency,
+      archived: 0,
+      ...stamp(ctx),
+    });
+    audit(ctx, 'create', 'seasonal_rate', id, input);
+  });
+  return id;
+}
+
+export function archiveSeasonalRate(ctx: Ctx, id: string): void {
+  ctx.db.tx(() => {
+    ctx.db.update('seasonal_rates', id, { archived: 1, ...stamp(ctx) });
+    audit(ctx, 'archive', 'seasonal_rate', id);
+  });
+}
+
+export interface SeasonalRateRow {
+  id: string;
+  room_id: string | null;
+  name: string;
+  start_date: string;
+  end_date: string;
+  rate_minor: number;
+  currency: string;
+}
+
+export function listSeasonalRates(ctx: Ctx): SeasonalRateRow[] {
+  return ctx.db.all<SeasonalRateRow>('SELECT * FROM seasonal_rates WHERE property_id = ? AND archived = 0 ORDER BY start_date', [
+    ctx.propertyId,
+  ]);
+}
+
+/** Rate for one night: room-specific season, then all-rooms season, then the room's base rate. */
+export function rateFor(ctx: Ctx, roomId: string, date: string): { rateMinor: number; currency: string } {
+  const season = ctx.db.get<{ rate_minor: number; currency: string }>(
+    `SELECT rate_minor, currency FROM seasonal_rates
+      WHERE property_id = ? AND archived = 0 AND start_date <= ? AND end_date >= ? AND (room_id = ? OR room_id IS NULL)
+      ORDER BY (room_id IS NULL), start_date DESC LIMIT 1`,
+    [ctx.propertyId, date, date, roomId],
+  );
+  if (season) return { rateMinor: season.rate_minor, currency: season.currency };
+  const room = ctx.db.get<{ base_rate_minor: number; currency: string }>('SELECT base_rate_minor, currency FROM rooms WHERE id = ?', [roomId]);
+  if (!room) throw new DomainError('room_not_found');
+  return { rateMinor: room.base_rate_minor, currency: room.currency };
+}
+
+// ------------------------------------------------------------------ extras
+
+export interface ExtraItemInput {
+  key?: string | null;
+  name: string;
+  icon?: string;
+  priceMinor: number;
+  currency?: string;
+  revenueAccountKey?: string;
+  revenueAccountId?: string;
+  kind?: 'simple' | 'ride';
+  rideMode?: 'pass_through' | 'we_collect' | null;
+  rideCommissionMinor?: number;
+  inventoryItemId?: string | null;
+  stockQtyMilli?: number;
+  cogsAccountKey?: string | null;
+  estCostMinor?: number;
+}
+
+export interface ExtraItemRow {
+  id: string;
+  key: string | null;
+  name: string;
+  icon: string;
+  price_minor: number;
+  currency: string;
+  revenue_account_id: string;
+  kind: 'simple' | 'ride';
+  ride_mode: 'pass_through' | 'we_collect' | null;
+  ride_commission_minor: number;
+  inventory_item_id: string | null;
+  stock_qty_milli: number;
+  cogs_account_id: string | null;
+  est_cost_minor: number;
+  sort: number;
+  archived: number;
+}
+
+export function addExtraItem(ctx: Ctx, input: ExtraItemInput): string {
+  if (!input.name.trim()) throw new DomainError('name_required');
+  assertMinor(input.priceMinor, 'price');
+  const id = input.key ? stableId(ctx.propertyId, 'extra', input.key) : ctx.newId();
+  ctx.db.tx(() => {
+    if (ctx.db.get('SELECT id FROM extra_items WHERE id = ?', [id])) return;
+    const sort = ctx.db.scalar<number>('SELECT COALESCE(MAX(sort), 0) + 1 FROM extra_items WHERE property_id = ?', [ctx.propertyId], 0);
+    ctx.db.insert('extra_items', {
+      id,
+      property_id: ctx.propertyId,
+      key: input.key ?? null,
+      name: input.name.trim(),
+      icon: input.icon ?? 'star',
+      price_minor: input.priceMinor,
+      currency: input.currency ?? BASE_CURRENCY,
+      revenue_account_id: input.revenueAccountId ?? acct(ctx, input.revenueAccountKey ?? 'rev_other'),
+      kind: input.kind ?? 'simple',
+      ride_mode: input.kind === 'ride' ? (input.rideMode ?? 'pass_through') : null,
+      ride_commission_minor: input.rideCommissionMinor ?? 0,
+      inventory_item_id: input.inventoryItemId ?? null,
+      stock_qty_milli: input.stockQtyMilli ?? 1000,
+      cogs_account_id: input.cogsAccountKey ? acct(ctx, input.cogsAccountKey) : null,
+      est_cost_minor: input.estCostMinor ?? 0,
+      sort,
+      archived: 0,
+      ...stamp(ctx),
+    });
+    audit(ctx, 'create', 'extra_item', id, { name: input.name, priceMinor: input.priceMinor });
+  });
+  return id;
+}
+
+/** Adds the chosen items of the default template; `names` supplies the translated display names. */
+export function seedExtras(ctx: Ctx, names: Record<string, string>, selection?: Array<{ key: string; priceMinor?: number }>): void {
+  const chosen: Array<{ key: string; priceMinor?: number }> = selection ?? DEFAULT_EXTRAS.map((e) => ({ key: e.key }));
+  ctx.db.tx(() => {
+    for (const sel of chosen) {
+      const seed = DEFAULT_EXTRAS.find((e) => e.key === sel.key);
+      if (!seed) continue;
+      addExtraItem(ctx, {
+        key: seed.key,
+        name: names[seed.key] ?? seed.key,
+        icon: seed.icon,
+        priceMinor: sel.priceMinor ?? seed.priceMinor,
+        revenueAccountKey: seed.revenue,
+        kind: seed.kind,
+        rideMode: seed.rideMode ?? null,
+        rideCommissionMinor: seed.rideCommissionMinor ?? 0,
+        cogsAccountKey: seed.cogs ?? null,
+        estCostMinor: seed.estCostMinor ?? 0,
+      });
+    }
+  });
+}
+
+export function updateExtraItem(
+  ctx: Ctx,
+  id: string,
+  patch: Partial<
+    Pick<
+      ExtraItemRow,
+      | 'name'
+      | 'icon'
+      | 'price_minor'
+      | 'currency'
+      | 'revenue_account_id'
+      | 'ride_mode'
+      | 'ride_commission_minor'
+      | 'inventory_item_id'
+      | 'stock_qty_milli'
+      | 'cogs_account_id'
+      | 'est_cost_minor'
+      | 'sort'
+      | 'archived'
+    >
+  >,
+): void {
+  ctx.db.tx(() => {
+    ctx.db.update('extra_items', id, { ...patch, ...stamp(ctx) });
+    audit(ctx, 'update', 'extra_item', id, patch);
+  });
+}
+
+export function listExtraItems(ctx: Ctx): ExtraItemRow[] {
+  return ctx.db.all<ExtraItemRow>('SELECT * FROM extra_items WHERE property_id = ? AND archived = 0 ORDER BY sort, name', [ctx.propertyId]);
+}
+
+// ------------------------------------------------------------------- taxes
+
+export interface TaxInput {
+  name: string;
+  rateBps: number;
+  appliesTo?: 'rooms' | 'extras' | 'all';
+  inclusive?: boolean;
+  onServiceCharge?: boolean;
+  enabled?: boolean;
+}
+
+export interface TaxRow {
+  id: string;
+  name: string;
+  rate_bps: number;
+  applies_to: 'rooms' | 'extras' | 'all';
+  inclusive: number;
+  on_service_charge: number;
+  enabled: number;
+  sort: number;
+}
+
+/** Taxes are opt-in: a new tax is created disabled unless `enabled` is passed explicitly. */
+export function addTax(ctx: Ctx, input: TaxInput): string {
+  if (!input.name.trim()) throw new DomainError('name_required');
+  if (!(input.rateBps > 0 && input.rateBps <= 10_000)) throw new DomainError('invalid_rate');
+  const id = ctx.newId();
+  ctx.db.tx(() => {
+    const sort = ctx.db.scalar<number>('SELECT COALESCE(MAX(sort), 0) + 1 FROM taxes WHERE property_id = ?', [ctx.propertyId], 0);
+    ctx.db.insert('taxes', {
+      id,
+      property_id: ctx.propertyId,
+      name: input.name.trim(),
+      rate_bps: input.rateBps,
+      applies_to: input.appliesTo ?? 'all',
+      inclusive: input.inclusive ? 1 : 0,
+      on_service_charge: input.onServiceCharge ? 1 : 0,
+      enabled: input.enabled ? 1 : 0,
+      sort,
+      ...stamp(ctx),
+    });
+    audit(ctx, 'create', 'tax', id, input);
+  });
+  return id;
+}
+
+export function updateTax(ctx: Ctx, id: string, patch: Partial<Pick<TaxRow, 'name' | 'rate_bps' | 'applies_to' | 'inclusive' | 'on_service_charge' | 'enabled'>>): void {
+  ctx.db.tx(() => {
+    ctx.db.update('taxes', id, { ...patch, ...stamp(ctx) });
+    audit(ctx, 'update', 'tax', id, patch);
+  });
+}
+
+export function listTaxes(ctx: Ctx): TaxRow[] {
+  return ctx.db.all<TaxRow>('SELECT * FROM taxes WHERE property_id = ? ORDER BY sort', [ctx.propertyId]);
+}
+
+// ------------------------------------------------------------ fx rates
+
+export function setRate(ctx: Ctx, currency: string, rateE6: number, date?: string, source: 'manual' | 'online' = 'manual'): void {
+  if (currency === BASE_CURRENCY) return;
+  if (!isCurrency(currency)) throw new DomainError('invalid_currency');
+  if (!(rateE6 > 0)) throw new DomainError('invalid_rate');
+  const d = date ?? ctx.today();
+  const id = stableId(ctx.propertyId, 'fx', d, currency);
+  ctx.db.tx(() => {
+    const existing = ctx.db.get<{ rate_e6: number }>('SELECT rate_e6 FROM fx_rates WHERE id = ?', [id]);
+    if (existing) {
+      if (existing.rate_e6 === rateE6) return;
+      ctx.db.update('fx_rates', id, { rate_e6: rateE6, source, ...stamp(ctx) });
+    } else {
+      ctx.db.insert('fx_rates', { id, property_id: ctx.propertyId, rate_date: d, currency, rate_e6: rateE6, source, ...stamp(ctx) });
+    }
+    audit(ctx, 'set_rate', 'fx_rate', id, { currency, rateE6, date: d, previous: existing?.rate_e6 ?? null });
+  });
+}
+
+/** Latest known rate on or before `date` (default today). Null when the owner never entered one. */
+export function getRate(ctx: Ctx, currency: string, date?: string): number | null {
+  if (currency === BASE_CURRENCY) return RATE_ONE;
+  return ctx.db.scalar<number | null>(
+    'SELECT rate_e6 FROM fx_rates WHERE property_id = ? AND currency = ? AND rate_date <= ? ORDER BY rate_date DESC LIMIT 1',
+    [ctx.propertyId, currency, date ?? ctx.today()],
+    null,
+  );
+}
+
+export function requireRate(ctx: Ctx, currency: string, given?: number | null, date?: string): number {
+  if (currency === BASE_CURRENCY) return RATE_ONE;
+  const r = given ?? getRate(ctx, currency, date);
+  if (!r || r <= 0) throw new DomainError('missing_rate', `No exchange rate for ${currency}`, { currency });
+  return r;
+}
+
+// --------------------------------------------------- opening balances
+
+export interface OpeningCash {
+  currency: string;
+  amountMinor: number;
+  rateE6?: number;
+}
+
+/** Opening cash per currency: Dr cash drawer / Cr owner capital. */
+export function setOpeningCash(ctx: Ctx, items: OpeningCash[], date?: string): string | null {
+  const lines = items.filter((i) => i.amountMinor > 0);
+  if (lines.length === 0) return null;
+  return ctx.db.tx(() => {
+    let total = 0;
+    const debit = lines.map((i) => {
+      const rate = requireRate(ctx, i.currency, i.rateE6);
+      if (i.currency !== BASE_CURRENCY && i.rateE6) setRate(ctx, i.currency, i.rateE6, date);
+      const base = toBase(i.amountMinor, i.currency, rate);
+      total += base;
+      return dr(acct(ctx, cashAccountKey(i.currency)), i.amountMinor, { currency: i.currency, rateE6: rate, base, cash: 'opening' });
+    });
+    const id = post(ctx, {
+      date: date ?? ctx.today(),
+      eventType: 'opening_balance',
+      lines: [...debit, cr(acct(ctx, 'owner_capital'), total)],
+    });
+    audit(ctx, 'opening_cash', 'journal_entry', id, items);
+    return id;
+  });
+}
+
+// ------------------------------------------------------------------- users
+
+export interface UserRow {
+  id: string;
+  name: string;
+  role: 'owner' | 'manager' | 'staff';
+  active: number;
+}
+
+export function listUsers(ctx: Ctx): UserRow[] {
+  return ctx.db.all<UserRow>('SELECT id, name, role, active FROM users WHERE property_id = ? ORDER BY name', [ctx.propertyId]);
+}
+
+export function currentUser(ctx: Ctx): UserRow {
+  const u = ctx.db.get<UserRow>('SELECT id, name, role, active FROM users WHERE id = ?', [ctx.userId]);
+  if (!u) throw new Error('User not found');
+  return u;
+}
+
+export function addUser(ctx: Ctx, input: { name: string; role: UserRow['role'] }): string {
+  const id = ctx.newId();
+  ctx.db.tx(() => {
+    ctx.db.insert('users', { id, property_id: ctx.propertyId, name: input.name.trim(), role: input.role, pin_hash: null, active: 1, ...stamp(ctx) });
+    audit(ctx, 'create', 'user', id, input);
+  });
+  return id;
+}
+
+// ---------------------------------------------------------------- accounts
+
+export function updateAccount(ctx: Ctx, id: string, patch: { name?: string | null; cost_behavior?: 'fixed' | 'variable' | null; archived?: number }): void {
+  ctx.db.tx(() => {
+    ctx.db.update('accounts', id, { ...patch, ...stamp(ctx) });
+    audit(ctx, 'update', 'account', id, patch);
+  });
+}
+
+export function addAccount(ctx: Ctx, input: { name: string; type: 'revenue' | 'expense'; behavior?: 'fixed' | 'variable' }): string {
+  if (!input.name.trim()) throw new DomainError('name_required');
+  const id = ctx.newId();
+  ctx.db.tx(() => {
+    const [lo, hi] = input.type === 'revenue' ? [4000, 4899] : [6000, 6899];
+    const code = ctx.db.scalar<number>('SELECT COALESCE(MAX(code), ?) + 1 FROM accounts WHERE property_id = ? AND code BETWEEN ? AND ?', [lo, ctx.propertyId, lo, hi], lo + 1);
+    ctx.db.insert('accounts', {
+      id,
+      property_id: ctx.propertyId,
+      code,
+      key: `custom:${id}`,
+      name: input.name.trim(),
+      type: input.type,
+      currency: null,
+      cost_behavior: input.type === 'expense' ? (input.behavior ?? 'variable') : null,
+      channel_id: null,
+      is_money: 0,
+      archived: 0,
+      ...stamp(ctx),
+    });
+    audit(ctx, 'create', 'account', id, input);
+  });
+  return id;
+}

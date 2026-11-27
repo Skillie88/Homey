@@ -1,0 +1,134 @@
+import { acct } from '../accounts';
+import type { Ctx } from '../db';
+import { type Bucket, type LineInput, buckets, cr, dr, post } from '../ledger';
+import { BASE_CURRENCY, fromBase, mulDiv, toBase } from '../money';
+
+/** Something of value offered against open charges: a tender, a deposit, an existing credit. */
+export interface Source {
+  currency: string;
+  /** Positive amount in `currency`. */
+  txn: number;
+  /** Positive LKR value of the whole source. */
+  value: number;
+}
+
+/** An open charge bucket: positive amount owed in `currency`, carried at `base` LKR. */
+export interface Target {
+  currency: string;
+  txn: number;
+  base: number;
+}
+
+export interface Allocation {
+  /** Per target (same order): amount cleared in the target currency and the LKR carrying value released. */
+  cleared: Array<{ currency: string; txn: number; base: number }>;
+  /** Per source (same order): how much of it was used. */
+  used: Array<{ txn: number; value: number }>;
+  /** Σ value applied − Σ carrying value released. Positive = FX gain. */
+  fx: number;
+}
+
+/**
+ * Apply sources to targets.
+ * Pass 1: a source settles charges in its own currency one-for-one (USD 70 pays USD 70 whatever the rate).
+ * Pass 2: what is left settles the other currencies by LKR value at `rates`, LKR charges first.
+ * Nothing is rounded away: an unpaid remainder simply stays on the target.
+ */
+export function allocateSettlement(sources: Source[], targets: Target[], rates: Record<string, number>): Allocation {
+  const src = sources.map((s) => ({ ...s, txnLeft: s.txn, valueLeft: s.value }));
+  const tgt = targets.map((t) => ({ ...t, txnLeft: t.txn, baseLeft: t.base, clearedTxn: 0, clearedBase: 0 }));
+  let fx = 0;
+
+  const take = (s: (typeof src)[number], t: (typeof tgt)[number], txn: number, value: number) => {
+    const base = txn >= t.txnLeft ? t.baseLeft : mulDiv(t.baseLeft, txn, t.txnLeft);
+    const sTxn = value >= s.valueLeft ? s.txnLeft : s.currency === t.currency ? txn : mulDiv(s.txnLeft, value, s.valueLeft);
+    t.txnLeft -= txn;
+    t.baseLeft -= base;
+    t.clearedTxn += txn;
+    t.clearedBase += base;
+    s.txnLeft -= sTxn;
+    s.valueLeft -= value;
+    fx += value - base;
+  };
+
+  for (const s of src) {
+    for (const t of tgt) {
+      if (t.currency !== s.currency || t.txnLeft <= 0 || s.txnLeft <= 0) continue;
+      const txn = Math.min(s.txnLeft, t.txnLeft);
+      const value = txn >= s.txnLeft ? s.valueLeft : mulDiv(s.valueLeft, txn, s.txnLeft);
+      take(s, t, txn, value);
+    }
+  }
+
+  const order = [...tgt].sort((a, b) => Number(b.currency === BASE_CURRENCY) - Number(a.currency === BASE_CURRENCY));
+  for (const s of src) {
+    for (const t of order) {
+      if (s.valueLeft <= 0 || t.txnLeft <= 0) continue;
+      const rate = rates[t.currency];
+      const due = toBase(t.txnLeft, t.currency, rate ?? 0);
+      const value = Math.min(s.valueLeft, due);
+      const txn = value >= due ? t.txnLeft : Math.min(t.txnLeft, fromBase(value, t.currency, rate ?? 0));
+      if (txn <= 0) continue;
+      take(s, t, txn, value);
+    }
+  }
+
+  return {
+    cleared: tgt.map((t) => ({ currency: t.currency, txn: t.clearedTxn, base: t.clearedBase })),
+    used: src.map((s) => ({ txn: s.txn - s.txnLeft, value: s.value - s.valueLeft })),
+    fx,
+  };
+}
+
+/** Dr FX loss or Cr FX gain for a non-zero difference (positive = gain). */
+export function fxLines(ctx: Ctx, gain: number, dims: Pick<LineInput, 'bookingId' | 'channelId'> = {}): LineInput[] {
+  if (gain === 0) return [];
+  return [gain > 0 ? cr(acct(ctx, 'exp_fx'), gain, dims) : dr(acct(ctx, 'exp_fx'), -gain, dims)];
+}
+
+/** What the guest owes (positive buckets) and credits in their favour (negative buckets) on Guest receivable. */
+export function receivableBuckets(ctx: Ctx, bookingId: string): { owed: Target[]; credits: Bucket[] } {
+  const all = buckets(ctx, { account: acct(ctx, 'guest_receivable'), bookingId });
+  return {
+    owed: all.filter((b) => b.txn > 0).map((b) => ({ currency: b.currency, txn: b.txn, base: b.base })),
+    credits: all.filter((b) => b.txn < 0),
+  };
+}
+
+/** Deposits held for a booking that have not been applied or refunded (returned as positive amounts). */
+export function depositBuckets(ctx: Ctx, bookingId: string): Source[] {
+  return buckets(ctx, { account: acct(ctx, 'guest_deposits'), bookingId })
+    .filter((b) => b.txn < 0)
+    .map((b) => ({ currency: b.currency, txn: -b.txn, value: -b.base }));
+}
+
+/**
+ * Apply deposits held and any credit balance to the guest's open charges.
+ * Dr Guest deposits / Cr Guest receivable (± FX). No money moves, so nothing is "received" here.
+ */
+export function applyCredits(ctx: Ctx, bookingId: string, rates: Record<string, number>, date: string): string | null {
+  const { owed, credits } = receivableBuckets(ctx, bookingId);
+  if (owed.length === 0) return null;
+  const deposits = depositBuckets(ctx, bookingId);
+  const creditSources: Source[] = credits.map((b) => ({ currency: b.currency, txn: -b.txn, value: -b.base }));
+  const sources = [...deposits, ...creditSources];
+  if (sources.length === 0) return null;
+
+  const result = allocateSettlement(sources, owed, rates);
+  if (result.used.every((u) => u.value === 0 && u.txn === 0)) return null;
+
+  const receivable = acct(ctx, 'guest_receivable');
+  const lines: LineInput[] = [];
+  result.used.forEach((u, i) => {
+    if (u.txn === 0 && u.value === 0) return;
+    const s = sources[i];
+    const account = i < deposits.length ? acct(ctx, 'guest_deposits') : receivable;
+    lines.push(dr(account, u.txn, { currency: s.currency, base: u.value, bookingId }));
+  });
+  for (const c of result.cleared) {
+    if (c.txn === 0 && c.base === 0) continue;
+    lines.push(cr(receivable, c.txn, { currency: c.currency, base: c.base, bookingId }));
+  }
+  lines.push(...fxLines(ctx, result.fx, { bookingId }));
+  return post(ctx, { date, eventType: 'deposit_applied', sourceTable: 'bookings', sourceId: bookingId, lines });
+}

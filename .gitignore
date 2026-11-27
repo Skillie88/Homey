@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.expo/
+.next/
+*.tsbuildinfo
+apps/mobile/android/
+apps/mobile/ios/
+*.apk
+*.aab
+*.keystore
+*.jks
+.env
+.env.*
+!.env.example
+.vercel
+coverage/
+.DS_Store

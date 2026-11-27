@@ -1,0 +1,419 @@
+import { type PayMethod, acct, moneyAccount } from '../accounts';
+import { type Ctx, DomainError, audit } from '../db';
+import { type Bucket, type LineInput, cr, dr, post } from '../ledger';
+import { BASE_CURRENCY, RATE_ONE, assertMinor, mulDiv, toBase } from '../money';
+import { type ChargeKind, chargeCredits, loadPricing, priceCharge } from '../pricing';
+import { type BookingView, getBooking, voidLineEntries } from './bookings';
+import { issueStock, restoreStock } from './inventory';
+import { type ExtraItemRow, requireRate } from './setup';
+import { depositBuckets, receivableBuckets } from './settle';
+
+export type FolioKind = 'night' | 'extra' | 'ride' | 'discount' | 'fee';
+
+function insertLine(
+  ctx: Ctx,
+  l: {
+    id: string;
+    bookingId: string | null;
+    kind: FolioKind;
+    date: string;
+    extraItemId?: string | null;
+    description?: string | null;
+    qtyMilli: number;
+    unitPriceMinor: number;
+    amountMinor: number;
+    scMinor?: number;
+    taxMinor?: number;
+    grossMinor: number;
+    currency: string;
+    entryId: string;
+  },
+): void {
+  ctx.db.insert('folio_lines', {
+    id: l.id,
+    property_id: ctx.propertyId,
+    booking_id: l.bookingId,
+    kind: l.kind,
+    service_date: l.date,
+    extra_item_id: l.extraItemId ?? null,
+    description: l.description ?? null,
+    qty_milli: l.qtyMilli,
+    unit_price_minor: l.unitPriceMinor,
+    amount_minor: l.amountMinor,
+    sc_minor: l.scMinor ?? 0,
+    tax_minor: l.taxMinor ?? 0,
+    gross_minor: l.grossMinor,
+    currency: l.currency,
+    entry_id: l.entryId,
+    user_id: ctx.userId,
+    created_at: ctx.now(),
+  });
+}
+
+function openBooking(ctx: Ctx, bookingId: string): BookingView {
+  const b = getBooking(ctx, bookingId);
+  if (b.status === 'cancelled' || b.status === 'no_show') throw new DomainError('invalid_status', `Booking is ${b.status}`);
+  return b;
+}
+
+function getItem(ctx: Ctx, id: string): ExtraItemRow {
+  const item = ctx.db.get<ExtraItemRow>('SELECT * FROM extra_items WHERE id = ?', [id]);
+  if (!item) throw new DomainError('extra_not_found');
+  return item;
+}
+
+export interface AddExtraInput {
+  /** Null for a walk-in sale that is paid on the spot. */
+  bookingId?: string | null;
+  extraItemId: string;
+  /** Number of units (1 by default). Use `qtyMilli` for fractions. */
+  qty?: number;
+  qtyMilli?: number;
+  unitPriceMinor?: number;
+  date?: string;
+  /** Required when there is no booking. */
+  paidNow?: { method: PayMethod };
+  note?: string;
+}
+
+/**
+ * Event 3: Dr guest receivable / Cr revenue. Stock-linked items also post
+ * Dr cost of sales / Cr inventory at moving-average cost in the same entry.
+ */
+export function addExtra(ctx: Ctx, input: AddExtraInput): string {
+  return ctx.db.tx(() => {
+    const item = getItem(ctx, input.extraItemId);
+    if (item.kind === 'ride') throw new DomainError('use_add_ride');
+    const booking = input.bookingId ? openBooking(ctx, input.bookingId) : null;
+    if (!booking && !input.paidNow) throw new DomainError('payment_required');
+    const qtyMilli = input.qtyMilli ?? Math.round((input.qty ?? 1) * 1000);
+    if (!(qtyMilli > 0)) throw new DomainError('invalid_quantity');
+    const unit = input.unitPriceMinor ?? item.price_minor;
+    assertMinor(unit, 'price');
+    if (unit < 0) throw new DomainError('invalid_amount');
+    const amount = mulDiv(unit, qtyMilli, 1000);
+    const date = input.date ?? ctx.today();
+    const currency = item.currency;
+    const rateE6 = requireRate(ctx, currency, null, date);
+    const priced = priceCharge(loadPricing(ctx), amount, 'extras');
+    const dims = { currency, rateE6, bookingId: booking?.id ?? null, channelId: booking?.channel_id ?? null, extraItemId: item.id };
+
+    const debit = booking
+      ? dr(acct(ctx, 'guest_receivable'), priced.gross, { ...dims, extraItemId: null })
+      : dr(moneyAccount(ctx, input.paidNow!.method, currency), priced.gross, { currency, rateE6, cash: 'guest_receipt' });
+
+    const lineId = ctx.newId();
+    const stock =
+      item.inventory_item_id != null
+        ? issueStock(ctx, {
+            itemId: item.inventory_item_id,
+            qtyMilli: mulDiv(qtyMilli, item.stock_qty_milli, 1000),
+            date,
+            cogsAccount: item.cogs_account_id ?? acct(ctx, 'exp_cogs_food'),
+            dims: { bookingId: dims.bookingId, channelId: dims.channelId, extraItemId: item.id },
+          })
+        : null;
+
+    const lines: LineInput[] = [debit, ...chargeCredits(ctx, priced, item.revenue_account_id, dims), ...(stock?.lines ?? [])];
+    const entryId = post(ctx, { date, eventType: 'extra', memo: input.note ?? null, sourceTable: 'folio_lines', sourceId: lineId, lines });
+    insertLine(ctx, {
+      id: lineId,
+      bookingId: booking?.id ?? null,
+      kind: 'extra',
+      date,
+      extraItemId: item.id,
+      description: input.note ?? null,
+      qtyMilli,
+      unitPriceMinor: unit,
+      amountMinor: priced.listed,
+      scMinor: priced.serviceCharge,
+      taxMinor: priced.taxTotal,
+      grossMinor: priced.gross,
+      currency,
+      entryId,
+    });
+    stock?.record(entryId, 'folio_lines', lineId);
+    if (!booking) {
+      ctx.db.insert('payments', {
+        id: ctx.newId(),
+        property_id: ctx.propertyId,
+        booking_id: null,
+        kind: 'sale',
+        pay_date: date,
+        method: input.paidNow!.method,
+        account_id: moneyAccount(ctx, input.paidNow!.method, currency),
+        amount_minor: priced.gross,
+        currency,
+        fx_rate_e6: rateE6,
+        base_minor: toBase(priced.gross, currency, rateE6),
+        entry_id: entryId,
+        ref_table: 'folio_lines',
+        ref_id: lineId,
+        user_id: ctx.userId,
+        created_at: ctx.now(),
+      });
+    }
+    audit(ctx, 'add_extra', 'folio_line', lineId, { bookingId: booking?.id ?? null, item: item.name, qtyMilli, amount: priced.gross, currency });
+    return lineId;
+  });
+}
+
+export type RideMode = 'pass_through' | 'we_collect';
+
+export interface AddRideInput {
+  bookingId?: string | null;
+  extraItemId?: string | null;
+  description?: string;
+  fareMinor: number;
+  commissionMinor: number;
+  mode: RideMode;
+  /** Mode A only: commission received in cash now, or still owed to us by the driver. */
+  commissionVia?: 'cash' | 'owed';
+  /** Mode B without a booking: how the walk-in paid. */
+  paidNow?: { method: PayMethod };
+  date?: string;
+}
+
+/**
+ * Event 4.
+ * Mode A (pass-through): the guest pays the driver; only our commission is revenue.
+ * Mode B (we collect): the fare goes on the bill, fare − commission is owed to the driver.
+ */
+export function addRide(ctx: Ctx, input: AddRideInput): string {
+  assertMinor(input.fareMinor, 'fare');
+  assertMinor(input.commissionMinor, 'commission');
+  if (input.fareMinor < 0 || input.commissionMinor < 0 || input.commissionMinor > input.fareMinor) throw new DomainError('invalid_amount');
+  return ctx.db.tx(() => {
+    const booking = input.bookingId ? openBooking(ctx, input.bookingId) : null;
+    const item = input.extraItemId ? getItem(ctx, input.extraItemId) : null;
+    const date = input.date ?? ctx.today();
+    const dims = { bookingId: booking?.id ?? null, channelId: booking?.channel_id ?? null, extraItemId: item?.id ?? null };
+    const revenue = item?.revenue_account_id ?? acct(ctx, 'rev_rides');
+    const partner = acct(ctx, 'partner_payable');
+    const lineId = ctx.newId();
+    const lines: LineInput[] = [];
+    let onBill = 0;
+
+    if (input.mode === 'pass_through') {
+      if (input.commissionMinor > 0) {
+        lines.push(
+          input.commissionVia === 'owed'
+            ? dr(partner, input.commissionMinor, { bookingId: dims.bookingId })
+            : dr(acct(ctx, 'cash_lkr'), input.commissionMinor, { cash: 'partner_commission' }),
+          cr(revenue, input.commissionMinor, dims),
+        );
+      }
+    } else {
+      if (!booking && !input.paidNow) throw new DomainError('payment_required');
+      onBill = booking ? input.fareMinor : 0;
+      lines.push(
+        booking
+          ? dr(acct(ctx, 'guest_receivable'), input.fareMinor, { bookingId: booking.id, channelId: booking.channel_id })
+          : dr(moneyAccount(ctx, input.paidNow!.method, BASE_CURRENCY), input.fareMinor, { cash: 'guest_receipt' }),
+        cr(partner, input.fareMinor - input.commissionMinor, { bookingId: dims.bookingId }),
+        cr(revenue, input.commissionMinor, dims),
+      );
+    }
+
+    const entryId =
+      lines.length > 0
+        ? post(ctx, { date, eventType: input.mode === 'pass_through' ? 'ride_pass_through' : 'ride_collected', sourceTable: 'folio_lines', sourceId: lineId, lines })
+        : '';
+    insertLine(ctx, {
+      id: lineId,
+      bookingId: booking?.id ?? null,
+      kind: 'ride',
+      date,
+      extraItemId: item?.id ?? null,
+      description: JSON.stringify({ text: input.description ?? item?.name ?? '', mode: input.mode, fare: input.fareMinor, commission: input.commissionMinor }),
+      qtyMilli: 1000,
+      unitPriceMinor: input.fareMinor,
+      amountMinor: onBill,
+      grossMinor: onBill,
+      currency: BASE_CURRENCY,
+      entryId,
+    });
+    audit(ctx, 'add_ride', 'folio_line', lineId, input);
+    return lineId;
+  });
+}
+
+/** Event 12: Dr discounts given (contra-revenue) / Cr guest receivable. */
+export function addDiscount(ctx: Ctx, input: { bookingId: string; amountMinor: number; currency?: string; reason: string; appliesTo?: ChargeKind; date?: string }): string {
+  assertMinor(input.amountMinor, 'discount');
+  if (!(input.amountMinor > 0)) throw new DomainError('invalid_amount');
+  if (!input.reason.trim()) throw new DomainError('reason_required');
+  return ctx.db.tx(() => {
+    const b = openBooking(ctx, input.bookingId);
+    const currency = input.currency ?? b.currency;
+    const rateE6 = currency === b.currency && b.fx_rate_e6 > 0 ? b.fx_rate_e6 : requireRate(ctx, currency);
+    const date = input.date ?? ctx.today();
+    const priced = priceCharge(loadPricing(ctx), -input.amountMinor, input.appliesTo ?? 'rooms');
+    const dims = { currency, rateE6, bookingId: b.id, channelId: b.channel_id };
+    const lineId = ctx.newId();
+    const entryId = post(ctx, {
+      date,
+      eventType: 'discount',
+      memo: input.reason,
+      sourceTable: 'folio_lines',
+      sourceId: lineId,
+      lines: [{ account: acct(ctx, 'guest_receivable'), amount: priced.gross, ...dims }, ...chargeCredits(ctx, priced, acct(ctx, 'rev_discounts'), dims)],
+    });
+    insertLine(ctx, {
+      id: lineId,
+      bookingId: b.id,
+      kind: 'discount',
+      date,
+      description: input.reason,
+      qtyMilli: 1000,
+      unitPriceMinor: -input.amountMinor,
+      amountMinor: priced.listed,
+      scMinor: priced.serviceCharge,
+      taxMinor: priced.taxTotal,
+      grossMinor: priced.gross,
+      currency,
+      entryId,
+    });
+    audit(ctx, 'add_discount', 'folio_line', lineId, input);
+    return lineId;
+  });
+}
+
+/** Ids of folio lines that appear on an issued receipt and have not been credited since. */
+export function receiptedLineIds(ctx: Ctx, bookingId: string): Set<string> {
+  const rows = ctx.db.all<{ kind: string; payload_json: string }>('SELECT kind, payload_json FROM receipts WHERE booking_id = ? ORDER BY number', [bookingId]);
+  const ids = new Set<string>();
+  for (const r of rows) {
+    const p = JSON.parse(r.payload_json) as { lineIds?: string[]; creditedLineIds?: string[] };
+    if (r.kind === 'receipt') for (const id of p.lineIds ?? []) ids.add(id);
+    else for (const id of p.creditedLineIds ?? []) ids.delete(id);
+  }
+  return ids;
+}
+
+/**
+ * Void a charge with a reason: reversing entry, stock put back, original row kept.
+ * A charge that is already on an issued receipt can only be corrected by a credit note.
+ */
+export function voidFolioLine(ctx: Ctx, lineId: string, reason: string, opts: { viaCreditNote?: boolean } = {}): void {
+  ctx.db.tx(() => {
+    const line = ctx.db.get<{ id: string; booking_id: string | null; kind: FolioKind; service_date: string }>(
+      'SELECT id, booking_id, kind, service_date FROM folio_lines WHERE id = ?',
+      [lineId],
+    );
+    if (!line) throw new DomainError('line_not_found');
+    if (line.kind === 'night' && !opts.viaCreditNote) throw new DomainError('use_change_stay');
+    if (!opts.viaCreditNote && line.booking_id && receiptedLineIds(ctx, line.booking_id).has(lineId)) {
+      throw new DomainError('use_credit_note', 'This charge is on an issued receipt; issue a credit note instead');
+    }
+    voidLineEntries(ctx, lineId, reason);
+    const reversal = ctx.db.scalar<string | null>("SELECT reversal_entry_id FROM voids WHERE target_table = 'folio_lines' AND target_id = ?", [lineId], null);
+    restoreStock(ctx, 'folio_lines', lineId, reversal, line.service_date);
+    audit(ctx, 'void', 'folio_line', lineId, { reason });
+  });
+}
+
+export interface FolioLineView {
+  id: string;
+  kind: FolioKind;
+  service_date: string;
+  extra_item_id: string | null;
+  item_name: string | null;
+  item_key: string | null;
+  icon: string | null;
+  description: string | null;
+  qty_milli: number;
+  unit_price_minor: number;
+  amount_minor: number;
+  sc_minor: number;
+  tax_minor: number;
+  gross_minor: number;
+  currency: string;
+  created_at: string;
+  voided: boolean;
+  void_reason: string | null;
+  /** Night collected by the platform: shown on the folio but not owed by the guest. */
+  platformPaid: boolean;
+}
+
+export interface PaymentView {
+  id: string;
+  kind: string;
+  pay_date: string;
+  method: PayMethod;
+  amount_minor: number;
+  currency: string;
+  fx_rate_e6: number;
+  base_minor: number;
+  voided: boolean;
+}
+
+export interface Folio {
+  booking: BookingView;
+  lines: FolioLineView[];
+  payments: PaymentView[];
+  /** Charges owed by the guest per currency (live lines, excluding platform-collected nights). */
+  charges: Array<{ currency: string; amount: number }>;
+  /** Open amounts on Guest receivable per currency (+ owed, − credit). */
+  balances: Bucket[];
+  /** Deposits held and not yet applied. */
+  deposits: Array<{ currency: string; amount: number; base: number }>;
+  /** True when nothing is owed and nothing is held. */
+  settled: boolean;
+}
+
+export function getFolio(ctx: Ctx, bookingId: string): Folio {
+  const booking = getBooking(ctx, bookingId);
+  const raw = ctx.db.all<Omit<FolioLineView, 'voided' | 'platformPaid'> & { void_id: string | null }>(
+    `SELECT f.id, f.kind, f.service_date, f.extra_item_id, x.name AS item_name, x.key AS item_key, x.icon AS icon, f.description,
+            f.qty_milli, f.unit_price_minor, f.amount_minor, f.sc_minor, f.tax_minor, f.gross_minor, f.currency, f.created_at,
+            v.id AS void_id, v.reason AS void_reason
+       FROM folio_lines f
+       LEFT JOIN extra_items x ON x.id = f.extra_item_id
+       LEFT JOIN voids v ON v.target_table = 'folio_lines' AND v.target_id = f.id
+      WHERE f.booking_id = ? ORDER BY f.service_date, f.created_at, f.id`,
+    [bookingId],
+  );
+  const lines: FolioLineView[] = raw.map(({ void_id, ...l }) => ({
+    ...l,
+    voided: void_id != null,
+    platformPaid: l.kind === 'night' && booking.payment_model === 'platform_collects',
+  }));
+  const payments = ctx.db
+    .all<Omit<PaymentView, 'voided'> & { void_id: string | null }>(
+      `SELECT p.id, p.kind, p.pay_date, p.method, p.amount_minor, p.currency, p.fx_rate_e6, p.base_minor, v.id AS void_id
+         FROM payments p LEFT JOIN voids v ON v.target_table = 'payments' AND v.target_id = p.id
+        WHERE p.booking_id = ? ORDER BY p.pay_date, p.created_at, p.id`,
+      [bookingId],
+    )
+    .map(({ void_id, ...p }) => ({ ...p, voided: void_id != null }));
+
+  const chargeMap = new Map<string, number>();
+  for (const l of lines) {
+    if (l.voided || l.platformPaid) continue;
+    chargeMap.set(l.currency, (chargeMap.get(l.currency) ?? 0) + l.gross_minor);
+  }
+  const { owed, credits } = receivableBuckets(ctx, bookingId);
+  const balances: Bucket[] = [...owed.map((o) => ({ currency: o.currency, txn: o.txn, base: o.base })), ...credits];
+  const deposits = depositBuckets(ctx, bookingId).map((d) => ({ currency: d.currency, amount: d.txn, base: d.value }));
+  return {
+    booking,
+    lines,
+    payments,
+    charges: [...chargeMap.entries()].map(([currency, amount]) => ({ currency, amount })).filter((c) => c.amount !== 0),
+    balances,
+    deposits,
+    settled: balances.length === 0 && deposits.length === 0,
+  };
+}
+
+/**
+ * Amount still to collect, expressed in LKR at `rates`: open charges less credits and deposits held.
+ * Negative means the property owes the guest.
+ */
+export function dueInBase(folio: Pick<Folio, 'balances' | 'deposits'>, rates: Record<string, number>): number {
+  const value = (amount: number, currency: string) => toBase(amount, currency, currency === BASE_CURRENCY ? RATE_ONE : (rates[currency] ?? 0));
+  const owed = folio.balances.reduce((s, b) => s + value(b.txn, b.currency), 0);
+  const held = folio.deposits.reduce((s, d) => s + (rates[d.currency] ? value(d.amount, d.currency) : d.base), 0);
+  return owed - held;
+}

@@ -1,0 +1,605 @@
+import { acct, ensurePlatformReceivable, platformReceivableKey } from '../accounts';
+import { type Ctx, DomainError, audit, stamp } from '../db';
+import { addDays, assertDate, diffDays, nightsOf } from '../dates';
+import { stableId } from '../ids';
+import { cr, dr, post, reverse } from '../ledger';
+import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, isCurrency } from '../money';
+import { chargeCredits, loadPricing, priceCharge } from '../pricing';
+import { type PaymentModel, getRate, rateFor, requireRate, setRate } from './setup';
+import { applyCredits, depositBuckets, fxLines } from './settle';
+
+// ------------------------------------------------------------------ guests
+
+export interface GuestInput {
+  name: string;
+  country?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
+  language?: string | null;
+}
+
+export interface GuestRow {
+  id: string;
+  name: string;
+  country: string | null;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  language: string | null;
+  passport_enc: string | null;
+  passport_photo_uri: string | null;
+  consent_at: string | null;
+  sensitive_purge_after: string | null;
+  archived: number;
+  created_at: string;
+}
+
+const normPhone = (p?: string | null) => (p ?? '').replace(/[^\d]/g, '').replace(/^0+/, '');
+
+export function addGuest(ctx: Ctx, input: GuestInput): string {
+  if (!input.name.trim()) throw new DomainError('name_required');
+  const id = ctx.newId();
+  ctx.db.tx(() => {
+    ctx.db.insert('guests', {
+      id,
+      property_id: ctx.propertyId,
+      name: input.name.trim(),
+      country: input.country ?? null,
+      phone: input.phone?.trim() || null,
+      email: input.email?.trim() || null,
+      notes: input.notes ?? null,
+      language: input.language ?? null,
+      passport_enc: null,
+      passport_photo_uri: null,
+      consent_at: null,
+      sensitive_purge_after: null,
+      archived: 0,
+      created_at: ctx.now(),
+      ...stamp(ctx),
+    });
+    audit(ctx, 'create', 'guest', id, { name: input.name });
+  });
+  return id;
+}
+
+export function updateGuest(ctx: Ctx, id: string, patch: Partial<GuestInput>): void {
+  ctx.db.tx(() => {
+    ctx.db.update('guests', id, { ...patch, ...stamp(ctx) });
+    audit(ctx, 'update', 'guest', id, { fields: Object.keys(patch) });
+  });
+}
+
+export function getGuest(ctx: Ctx, id: string): GuestRow {
+  const g = ctx.db.get<GuestRow>('SELECT * FROM guests WHERE id = ?', [id]);
+  if (!g) throw new DomainError('guest_not_found');
+  return g;
+}
+
+export function searchGuests(ctx: Ctx, query: string, limit = 30): GuestRow[] {
+  const q = `%${query.trim().toLowerCase()}%`;
+  return ctx.db.all<GuestRow>(
+    `SELECT * FROM guests WHERE property_id = ? AND archived = 0
+        AND (LOWER(name) LIKE ? OR COALESCE(phone, '') LIKE ? OR LOWER(COALESCE(email, '')) LIKE ?)
+      ORDER BY name LIMIT ?`,
+    [ctx.propertyId, q, q, q, limit],
+  );
+}
+
+/** Repeat-guest detection: same phone (digits only), same e-mail, or same name and country. */
+export function findRepeatGuest(ctx: Ctx, input: GuestInput): GuestRow | null {
+  const phone = normPhone(input.phone);
+  const email = input.email?.trim().toLowerCase();
+  const all = ctx.db.all<GuestRow>('SELECT * FROM guests WHERE property_id = ? AND archived = 0', [ctx.propertyId]);
+  return (
+    all.find((g) => phone.length >= 7 && normPhone(g.phone).endsWith(phone.slice(-9))) ??
+    all.find((g) => !!email && g.email?.toLowerCase() === email) ??
+    all.find(
+      (g) =>
+        g.name.trim().toLowerCase() === input.name.trim().toLowerCase() &&
+        !!input.country &&
+        g.country?.toLowerCase() === input.country.toLowerCase(),
+    ) ??
+    null
+  );
+}
+
+export function guestStayCount(ctx: Ctx, guestId: string): number {
+  return ctx.db.scalar<number>(
+    "SELECT COUNT(*) FROM bookings WHERE guest_id = ? AND status IN ('checked_in', 'checked_out')",
+    [guestId],
+    0,
+  );
+}
+
+/**
+ * Passport details are sensitive: stored only with consent, as ciphertext produced by the host
+ * (`encrypted`), and purged automatically after the property's retention period.
+ */
+export function setPassport(ctx: Ctx, guestId: string, data: { encrypted: string | null; photoUri?: string | null; consent: boolean; purgeAfter?: string }): void {
+  if (!data.consent) throw new DomainError('consent_required');
+  ctx.db.tx(() => {
+    const days = ctx.db.scalar<number>('SELECT passport_retention_days FROM property WHERE id = ?', [ctx.propertyId], 90);
+    ctx.db.update('guests', guestId, {
+      passport_enc: data.encrypted,
+      passport_photo_uri: data.photoUri ?? null,
+      consent_at: ctx.now(),
+      sensitive_purge_after: data.purgeAfter ?? addDays(ctx.today(), days),
+      ...stamp(ctx),
+    });
+    audit(ctx, 'set_sensitive', 'guest', guestId, { hasNumber: !!data.encrypted, hasPhoto: !!data.photoUri });
+  });
+}
+
+/** Deletes passport data whose retention period has passed. Returns the photo files the host must delete. */
+export function purgeSensitive(ctx: Ctx, opts: { guestId?: string } = {}): string[] {
+  return ctx.db.tx(() => {
+    const rows = opts.guestId
+      ? ctx.db.all<{ id: string; passport_photo_uri: string | null }>('SELECT id, passport_photo_uri FROM guests WHERE id = ?', [opts.guestId])
+      : ctx.db.all<{ id: string; passport_photo_uri: string | null }>(
+          `SELECT id, passport_photo_uri FROM guests
+            WHERE property_id = ? AND sensitive_purge_after IS NOT NULL AND sensitive_purge_after <= ?
+              AND (passport_enc IS NOT NULL OR passport_photo_uri IS NOT NULL)`,
+          [ctx.propertyId, ctx.today()],
+        );
+    const files: string[] = [];
+    for (const r of rows) {
+      if (r.passport_photo_uri) files.push(r.passport_photo_uri);
+      ctx.db.update('guests', r.id, { passport_enc: null, passport_photo_uri: null, sensitive_purge_after: null, ...stamp(ctx) });
+      audit(ctx, 'purge_sensitive', 'guest', r.id);
+    }
+    return files;
+  });
+}
+
+// ---------------------------------------------------------------- bookings
+
+export type BookingStatus = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show';
+
+export interface BookingInput {
+  guestId: string;
+  roomId: string;
+  channelId: string;
+  bookingRef?: string | null;
+  checkIn: string;
+  checkOut: string;
+  /** Rate per night. Defaults to the seasonal / base rate of the room. */
+  rateMinor?: number;
+  currency?: string;
+  adults?: number;
+  children?: number;
+  /** Commission as basis points of the room total… */
+  commissionBps?: number;
+  /** …or as a fixed amount in the booking currency (takes precedence). */
+  commissionMinor?: number | null;
+  paymentModel?: PaymentModel;
+  expectedPayoutDate?: string | null;
+  notes?: string | null;
+}
+
+export interface BookingRow {
+  id: string;
+  guest_id: string;
+  room_id: string;
+  channel_id: string;
+  booking_ref: string | null;
+  check_in: string;
+  check_out: string;
+  rate_minor: number;
+  currency: string;
+  fx_rate_e6: number;
+  adults: number;
+  children: number;
+  commission_bps: number;
+  commission_minor: number | null;
+  payment_model: PaymentModel;
+  expected_payout_date: string | null;
+  status: BookingStatus;
+  stay_rev: number;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface BookingView extends BookingRow {
+  guest_name: string;
+  room_name: string;
+  channel_name: string;
+  channel_kind: string;
+}
+
+const VIEW_SQL = `SELECT b.*, g.name AS guest_name, r.name AS room_name, c.name AS channel_name, c.kind AS channel_kind
+  FROM bookings b JOIN guests g ON g.id = b.guest_id JOIN rooms r ON r.id = b.room_id JOIN channels c ON c.id = b.channel_id`;
+
+export function getBooking(ctx: Ctx, id: string): BookingView {
+  const b = ctx.db.get<BookingView>(`${VIEW_SQL} WHERE b.id = ?`, [id]);
+  if (!b) throw new DomainError('booking_not_found');
+  return b;
+}
+
+export function listBookings(ctx: Ctx, opts: { from?: string; to?: string; status?: BookingStatus[]; guestId?: string } = {}): BookingView[] {
+  const where = ['b.property_id = ?'];
+  const params: Array<string | number> = [ctx.propertyId];
+  if (opts.from) (where.push('b.check_out > ?'), params.push(opts.from));
+  if (opts.to) (where.push('b.check_in <= ?'), params.push(opts.to));
+  if (opts.guestId) (where.push('b.guest_id = ?'), params.push(opts.guestId));
+  if (opts.status?.length) (where.push(`b.status IN (${opts.status.map(() => '?').join(', ')})`), params.push(...opts.status));
+  return ctx.db.all<BookingView>(`${VIEW_SQL} WHERE ${where.join(' AND ')} ORDER BY b.check_in, r.sort`, params);
+}
+
+/** Bookings that occupy the same room on overlapping nights (cancelled / no-show do not block). */
+export function findOverlaps(ctx: Ctx, roomId: string, checkIn: string, checkOut: string, excludeId?: string): BookingView[] {
+  return ctx.db.all<BookingView>(
+    `${VIEW_SQL} WHERE b.property_id = ? AND b.room_id = ? AND b.status IN ('confirmed', 'checked_in', 'checked_out')
+        AND b.check_in < ? AND b.check_out > ? AND b.id <> ? ORDER BY b.check_in`,
+    [ctx.propertyId, roomId, checkOut, checkIn, excludeId ?? ''],
+  );
+}
+
+function validateStay(checkIn: string, checkOut: string): void {
+  assertDate(checkIn, 'check-in');
+  assertDate(checkOut, 'check-out');
+  if (diffDays(checkIn, checkOut) < 1) throw new DomainError('invalid_dates', 'Check-out must be after check-in');
+  if (diffDays(checkIn, checkOut) > 365) throw new DomainError('invalid_dates', 'Stay is too long');
+}
+
+/**
+ * Create a booking. No journal entry yet: revenue is earned night by night once the guest is checked in.
+ * Overlaps are reported by `findOverlaps` as a warning and never block (owners do overbook knowingly).
+ */
+export function createBooking(ctx: Ctx, input: BookingInput): string {
+  validateStay(input.checkIn, input.checkOut);
+  const id = ctx.newId();
+  ctx.db.tx(() => {
+    const channel = ctx.db.get<{ default_commission_bps: number; default_payment_model: PaymentModel; payout_delay_days: number; kind: string }>(
+      'SELECT default_commission_bps, default_payment_model, payout_delay_days, kind FROM channels WHERE id = ?',
+      [input.channelId],
+    );
+    if (!channel) throw new DomainError('channel_not_found');
+    const base = rateFor(ctx, input.roomId, input.checkIn);
+    const currency = input.currency ?? base.currency;
+    if (!isCurrency(currency)) throw new DomainError('invalid_currency');
+    const rateMinor = input.rateMinor ?? base.rateMinor;
+    assertMinor(rateMinor, 'rate');
+    if (rateMinor < 0) throw new DomainError('invalid_amount');
+    const paymentModel = input.paymentModel ?? channel.default_payment_model;
+    if (paymentModel === 'platform_collects' && channel.kind !== 'ota') throw new DomainError('platform_needs_ota');
+    ctx.db.insert('bookings', {
+      id,
+      property_id: ctx.propertyId,
+      guest_id: input.guestId,
+      room_id: input.roomId,
+      channel_id: input.channelId,
+      booking_ref: input.bookingRef?.trim() || null,
+      check_in: input.checkIn,
+      check_out: input.checkOut,
+      rate_minor: rateMinor,
+      currency,
+      fx_rate_e6: currency === BASE_CURRENCY ? RATE_ONE : (getRate(ctx, currency) ?? 0),
+      adults: input.adults ?? 2,
+      children: input.children ?? 0,
+      commission_bps: input.commissionBps ?? channel.default_commission_bps,
+      commission_minor: input.commissionMinor ?? null,
+      payment_model: paymentModel,
+      expected_payout_date:
+        input.expectedPayoutDate ?? (paymentModel === 'platform_collects' ? addDays(input.checkOut, channel.payout_delay_days) : null),
+      status: 'confirmed',
+      stay_rev: 1,
+      notes: input.notes ?? null,
+      created_at: ctx.now(),
+      ...stamp(ctx),
+    });
+    audit(ctx, 'create', 'booking', id, input);
+  });
+  return id;
+}
+
+/** The most recent booking, used to prefill the form ("same as last booking"). */
+export function lastBooking(ctx: Ctx): BookingRow | null {
+  return ctx.db.get<BookingRow>('SELECT * FROM bookings WHERE property_id = ? ORDER BY created_at DESC LIMIT 1', [ctx.propertyId]) ?? null;
+}
+
+export type BookingPatch = Partial<
+  Pick<BookingInput, 'guestId' | 'roomId' | 'channelId' | 'bookingRef' | 'adults' | 'children' | 'expectedPayoutDate' | 'notes'>
+>;
+
+/** Edit details that do not touch money. Dates, rate and commission go through `changeStay`. */
+export function updateBooking(ctx: Ctx, id: string, patch: BookingPatch): void {
+  ctx.db.tx(() => {
+    const row: Record<string, string | number | null> = {};
+    if (patch.guestId !== undefined) row.guest_id = patch.guestId;
+    if (patch.roomId !== undefined) row.room_id = patch.roomId;
+    if (patch.channelId !== undefined) {
+      const b = getBooking(ctx, id);
+      if (b.status !== 'confirmed' && b.channel_id !== patch.channelId) throw new DomainError('channel_locked_after_checkin');
+      row.channel_id = patch.channelId;
+    }
+    if (patch.bookingRef !== undefined) row.booking_ref = patch.bookingRef;
+    if (patch.adults !== undefined) row.adults = patch.adults;
+    if (patch.children !== undefined) row.children = patch.children;
+    if (patch.expectedPayoutDate !== undefined) row.expected_payout_date = patch.expectedPayoutDate;
+    if (patch.notes !== undefined) row.notes = patch.notes;
+    ctx.db.update('bookings', id, { ...row, ...stamp(ctx) });
+    audit(ctx, 'update', 'booking', id, patch);
+  });
+}
+
+/** Total commission for the stay in the booking currency. */
+export function commissionTotal(b: Pick<BookingRow, 'commission_bps' | 'commission_minor' | 'rate_minor' | 'check_in' | 'check_out'>): number {
+  if (b.commission_minor != null) return b.commission_minor;
+  return bps(b.rate_minor * diffDays(b.check_in, b.check_out), b.commission_bps);
+}
+
+function receivableFor(ctx: Ctx, b: BookingRow): string {
+  if (b.payment_model !== 'platform_collects') return acct(ctx, 'guest_receivable');
+  const id = acct(ctx, platformReceivableKey(b.channel_id));
+  if (!ctx.db.get('SELECT id FROM accounts WHERE id = ?', [id])) {
+    const name = ctx.db.scalar<string>('SELECT name FROM channels WHERE id = ?', [b.channel_id], 'Platform');
+    ensurePlatformReceivable(ctx, b.channel_id, name);
+  }
+  return id;
+}
+
+/**
+ * Event 2 + 5. One entry per night dated the service date, plus that night's share of the commission.
+ * Ids derive from (booking, date, stay_rev), so posting the same stay twice is a no-op.
+ */
+function postNights(ctx: Ctx, b: BookingRow): void {
+  const nights = nightsOf(b.check_in, b.check_out);
+  const pricing = loadPricing(ctx);
+  const receivable = receivableFor(ctx, b);
+  const commission = allocate(
+    commissionTotal(b),
+    nights.map(() => 1),
+  );
+  const dims = { currency: b.currency, rateE6: b.fx_rate_e6, bookingId: b.id, channelId: b.channel_id };
+
+  nights.forEach((date, i) => {
+    const lineId = stableId(b.id, 'night', date, b.stay_rev);
+    if (ctx.db.get('SELECT id FROM folio_lines WHERE id = ?', [lineId])) return;
+    const priced = priceCharge(pricing, b.rate_minor, 'rooms');
+    const entryId = stableId(b.id, 'night-entry', date, b.stay_rev);
+    if (priced.gross !== 0) {
+      post(ctx, {
+        id: entryId,
+        date,
+        eventType: 'night',
+        sourceTable: 'folio_lines',
+        sourceId: lineId,
+        lines: [dr(receivable, priced.gross, dims), ...chargeCredits(ctx, priced, acct(ctx, 'rev_rooms'), dims)],
+      });
+    }
+    ctx.db.insert('folio_lines', {
+      id: lineId,
+      property_id: ctx.propertyId,
+      booking_id: b.id,
+      kind: 'night',
+      service_date: date,
+      extra_item_id: null,
+      description: null,
+      qty_milli: 1000,
+      unit_price_minor: b.rate_minor,
+      amount_minor: priced.listed,
+      sc_minor: priced.serviceCharge,
+      tax_minor: priced.taxTotal,
+      gross_minor: priced.gross,
+      currency: b.currency,
+      entry_id: entryId,
+      user_id: ctx.userId,
+      created_at: ctx.now(),
+    });
+    if (commission[i] > 0) {
+      const payable = b.payment_model === 'platform_collects' ? receivable : acct(ctx, 'commission_payable');
+      post(ctx, {
+        id: stableId(b.id, 'commission-entry', date, b.stay_rev),
+        date,
+        eventType: 'commission',
+        sourceTable: 'folio_lines',
+        sourceId: lineId,
+        lines: [dr(acct(ctx, 'exp_commission'), commission[i], dims), cr(payable, commission[i], dims)],
+      });
+    }
+  });
+}
+
+/** Reverse every live entry that belongs to a folio line and mark the line void. */
+export function voidLineEntries(ctx: Ctx, lineId: string, reason: string): void {
+  if (!reason.trim()) throw new DomainError('reason_required');
+  if (ctx.db.get('SELECT id FROM voids WHERE target_table = ? AND target_id = ?', ['folio_lines', lineId])) {
+    throw new DomainError('already_void');
+  }
+  const entries = ctx.db.all<{ id: string }>(
+    `SELECT e.id FROM journal_entries e
+      WHERE e.source_table = 'folio_lines' AND e.source_id = ? AND e.reverses_entry_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_entry_id = e.id)`,
+    [lineId],
+  );
+  let last: string | null = null;
+  for (const e of entries) last = reverse(ctx, e.id, { memo: reason, id: stableId(e.id, 'reversal') });
+  ctx.db.insert('voids', {
+    id: stableId(lineId, 'void'),
+    property_id: ctx.propertyId,
+    target_table: 'folio_lines',
+    target_id: lineId,
+    reason: reason.trim(),
+    reversal_entry_id: last,
+    user_id: ctx.userId,
+    created_at: ctx.now(),
+  });
+}
+
+function liveNightLines(ctx: Ctx, bookingId: string): Array<{ id: string }> {
+  return ctx.db.all<{ id: string }>(
+    `SELECT f.id FROM folio_lines f
+      WHERE f.booking_id = ? AND f.kind = 'night'
+        AND NOT EXISTS (SELECT 1 FROM voids v WHERE v.target_table = 'folio_lines' AND v.target_id = f.id)`,
+    [bookingId],
+  );
+}
+
+/** Rates to value cross-currency settlement of a booking: today's rate, else the booking's own. */
+export function settlementRates(ctx: Ctx, b: Pick<BookingRow, 'currency' | 'fx_rate_e6'>, given: Record<string, number> = {}): Record<string, number> {
+  const rates: Record<string, number> = { LKR: RATE_ONE };
+  for (const c of ['USD', 'EUR']) {
+    const r = given[c] ?? getRate(ctx, c) ?? (b.currency === c ? b.fx_rate_e6 : 0);
+    if (r > 0) rates[c] = r;
+  }
+  return rates;
+}
+
+/**
+ * Check the guest in: posts every night of the stay (event 2), the commission per night (event 5)
+ * and applies any deposit to the bill.
+ */
+export function checkIn(ctx: Ctx, bookingId: string, opts: { rateE6?: number } = {}): void {
+  ctx.db.tx(() => {
+    const b = getBooking(ctx, bookingId);
+    if (b.status === 'checked_in') return;
+    if (b.status !== 'confirmed') throw new DomainError('invalid_status', `Booking is ${b.status}`);
+    const fx = requireRate(ctx, b.currency, opts.rateE6 ?? (b.fx_rate_e6 > 0 ? b.fx_rate_e6 : null));
+    if (opts.rateE6 && b.currency !== BASE_CURRENCY) setRate(ctx, b.currency, opts.rateE6);
+    ctx.db.update('bookings', bookingId, { status: 'checked_in', fx_rate_e6: fx, ...stamp(ctx) });
+    const row = { ...b, fx_rate_e6: fx };
+    postNights(ctx, row);
+    applyCredits(ctx, bookingId, settlementRates(ctx, row), ctx.today() > b.check_in ? ctx.today() : b.check_in);
+    audit(ctx, 'check_in', 'booking', bookingId, { fxRateE6: fx });
+  });
+}
+
+export interface StayChange {
+  checkIn?: string;
+  checkOut?: string;
+  rateMinor?: number;
+  roomId?: string;
+  commissionBps?: number;
+  commissionMinor?: number | null;
+  reason?: string;
+}
+
+/**
+ * Change dates, rate or commission. Before check-in this is a plain edit. After check-in the posted
+ * nights are reversed and the new stay is posted under a new revision; nothing is edited in place.
+ */
+export function changeStay(ctx: Ctx, bookingId: string, change: StayChange): void {
+  ctx.db.tx(() => {
+    const b = getBooking(ctx, bookingId);
+    if (b.status === 'cancelled' || b.status === 'no_show') throw new DomainError('invalid_status');
+    const next: BookingRow = {
+      ...b,
+      check_in: change.checkIn ?? b.check_in,
+      check_out: change.checkOut ?? b.check_out,
+      rate_minor: change.rateMinor ?? b.rate_minor,
+      room_id: change.roomId ?? b.room_id,
+      commission_bps: change.commissionBps ?? b.commission_bps,
+      commission_minor: change.commissionMinor === undefined ? b.commission_minor : change.commissionMinor,
+    };
+    validateStay(next.check_in, next.check_out);
+    assertMinor(next.rate_minor, 'rate');
+    const patch = {
+      check_in: next.check_in,
+      check_out: next.check_out,
+      rate_minor: next.rate_minor,
+      room_id: next.room_id,
+      commission_bps: next.commission_bps,
+      commission_minor: next.commission_minor,
+    };
+    if (b.status === 'confirmed') {
+      ctx.db.update('bookings', bookingId, { ...patch, ...stamp(ctx) });
+    } else {
+      const reason = change.reason?.trim() || 'Stay changed';
+      for (const l of liveNightLines(ctx, bookingId)) voidLineEntries(ctx, l.id, reason);
+      next.stay_rev = b.stay_rev + 1;
+      ctx.db.update('bookings', bookingId, { ...patch, stay_rev: next.stay_rev, ...stamp(ctx) });
+      postNights(ctx, next);
+    }
+    audit(ctx, 'change_stay', 'booking', bookingId, { before: { check_in: b.check_in, check_out: b.check_out, rate_minor: b.rate_minor }, after: patch });
+  });
+}
+
+/** Mark the stay finished. An unpaid balance is not written off; it stays outstanding. */
+export function checkOut(ctx: Ctx, bookingId: string): void {
+  ctx.db.tx(() => {
+    const b = getBooking(ctx, bookingId);
+    if (b.status === 'checked_out') return;
+    if (b.status !== 'checked_in') throw new DomainError('invalid_status', `Booking is ${b.status}`);
+    ctx.db.update('bookings', bookingId, { status: 'checked_out', ...stamp(ctx) });
+    audit(ctx, 'check_out', 'booking', bookingId);
+  });
+}
+
+export interface CancelInput {
+  reason: string;
+  /** Part of the deposit kept as a cancellation fee, per currency. The rest stays refundable. */
+  keepDeposit?: Array<{ currency: string; amountMinor: number }>;
+  /** Fee charged on top (no-show): booked to the guest or, if the platform collects, the platform. */
+  feeMinor?: number;
+  noShow?: boolean;
+}
+
+/**
+ * Event 12: cancellation / no-show before check-in. Unposted nights never post.
+ * A kept deposit moves from Guest deposits to Cancellation & no-show fees.
+ */
+export function cancelBooking(ctx: Ctx, bookingId: string, input: CancelInput): void {
+  if (!input.reason.trim()) throw new DomainError('reason_required');
+  ctx.db.tx(() => {
+    const b = getBooking(ctx, bookingId);
+    if (b.status !== 'confirmed') throw new DomainError('cancel_after_checkin', 'Shorten the stay instead of cancelling a checked-in booking');
+    const date = ctx.today();
+    const fees = acct(ctx, 'rev_fees');
+
+    if (input.feeMinor && input.feeMinor > 0) {
+      const fx = requireRate(ctx, b.currency, b.fx_rate_e6 > 0 ? b.fx_rate_e6 : null);
+      const dims = { currency: b.currency, rateE6: fx, bookingId, channelId: b.channel_id };
+      const lineId = ctx.newId();
+      const entryId = post(ctx, {
+        date,
+        eventType: input.noShow ? 'no_show_fee' : 'cancellation_fee',
+        sourceTable: 'folio_lines',
+        sourceId: lineId,
+        lines: [dr(receivableFor(ctx, b), input.feeMinor, dims), cr(fees, input.feeMinor, dims)],
+      });
+      ctx.db.insert('folio_lines', {
+        id: lineId,
+        property_id: ctx.propertyId,
+        booking_id: bookingId,
+        kind: 'fee',
+        service_date: date,
+        extra_item_id: null,
+        description: input.noShow ? 'no_show_fee' : 'cancellation_fee',
+        qty_milli: 1000,
+        unit_price_minor: input.feeMinor,
+        amount_minor: input.feeMinor,
+        sc_minor: 0,
+        tax_minor: 0,
+        gross_minor: input.feeMinor,
+        currency: b.currency,
+        entry_id: entryId,
+        user_id: ctx.userId,
+        created_at: ctx.now(),
+      });
+      applyCredits(ctx, bookingId, settlementRates(ctx, b), date);
+    }
+
+    for (const keep of input.keepDeposit ?? []) {
+      if (keep.amountMinor <= 0) continue;
+      const held = depositBuckets(ctx, bookingId).find((d) => d.currency === keep.currency);
+      if (!held || held.txn < keep.amountMinor) throw new DomainError('deposit_too_small');
+      const base = keep.amountMinor === held.txn ? held.value : Math.round((held.value * keep.amountMinor) / held.txn);
+      post(ctx, {
+        date,
+        eventType: 'deposit_forfeited',
+        sourceTable: 'bookings',
+        sourceId: bookingId,
+        memo: input.reason,
+        lines: [
+          dr(acct(ctx, 'guest_deposits'), keep.amountMinor, { currency: keep.currency, base, bookingId }),
+          cr(fees, keep.amountMinor, { currency: keep.currency, base, bookingId, channelId: b.channel_id }),
+          ...fxLines(ctx, 0),
+        ],
+      });
+    }
+
+    ctx.db.update('bookings', bookingId, { status: input.noShow ? 'no_show' : 'cancelled', ...stamp(ctx) });
+    audit(ctx, input.noShow ? 'no_show' : 'cancel', 'booking', bookingId, input);
+  });
+}

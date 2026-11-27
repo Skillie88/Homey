@@ -1,0 +1,76 @@
+# Screen list
+
+Bottom tabs: **Today · Calendar · Money · Dashboard · More**. A language button (EN / සිං / த) sits in
+every header: one tap cycles the language, no restart, no navigation reset. Buttons are ≥ 48 dp, labels
+wrap (no fixed widths), so 40 % longer text fits.
+
+Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
+
+## First run
+
+| # | Screen | Phase | Notes |
+|---|---|---|---|
+| F1 | Language choice | 1 | English / සිංහල (/ தமிழ் in phase 2) |
+| F2 | Data-responsibility notice | 1 | Free plan: data lives only on this phone, we cannot recover it, you are responsible for device, backups and guest data. Must tick + accept. |
+| F3 | Setup wizard (4 steps, < 3 min) | 1 | 1 Property name · 2 Rooms (count, names, base rate + currency) · 3 Extras template (pre-ticked list with editable prices) + monthly fixed costs · 4 Opening cash per currency |
+| F4 | Create PIN / enable fingerprint | 1 | Skippable, reminded later |
+| F5 | Restore from backup | 1 | Alternative to F3: pick file, enter passphrase |
+
+## Daily work
+
+| # | Screen | Phase | Role | Notes |
+|---|---|---|---|---|
+| T1 | **Today** | 1 | O M S | Arrivals, in-house, departures, unpaid balances, "needs attention" (arrivals not checked in, draft fixed costs, backup overdue, low stock) |
+| C1 | **Calendar** (rooms × days grid) | 1 | O M | Tap empty cell → new booking; tap booking → folio. Double-booking shown in red. iCal blocks hatched (phase 2). |
+| B1 | Booking form | 1 | O M | Guest (search / new, repeat-guest badge), dates, room, rate (prefilled from seasonal/base), guests, channel, ref, commission % or amount, payment model, expected payout date, deposit. "Same as last booking" prefill. |
+| B2 | **Folio** | 1 | O M S | Running bill: nights, extras, discounts, deposits, payments, balance per currency. Actions: check in, add extra, add ride, discount, take deposit, checkout, change dates, cancel / no-show. |
+| B3 | Add extra (icon grid) | 1 | O M S | Tap item = +1 and done (2 taps from the folio). Long-press for quantity / price override. |
+| B4 | Add ride / tour | 1 | O M S | Fare, commission, mode A (guest pays driver) / mode B (we collect), driver name |
+| B5 | **Checkout** | 1 | O M | Total due in LKR and in USD/EUR at today's rate (editable), tenders (currency × cash/card/bank), discount, tip, remaining balance live. Draft survives language switch and app kill. |
+| B6 | Receipt preview / share | 1 | O M | Language per guest; share PDF or image (WhatsApp, email…); thermal print (phase 2); issue credit note |
+| G1 | Guests list / detail | 1 | O M | History, total spent, notes; passport section behind consent (sensitive) |
+
+## Money
+
+| # | Screen | Phase | Role | Notes |
+|---|---|---|---|---|
+| M1 | **Money** home | 1 | O M | Drawer balance per currency, bank, card clearing; unpaid bills; platform payouts expected |
+| M2 | Expense quick entry | 1 | O M | Category grid, amount, currency, paid now / later, supplier, photo |
+| M3 | Expenses list (drafts · unpaid · all) | 1 | O M | Confirm monthly drafts, pay bill, void with reason |
+| M4 | Cash actions | 1 | O | Bank deposit / transfer, owner took money, owner put money in, cash count, card settlement, pay out tips / service charge, pay driver |
+| M5 | Platform payouts | 1 | O | Per channel: open bookings, record payout (amount, date, fee), pay commission invoice |
+| M6 | Exchange rates | 1 | O M | Today's USD / EUR rate, history |
+| I1 | Inventory list / item | 2 | O M | Stock level, low-stock flag, purchase, count |
+
+## Owner
+
+| # | Screen | Phase | Role | Notes |
+|---|---|---|---|---|
+| D1 | **Dashboard** | 1 | O | Month selector + compare (previous month / same month last year). Cards: Earned vs Received · Outstanding (guests, each platform) · Costs fixed vs variable · Net profit · Occupancy, average rate, RevPAR · Extras revenue & margin · Channel mix after commission · Break-even nights · Cash on hand per currency |
+| D2 | Profit per booking | 1 | O | Revenue − commission − cost of extras − laundry = contribution; − fixed-cost share per night = profit |
+| D3 | Extras detail | 1 | O | Quantity, revenue, cost, margin per extra type |
+| A1 | Accountant view | 1 (journal, trial balance) / 2 (GL, P&L, balance sheet, exports) | O | Read-only; CSV/XLSX and monthly PDF in phase 2 |
+
+## More / settings
+
+| # | Screen | Phase | Notes |
+|---|---|---|---|
+| S1 | Property, rooms, seasonal rates | 1 | |
+| S2 | Extras and prices | 1 | Icon, price, revenue category, stock link (2), estimated cost |
+| S3 | Channels | 1 | Default commission, payment model, payout delay; iCal URL (2) |
+| S4 | Fixed monthly costs | 1 | Recurring drafts |
+| S5 | Taxes and service charge | 1 | All off by default |
+| S6 | Chart of accounts | 1 | Rename, fixed/variable switch, add account |
+| S7 | Backup and restore | 1 | Export encrypted file → share; 7-day reminder; restore |
+| S8 | Security | 1 | PIN, fingerprint, auto-lock |
+| S9 | Audit log | 1 | Who, when, what |
+| S10 | About, updates, checksums | 1 | Version, update check, SHA-256 of installed build |
+| S11 | Cloud plan | 2 | Sign in, subscribe (Stripe), sync status, devices, staff and roles, inbound e-mail address, import drafts, delete my cloud data |
+| S12 | Import drafts | 2 | LLM-extracted bookings awaiting one-tap confirmation |
+| S13 | Printer | 2 | 58 mm Bluetooth pairing, test print |
+| S14 | Properties switcher | 3 | Pro plan |
+
+## Web (phase 3, Cloud users)
+
+Dashboard (D1–D3), bookings calendar (read), accountant exports, subscription management. Reuses
+`packages/core` report queries against Postgres views.

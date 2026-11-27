@@ -1,0 +1,154 @@
+# Event → journal mapping
+
+Every user action calls exactly one function in `packages/core/src/events/`, which writes the business
+rows, **one balanced journal entry per economic event**, and an audit-log row in a single transaction.
+`Dr` = debit, `Cr` = credit. All amounts are stored in the transaction currency and in LKR.
+Each mapping has a unit test in `packages/core/test/events.test.ts` that ends with `trial balance = 0`.
+
+## Chart of accounts (default, editable, translated)
+
+| Code | Key | Name | Type | F/V |
+|---|---|---|---|---|
+| 1000 | `cash_lkr` | Cash drawer LKR | Asset (money) | |
+| 1010 | `cash_usd` | Cash USD | Asset (money) | |
+| 1020 | `cash_eur` | Cash EUR | Asset (money) | |
+| 1100 | `bank` | Bank | Asset (money) | |
+| 1150 | `card_clearing` | Card clearing | Asset (money) | |
+| 1200 | `guest_receivable` | Guest receivables | Asset | |
+| 121x | `platform_receivable:<channel>` | Platform receivable – Booking.com / Agoda / Airbnb … | Asset | |
+| 1300 | `inventory` | Inventory | Asset | |
+| 1400 | `prepayments` | Prepayments | Asset | |
+| 2000 | `guest_deposits` | Guest deposits (unearned) | Liability | |
+| 2100 | `tips_payable` | Tips payable to staff | Liability | |
+| 2110 | `service_charge_payable` | Service charge payable to staff | Liability | |
+| 2200 | `taxes_payable` | Taxes payable | Liability | |
+| 2300 | `partner_payable` | Driver / partner payable (pass-through) | Liability | |
+| 2400 | `supplier_payable` | Supplier payables | Liability | |
+| 2500 | `commission_payable` | Platform commission payable | Liability | |
+| 3000 | `owner_capital` | Owner capital | Equity | |
+| 3100 | `owner_drawings` | Owner drawings | Equity | |
+| 4000 | `rev_rooms` | Rooms | Revenue | |
+| 4100 | `rev_breakfast` | Breakfast | Revenue | |
+| 4110 | `rev_meals` | Meals | Revenue | |
+| 4120 | `rev_drinks` | Drinks | Revenue | |
+| 4130 | `rev_laundry` | Laundry | Revenue | |
+| 4140 | `rev_rides` | Rides & tours commission | Revenue | |
+| 4190 | `rev_other` | Other extras | Revenue | |
+| 4200 | `rev_fees` | Cancellation & no-show fees | Revenue | |
+| 4900 | `rev_discounts` | Discounts given (contra-revenue) | Revenue | |
+| 5000 | `exp_commission` | Platform commission | Expense | V |
+| 5100 | `exp_cogs_food` | Food & drink cost of sales | Expense | V |
+| 5110 | `exp_laundry_supplies` | Laundry & cleaning supplies | Expense | V |
+| 5190 | `exp_shrinkage` | Stock shrinkage | Expense | V |
+| 6000 | `exp_wages` | Staff wages | Expense | F |
+| 6100 | `exp_electricity` | Electricity | Expense | V (switchable) |
+| 6110 | `exp_water` | Water | Expense | V |
+| 6120 | `exp_gas` | Gas | Expense | V |
+| 6130 | `exp_internet` | Internet & phone | Expense | F |
+| 6200 | `exp_rent` | Rent / lease | Expense | F |
+| 6210 | `exp_licences` | Licences & registration | Expense | F |
+| 6300 | `exp_repairs` | Repairs | Expense | F |
+| 6400 | `exp_bank_fees` | Bank & card fees | Expense | V |
+| 6500 | `exp_marketing` | Marketing | Expense | F |
+| 6900 | `exp_fx` | FX loss / gain | Expense | – |
+| 6910 | `exp_cash_short` | Cash over / short | Expense | – |
+| 6990 | `exp_other` | Other costs | Expense | F |
+
+Three accounts were added to your list because the events need them: **Cancellation & no-show fees**,
+**Discounts given**, **Stock shrinkage** / **Cash over/short**.
+
+## Mappings
+
+### 0. Opening balances (setup)
+`Dr Cash drawer (per currency) / Cr Owner capital` · cash category `opening`.
+
+### 1. Deposit received before arrival — `receiveDeposit`
+`Dr Cash | Bank | Card clearing  /  Cr Guest deposits` (dimension: booking) · `deposit_received`.
+Not revenue. Appears in **Received** on the day the money arrives.
+
+### 2. Nights stayed — `checkIn` (and `changeStay`)
+One entry **per night, dated the service date**:
+
+* pay at property: `Dr Guest receivable / Cr Rooms`
+* platform collects: `Dr Platform receivable (channel) / Cr Rooms`
+
+Posted at check-in for the whole stay; shortening or extending the stay voids / adds nights. Entry IDs
+are deterministic (`booking, date, stay_rev`) so a double check-in on two devices cannot double-post.
+With taxes on: `Cr Rooms` (net) `+ Cr Taxes payable`; with service charge on: `+ Cr Service charge payable`.
+At check-in any deposit is applied: `Dr Guest deposits / Cr Guest receivable` (± FX difference).
+
+### 3. Extra sold — `addExtra`
+`Dr Guest receivable / Cr <extra's revenue account>` (dimension: booking, extra item).
+If the extra is stock-linked, in the same entry: `Dr Cost of sales / Cr Inventory` at moving-average
+cost, plus a negative `stock_movements` row. Walk-in sale without a booking: `Dr Cash / Cr revenue`.
+
+### 4. Ride / tour arranged — `addRide`
+* **Mode A – pass-through** (guest pays the driver): only our commission is recorded.
+  `Dr Cash (commission handed over) | Dr Driver/partner payable (driver still owes it) / Cr Rides & tours commission`.
+* **Mode B – we collect**: `Dr Guest receivable (full fare) / Cr Driver/partner payable (fare − commission) + Cr Rides & tours commission`.
+  Paying the driver: `Dr Driver/partner payable / Cr Cash` · `pass_through_out`.
+
+### 5. Platform commission — posted with each night
+Commission = `commission_minor` or `commission_bps × room total`, spread per night (remainder on the last night).
+
+* platform collects: `Dr Platform commission / Cr Platform receivable (channel)`
+* pay at property: `Dr Platform commission / Cr Platform commission payable`; paying the monthly
+  invoice: `Dr Commission payable / Cr Bank` · `commission_payment`.
+
+### 6. Platform payout received — `recordPayout`
+`Dr Bank / Cr Platform receivable (channel, per booking)` · `platform_payout`.
+Difference between the LKR received and the carrying value → `FX loss/gain`; an amount the platform
+withheld (transfer fee) → `Bank & card fees`.
+
+### 7. Checkout payment — `takePayment`
+Any number of tenders (currency × method), each at **today's rate, editable**:
+`Dr Cash LKR | Cash USD | Cash EUR | Card clearing | Bank  /  Cr Guest receivable` · `guest_receipt`.
+A tender first settles charges in its own currency one-for-one, then other currencies by LKR value at
+the checkout rate. If a foreign-currency charge was booked at a different rate than the one it is paid
+at: `Dr/Cr FX loss/gain`. **Underpayment is never written off** – the remainder stays on Guest
+receivable and shows as balance due. Overpayment stays as a credit (change due / refund).
+
+### 8. Tip and service charge — `addTip`, `payOutTips`
+`Dr Cash / Cr Tips payable to staff` · `tip_in` — never revenue.
+Payout: `Dr Tips payable / Cr Cash` · `tip_payout`.
+Service charge (optional %): added to each charge as `Cr Service charge payable to staff`; payout
+`Dr Service charge payable / Cr Cash` · `service_charge_payout`.
+
+### 9. Expense — `recordExpense`, `payExpense`
+* paid now: `Dr <expense account> / Cr Cash | Bank` · `expense_payment`
+* paid later: `Dr <expense account> / Cr Supplier payables` (cost on the bill date); then
+  `Dr Supplier payables / Cr Cash | Bank` · `supplier_payment`, `cash_ref_account_id` = the expense account.
+
+### 10. Stock — `purchaseStock`, `countStock`
+Purchase: `Dr Inventory / Cr Cash | Bank | Supplier payables` · `stock_purchase`.
+Count lower than book: `Dr Stock shrinkage / Cr Inventory` at average cost (higher: the reverse).
+
+### 11. Owner money — `ownerDrawing`, `ownerContribution`
+`Dr Owner drawings / Cr Cash | Bank` · `owner_drawing` — **not an expense**, not in profit.
+`Dr Cash | Bank / Cr Owner capital` · `owner_capital`.
+
+### 12. Refund, discount, no-show, cancellation
+* Discount: `Dr Discounts given / Cr Guest receivable`.
+* Refund of a credit balance: `Dr Guest receivable / Cr Cash` · `refund`. Refund of an unused deposit: `Dr Guest deposits / Cr Cash` · `refund`.
+* Cancellation: unposted nights simply never post; a kept deposit: `Dr Guest deposits / Cr Cancellation & no-show fees`.
+* No-show fee: `Dr Guest receivable | Platform receivable / Cr Cancellation & no-show fees` (deposit applied first).
+* Void of any charge (before receipt) or credit note (after receipt): the exact reverse of the original
+  entry, dated the original date unless that period is locked, linked by `reverses_entry_id`, reason mandatory.
+
+### Other cash events
+* Bank deposit / change between drawers — `transferMoney`: `Dr Bank / Cr Cash` · `transfer`. From a
+  foreign drawer the carrying value is relieved at average rate; difference → FX.
+* Card settlement — `settleCard`: `Dr Bank + Dr Bank & card fees / Cr Card clearing` · `card_settlement`.
+* Cash count — `countCash`: difference `Dr/Cr Cash over/short / Cash drawer` · `cash_count`.
+* Tax payment: `Dr Taxes payable / Cr Bank` · `tax_payment`.
+
+## Taxes (off by default)
+
+`taxes` is empty/disabled on a new property, so no tax lines are ever produced. When the owner enables
+one (e.g. VAT 18 %, service charge 10 %), each charge is split at posting time:
+
+* exclusive tax: guest is charged `net + tax`; `Cr revenue net`, `Cr Taxes payable tax`.
+* inclusive tax: guest is charged the listed price; `Cr revenue price − tax`, `Cr Taxes payable tax`.
+* `on_service_charge = 1` computes the tax on `net + service charge` (the usual Sri Lankan sequence).
+
+Tax filing itself is out of scope; the Taxes payable ledger gives the accountant the numbers.
