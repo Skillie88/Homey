@@ -111,5 +111,18 @@
   "passport_delete": "Delete passport details now",
   "consent_tick": "Guest has agreed",
   "new_dates_title": "Change dates or price",
-  "change_reason": "Why is it changed?"
+  "change_reason": "Why is it changed?",
+  "ical_title": "Channel calendars",
+  "ical_hint": "Paste the calendar link (iCal) of each room from Booking.com, Agoda or Airbnb. The app checks it every hour and warns you about double bookings. A calendar only shows which nights are taken, not the guest or the price.",
+  "ical_url": "Calendar link for {{room}}",
+  "ical_refresh": "Check now",
+  "ical_last": "Last checked {{when}}",
+  "ical_never": "Not checked yet",
+  "ical_result": "{{feeds}} calendars checked · {{added}} new · {{failed}} failed",
+  "ical_unknown": "Bookings the app does not know yet",
+  "ical_add_details": "Add details",
+  "ical_block": "{{channel}} · {{from}} → {{to}}",
+  "ical_error": "Could not load: {{message}}",
+  "ical_none": "No unknown bookings.",
+  "ical_offline": "No connection. Try again when you are online."
 }

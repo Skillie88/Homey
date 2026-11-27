@@ -1,0 +1,361 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  type Ctx,
+  type Db,
+  type PulledRow,
+  type SyncRow,
+  type SyncTransport,
+  TABLES,
+  acct,
+  addExtra,
+  addGuest,
+  addUser,
+  checkIn,
+  checkOut,
+  createBooking,
+  enableSync,
+  getFolio,
+  issueReceipt,
+  joinProperty,
+  pendingCount,
+  recordExpense,
+  setPassport,
+  syncOnce,
+  takePayment,
+  trialBalance,
+} from '../src';
+import { nodeRandom, openNodeDb } from '../src/drivers/node';
+import { expectBalanced, guest, stockWater, world } from './helpers';
+
+/**
+ * Acceptance test 8 against REAL Postgres: the same offline day on two devices, synced through the
+ * sync_push / sync_pull functions of supabase/migrations.
+ *
+ * Skipped unless PG_TEST_URL points at a throwaway database the test may wipe, e.g.
+ *   PG_TEST_URL=postgres://homey_test:homey_test@localhost:5432/homey_test npx vitest run test/pg-sync.test.ts
+ * (see docs/07-cloud.md). The role must be a superuser: the test creates the Supabase stand-ins.
+ */
+const PG_URL = process.env.PG_TEST_URL;
+const SUPABASE = resolve(__dirname, '../../../supabase');
+
+function psql(sql: string, opts: { file?: string } = {}): string {
+  try {
+    return execFileSync('psql', [PG_URL!, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', ...(opts.file ? ['-f', opts.file] : [])], {
+      input: opts.file ? undefined : sql,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      maxBuffer: 256 * 1024 * 1024,
+    }).trim();
+  } catch (e) {
+    const err = e as { stderr?: string; message: string };
+    throw new Error((err.stderr || err.message).trim());
+  }
+}
+
+const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+const dollar = (s: string) => {
+  const tag = `$j${randomUUID().replace(/-/g, '')}$`;
+  return `${tag}${s}${tag}`;
+};
+
+/** Run SQL the way PostgREST would for a signed-in user: JWT subject set, role "authenticated". */
+function asUser(userId: string, sql: string): string {
+  return psql(`set request.jwt.claim.sub = ${lit(userId)};\nset role authenticated;\n${sql};`);
+}
+const asService = (sql: string) => psql(`set role service_role;\n${sql};`);
+
+class PgTransport implements SyncTransport {
+  /** Test hooks simulating a dropped connection. */
+  loseResponseOnce = false;
+  cutAfterRows: number | null = null;
+  pushes = 0;
+
+  constructor(private readonly userId: string) {}
+
+  private pushNow(propertyId: string, deviceId: string, rows: SyncRow[]): { accepted: number } {
+    this.pushes++;
+    return JSON.parse(asUser(this.userId, `select public.sync_push(${lit(propertyId)}, ${lit(deviceId)}, ${dollar(JSON.stringify(rows))}::jsonb)`));
+  }
+
+  async push(propertyId: string, deviceId: string, rows: SyncRow[]): Promise<{ accepted: number }> {
+    if (this.cutAfterRows !== null) {
+      // The connection dies mid-upload: only part of the batch reaches the server.
+      const part = rows.slice(0, this.cutAfterRows);
+      this.cutAfterRows = null;
+      this.pushNow(propertyId, deviceId, part);
+      throw new Error('connection lost');
+    }
+    const result = this.pushNow(propertyId, deviceId, rows);
+    if (this.loseResponseOnce) {
+      // The server committed, but the answer never arrived.
+      this.loseResponseOnce = false;
+      throw new Error('connection lost');
+    }
+    return result;
+  }
+
+  async pull(propertyId: string, deviceId: string, since: number, limit: number): Promise<{ rows: PulledRow[]; cursor: number; more: boolean }> {
+    return JSON.parse(asUser(this.userId, `select public.sync_pull(${lit(propertyId)}, ${lit(deviceId)}, ${since}, ${limit})`));
+  }
+}
+
+function counts(db: Db): Record<string, number> {
+  return Object.fromEntries(TABLES.map((d) => [d.name, db.scalar<number>(`SELECT COUNT(*) FROM ${d.name}`, [], 0)]));
+}
+function serverCounts(propertyId: string): Record<string, number> {
+  const sql = TABLES.map((d) => `select ${lit(d.name)} || '=' || count(*) from public.${d.name} where property_id = ${lit(propertyId)}`).join(' union all ');
+  return Object.fromEntries(
+    psql(sql)
+      .split('\n')
+      .map((l) => l.split('='))
+      .map(([k, v]) => [k, Number(v)]),
+  );
+}
+const fingerprint = (ctx: Ctx) => JSON.stringify(trialBalance(ctx).rows.map((r) => [r.code, r.balance]));
+const maxSeq = (propertyId: string) =>
+  Number(psql(`select coalesce(max(m), 0) from (${TABLES.map((d) => `select max(server_seq) m from public.${d.name} where property_id = ${lit(propertyId)}`).join(' union all ')}) s`));
+
+function pullAll(transport: SyncTransport, propertyId: string): Promise<PulledRow[]> {
+  return (async () => {
+    const out: PulledRow[] = [];
+    let since = 0;
+    for (;;) {
+      const page = await transport.pull(propertyId, 'probe', since, 500);
+      out.push(...page.rows);
+      since = page.cursor;
+      if (!page.more) return out;
+    }
+  })();
+}
+
+describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)', () => {
+  const owner = randomUUID();
+  const manager = randomUUID();
+  const staff = randomUUID();
+  const stranger = randomUUID();
+
+  beforeAll(() => {
+    psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; create schema public;');
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql']) {
+      psql('', { file: resolve(SUPABASE, f) });
+    }
+    psql(
+      `insert into auth.users (id, email) values (${lit(owner)}, 'owner@example.test'), (${lit(manager)}, 'kumari@example.test'), (${lit(staff)}, 'staff@example.test'), (${lit(stranger)}, 'stranger@example.test')`,
+    );
+  });
+
+  it('a full offline day on two devices, then sync: nothing lost, nothing duplicated', async () => {
+    // ---- Device A sets the property up, the owner signs in, subscribes and turns Cloud on.
+    const a = world('2026-12-01');
+    const P = a.ctx.propertyId;
+    stockWater(a);
+    const staffAppUser = addUser(a.ctx, { name: 'Kumari', role: 'manager' });
+    const sharedGuest = guest(a, 'Shared Guest');
+    setPassport(a.ctx, sharedGuest, { encrypted: 'ciphertext-of-passport', consent: true });
+    const shared = createBooking(a.ctx, { guestId: sharedGuest, roomId: a.rooms.third, channelId: a.channel('direct'), checkIn: '2026-12-02', checkOut: '2026-12-05' });
+
+    const ta = new PgTransport(owner);
+    // Nobody can touch a property before it is claimed, and nobody can push without a subscription.
+    await expect(ta.pull(P, a.ctx.deviceId, 0, 10)).rejects.toThrow(/not_a_member/);
+    expect(JSON.parse(asUser(owner, `select public.claim_property(${lit(P)})`))).toEqual({ property_id: P, role: 'owner' });
+    expect(() => asUser(stranger, `select public.claim_property(${lit(P)})`)).toThrow(/property_already_claimed/);
+    enableSync(a.db);
+    await expect(syncOnce(a.ctx, ta)).rejects.toThrow(/subscription_lapsed/);
+    asService(`insert into public.subscriptions (property_id, stripe_customer_id, stripe_subscription_id, plan, status, current_period_end) values (${lit(P)}, 'cus_test', 'sub_test', 'cloud', 'active', now() + interval '30 days')`);
+    expect(JSON.parse(asUser(owner, `select public.register_device(${lit(P)}, ${lit(a.ctx.deviceId)}, 'Owner phone', 'A')`))).toMatchObject({ series: 'A', created: true });
+    await syncOnce(a.ctx, ta);
+    expect(serverCounts(P)).toEqual(counts(a.db));
+
+    // ---- Device B: the manager is invited, registers her phone (gets series B) and downloads everything.
+    asUser(owner, `select public.add_member(${lit(P)}, 'kumari@example.test', 'manager', ${lit(staffAppUser)})`);
+    asUser(owner, `select public.add_member(${lit(P)}, 'staff@example.test', 'staff', null)`);
+    let nowB = new Date('2026-12-01T08:00:00Z');
+    const dbB = openNodeDb();
+    const deviceB = randomUUID();
+    dbB.setMeta('device_id', deviceB);
+    const reg = JSON.parse(asUser(manager, `select public.register_device(${lit(P)}, ${lit(deviceB)}, 'Reception', null)`));
+    expect(reg).toEqual({ device_id: deviceB, series: 'B', created: true });
+    expect(JSON.parse(asUser(manager, `select public.register_device(${lit(P)}, ${lit(deviceB)}, 'Reception', 'A')`))).toMatchObject({ series: 'B', created: false });
+    const b = joinProperty(dbB, { random: nodeRandom, clock: () => nowB }, { propertyId: P, userId: staffAppUser, series: reg.series, deviceName: 'Reception' });
+    const tb = new PgTransport(manager);
+    enableSync(dbB);
+    await syncOnce(b, tb);
+    expect(counts(dbB).rooms).toBe(3);
+    expect(fingerprint(b)).toBe(fingerprint(a.ctx));
+
+    // ---- Airplane mode: a full day of work on both devices.
+    a.setDate('2026-12-02');
+    nowB = new Date('2026-12-02T07:00:00Z');
+    checkIn(a.ctx, shared);
+    checkIn(b, shared);
+
+    const bookingA = createBooking(a.ctx, { guestId: guest(a, 'Guest A'), roomId: a.rooms.lkr, channelId: a.channel('walk_in'), checkIn: '2026-12-02', checkOut: '2026-12-03' });
+    checkIn(a.ctx, bookingA);
+    addExtra(a.ctx, { bookingId: bookingA, extraItemId: a.extra('water'), qty: 3 });
+    takePayment(a.ctx, { bookingId: bookingA, rates: { USD: 300_000_000 }, tenders: [{ amountMinor: 2_000, currency: 'USD', method: 'cash' }, { amountMinor: 345_000, currency: 'LKR', method: 'cash' }] });
+    checkOut(a.ctx, bookingA);
+    const receiptA = issueReceipt(a.ctx, bookingA);
+
+    const guestB = addGuest(b, { name: 'Guest B' });
+    const bookingB = createBooking(b, { guestId: guestB, roomId: a.rooms.usd, channelId: a.channel('direct'), checkIn: '2026-12-02', checkOut: '2026-12-04' });
+    checkIn(b, bookingB);
+    addExtra(b, { bookingId: shared, extraItemId: a.extra('breakfast'), qty: 2 });
+    recordExpense(b, { accountId: acct(b, 'exp_gas'), amountMinor: 450_000, paid: 'cash' });
+    takePayment(b, { bookingId: bookingB, rates: { USD: 300_000_000 }, tenders: [{ amountMinor: 6_000, currency: 'USD', method: 'cash' }] });
+    const receiptB = issueReceipt(b, bookingB);
+    expect([receiptA.series, receiptA.number, receiptB.series, receiptB.number]).toEqual(['A', 1, 'B', 1]);
+    expect(pendingCount(a.db)).toBeGreaterThan(0);
+    expect(pendingCount(dbB)).toBeGreaterThan(0);
+
+    // ---- Back online, over a bad connection.
+    ta.loseResponseOnce = true; // server commits A's batch, the answer is lost → A resends everything
+    await expect(syncOnce(a.ctx, ta)).rejects.toThrow('connection lost');
+    await syncOnce(a.ctx, ta);
+    tb.cutAfterRows = 10; // only ten rows of B's batch arrive → B resends the whole batch
+    await expect(syncOnce(b, tb)).rejects.toThrow('connection lost');
+    await syncOnce(b, tb);
+    await syncOnce(a.ctx, ta);
+
+    // Identical data on device A, device B and the server.
+    const ca = counts(a.db);
+    expect(counts(dbB)).toEqual(ca);
+    expect(serverCounts(P)).toEqual(ca);
+    expect(fingerprint(b)).toBe(fingerprint(a.ctx));
+    expectBalanced(a.ctx);
+    expectBalanced(b);
+    expect(Number(psql(`select coalesce(sum(base_minor), 0) from public.journal_lines where property_id = ${lit(P)}`))).toBe(0);
+    expect(JSON.parse(asUser(owner, `select public.ledger_check(${lit(P)})`))).toEqual({ total: 0, unbalanced_entries: [] });
+
+    // The booking checked in on both devices has each night exactly once, everywhere.
+    for (const db of [a.db, dbB]) {
+      expect(db.scalar<number>("SELECT COUNT(*) FROM folio_lines WHERE booking_id = ? AND kind = 'night'", [shared], 0)).toBe(3);
+    }
+    expect(Number(psql(`select count(*) from public.folio_lines where booking_id = ${lit(shared)} and kind = 'night'`))).toBe(3);
+    expect(Number(psql(`select count(*) from public.journal_entries e where e.event_type = 'night' and e.source_id in (select id from public.folio_lines where booking_id = ${lit(shared)})`))).toBe(3);
+    expect(JSON.stringify(getFolio(b, shared).charges)).toBe(JSON.stringify(getFolio(a.ctx, shared).charges));
+    expect(getFolio(a.ctx, shared).charges).toEqual([{ currency: 'LKR', amount: 3 * 1_200_000 + 2 * 150_000 }]);
+    expect(psql(`select series || number from public.receipts where property_id = ${lit(P)} order by series`)).toBe('A1\nB1');
+
+    // Syncing again changes nothing, on the devices or on the server.
+    const seq = maxSeq(P);
+    const again = [await syncOnce(a.ctx, ta), await syncOnce(b, tb)];
+    expect(again.map((r) => r.pushed + r.applied)).toEqual([0, 0]);
+    expect(maxSeq(P)).toBe(seq);
+    expect(serverCounts(P)).toEqual(ca);
+
+    // Paging: tiny pages return exactly the same rows, in the same order, as one big page.
+    const paged: number[] = [];
+    for (let since = 0; ; ) {
+      const page = await ta.pull(P, a.ctx.deviceId, since, 7);
+      expect(page.rows.length).toBeLessThanOrEqual(7);
+      paged.push(...page.rows.map((r) => r.seq));
+      since = page.cursor;
+      if (!page.more) break;
+    }
+    const everything = (await pullAll(ta, P)).map((r) => r.seq);
+    expect(paged).toEqual(everything);
+    expect(everything).toEqual([...everything].sort((x, y) => x - y));
+    expect(everything).toHaveLength(Object.values(ca).reduce((s, n) => s + n, 0));
+
+    // ---- Roles: a staff login never receives ledger rows, and passport data is masked for it.
+    const ts = new PgTransport(staff);
+    const staffRows = await pullAll(ts, P);
+    const staffTables = new Set(staffRows.map((r) => r.table));
+    for (const hidden of ['journal_entries', 'journal_lines', 'payments', 'receipts', 'expenses', 'recurring_expenses', 'suppliers', 'cash_counts', 'audit_log']) {
+      expect(staffTables.has(hidden), hidden).toBe(false);
+    }
+    for (const visible of ['bookings', 'guests', 'rooms', 'folio_lines', 'extra_items', 'stock_movements']) expect(staffTables.has(visible), visible).toBe(true);
+    const staffGuest = staffRows.find((r) => r.table === 'guests' && r.row.id === sharedGuest)!;
+    expect(staffGuest.row.name).toBe('Shared Guest');
+    expect(staffGuest.row.passport_enc).toBeNull();
+    const ownerGuest = (await pullAll(ta, P)).find((r) => r.table === 'guests' && r.row.id === sharedGuest)!;
+    expect(ownerGuest.row.passport_enc).toBe('ciphertext-of-passport');
+    expect((await pullAll(tb, P)).some((r) => r.table === 'journal_lines')).toBe(true);
+    // Same rules for direct table access through RLS.
+    expect(asUser(staff, 'select count(*) from public.journal_lines')).toBe('0');
+    expect(asUser(staff, 'select count(*) from public.guests')).toBe('0');
+    expect(Number(asUser(staff, 'select count(*) from public.bookings'))).toBe(ca.bookings);
+    expect(Number(asUser(manager, 'select count(*) from public.journal_lines'))).toBe(ca.journal_lines);
+    expect(asUser(stranger, 'select count(*) from public.bookings')).toBe('0');
+    // Staff may add facts (an extra and its journal entry) but cannot overwrite master data.
+    const staffPush = await ts.push(P, 'staff-device', [
+      { table: 'guests', row: { ...staffGuest.row, name: 'Hacked', updated_at: '2099-01-01T00:00:00.000Z' } },
+      { table: 'property', row: { id: P, property_id: P, name: 'Hacked' } },
+    ]);
+    expect(staffPush).toEqual({ accepted: 0, skipped: 2 });
+
+    // ---- Tenant isolation.
+    await expect(new PgTransport(stranger).pull(P, 'x', 0, 10)).rejects.toThrow(/not_a_member/);
+    await expect(new PgTransport(stranger).push(P, 'x', [])).rejects.toThrow(/not_a_member/);
+    const other = world('2026-12-01');
+    const P2 = other.ctx.propertyId;
+    asUser(stranger, `select public.claim_property(${lit(P2)})`);
+    asService(`insert into public.subscriptions (property_id, plan, status) values (${lit(P2)}, 'cloud', 'trialing')`);
+    const tx = new PgTransport(stranger);
+    const roomOfP1 = a.db.get<Record<string, string | number | null>>('SELECT * FROM rooms WHERE id = ?', [a.rooms.lkr])!;
+    const hijack = await tx.push(P2, 'x', [
+      { table: 'rooms', row: roomOfP1 }, // row of another property
+      { table: 'rooms', row: { ...roomOfP1, property_id: P2, name: 'Stolen', updated_at: '2099-01-01T00:00:00.000Z' } }, // same id, relabelled
+      { table: 'pg_authid', row: { id: 'x', property_id: P2 } }, // not a synced table
+      { table: 'journal_lines; drop table public.rooms', row: { id: 'x', property_id: P2 } },
+    ]);
+    expect(hijack).toEqual({ accepted: 0, skipped: 4 });
+    expect(psql(`select name || '|' || property_id from public.rooms where id = ${lit(a.rooms.lkr)}`)).toBe(`Room 1|${P}`);
+    enableSync(other.db);
+    asUser(stranger, `select public.register_device(${lit(P2)}, ${lit(other.ctx.deviceId)}, 'Phone', 'A')`);
+    await syncOnce(other.ctx, tx);
+    expect(serverCounts(P)).toEqual(ca);
+    expect(serverCounts(P2)).toEqual(counts(other.db));
+    expect((await pullAll(tx, P2)).every((r) => r.row.property_id === P2)).toBe(true);
+
+    // ---- The ledger is append-only on the server too, even for the database owner.
+    const line = a.db.get<{ id: string }>('SELECT id FROM journal_lines LIMIT 1')!.id;
+    expect(() => psql(`update public.journal_lines set base_minor = 0 where id = ${lit(line)}`)).toThrow(/append-only/);
+    expect(() => psql(`delete from public.journal_lines where id = ${lit(line)}`)).toThrow(/append-only/);
+    expect(() => psql(`delete from public.receipts where property_id = ${lit(P)}`)).toThrow(/append-only/);
+    expect(() => asUser(owner, `delete from public.journal_lines where id = ${lit(line)}`)).toThrow(/permission denied/);
+    expect(() => asUser(owner, `insert into public.rooms (id, property_id) values ('x', ${lit(P)})`)).toThrow(/permission denied/);
+    // A resent journal line with different content never replaces the stored one.
+    const original = a.db.get<Record<string, string | number | null>>('SELECT * FROM journal_lines WHERE id = ?', [line])!;
+    expect(await ta.push(P, a.ctx.deviceId, [{ table: 'journal_lines', row: { ...original, base_minor: 1, txn_minor: 1 } }])).toEqual({ accepted: 0, skipped: 1 });
+    expect(Number(psql(`select base_minor from public.journal_lines where id = ${lit(line)}`))).toBe(original.base_minor);
+
+    // ---- Lapsed subscription: still readable and exportable, but no new data is accepted.
+    asService(`update public.subscriptions set status = 'canceled' where property_id = ${lit(P)}`);
+    addExtra(a.ctx, { bookingId: shared, extraItemId: a.extra('beer') });
+    await expect(syncOnce(a.ctx, ta)).rejects.toThrow(/subscription_lapsed/);
+    expect(pendingCount(a.db)).toBeGreaterThan(0); // nothing is dropped; it waits for the renewal
+    expect((await ta.pull(P, a.ctx.deviceId, 0, 5)).rows).toHaveLength(5);
+    const exported = JSON.parse(asUser(owner, `select public.export_my_data(${lit(P)})`));
+    expect(exported.tables.journal_lines).toHaveLength(ca.journal_lines);
+    expect(exported.tables.journal_lines[0].server_seq).toBeUndefined();
+    expect(() => asUser(manager, `select public.export_my_data(${lit(P)})`)).toThrow(/owner_only/);
+    asService(`update public.subscriptions set status = 'active' where property_id = ${lit(P)}`);
+    await syncOnce(a.ctx, ta);
+    await syncOnce(b, tb);
+    expect(pendingCount(a.db)).toBe(0);
+    expect(counts(dbB)).toEqual(counts(a.db));
+    expect(serverCounts(P)).toEqual(counts(a.db));
+
+    // ---- Backups bookkeeping (service key only) and "delete my data" (owner only).
+    expect(() => asUser(owner, `select public.take_backup(${lit(P)}, 'x', 1)`)).toThrow(/permission denied|service_only/);
+    expect(asService('select * from public.backup_candidates()').split('\n').sort()).toEqual([P, P2].sort());
+    asService(`select public.take_backup(${lit(P)}, ${lit(`backups/${P}/2026-12-02.json.gz`)}, 12345)`);
+    expect(asService('select * from public.backup_candidates()')).toBe(P2);
+    expect(() => asUser(manager, `select public.delete_my_data(${lit(P)})`)).toThrow(/owner_only/);
+    const deleted = JSON.parse(asUser(owner, `select public.delete_my_data(${lit(P)})`));
+    expect(deleted.rows_deleted).toBe(Object.values(counts(a.db)).reduce((s, n) => s + n, 0));
+    expect(deleted.storage_paths).toEqual([`backups/${P}/2026-12-02.json.gz`]);
+    expect(Object.values(serverCounts(P)).every((n) => n === 0)).toBe(true);
+    expect(psql(`select count(*) from public.property_members where property_id = ${lit(P)}`)).toBe('0');
+    expect(asUser(owner, 'select count(*) from public.deletion_requests where completed_at is not null')).toBe('1');
+    // The other property is untouched, and append-only is back in force after the purge.
+    expect(serverCounts(P2)).toEqual(counts(other.db));
+    expect(() => psql(`delete from public.audit_log where property_id = ${lit(P2)}`)).toThrow(/append-only/);
+    // The devices keep their local data.
+    expectBalanced(a.ctx);
+  }, 120_000);
+});

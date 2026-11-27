@@ -15,13 +15,17 @@ import {
   rateFor,
   receiveDeposit,
   searchGuests,
+  suggestRoom,
+  channelId as channelIdOf,
   type PayMethod,
   type PaymentModel,
 } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAction, useCtx, useQuery, useT } from '@/lib/app';
+import { resolveImportDraft } from '@/lib/cloud';
+import { cloudConfig } from '@/lib/cloudSession';
 import { Banner, Btn, Card, Chips, DateField, Field, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
 
@@ -31,25 +35,44 @@ export default function NewBooking() {
   const t = useT();
   const ctx = useCtx();
   const act = useAction();
-  const params = useLocalSearchParams<{ room?: string; date?: string }>();
+  const params = useLocalSearchParams<{
+    room?: string;
+    date?: string;
+    until?: string;
+    channel?: string;
+    // Prefill from an e-mail import draft (Cloud). The owner still reviews and saves.
+    draft?: string;
+    name?: string;
+    phone?: string;
+    country?: string;
+    rate?: string;
+    currency?: string;
+    channelKey?: string;
+    ref?: string;
+    commission?: string;
+    model?: string;
+    roomHint?: string;
+  }>();
   const rooms = useQuery((c) => listRooms(c));
   const channels = useQuery((c) => listChannels(c));
 
   const [guest, setGuest] = useState<GuestRow | null>(null);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [country, setCountry] = useState('');
+  const [name, setName] = useState(params.name ?? '');
+  const [phone, setPhone] = useState(params.phone ?? '');
+  const [country, setCountry] = useState(params.country ?? '');
   const [checkIn, setCheckIn] = useState(params.date && isDate(params.date) ? params.date : ctx.today());
-  const [checkOut, setCheckOut] = useState(addDays(params.date && isDate(params.date) ? params.date : ctx.today(), 1));
-  const [roomId, setRoomId] = useState<string | null>(params.room ?? rooms[0]?.id ?? null);
-  const [rate, setRate] = useState('');
-  const [rateTouched, setRateTouched] = useState(false);
-  const [currency, setCurrency] = useState<string>(BASE_CURRENCY);
+  const [checkOut, setCheckOut] = useState(params.until && isDate(params.until) ? params.until : addDays(params.date && isDate(params.date) ? params.date : ctx.today(), 1));
+  const [roomId, setRoomId] = useState<string | null>(params.room ?? suggestRoom(params.roomHint ?? null, rooms)?.id ?? rooms[0]?.id ?? null);
+  const [rate, setRate] = useState(params.rate ?? '');
+  const [rateTouched, setRateTouched] = useState(!!params.rate);
+  const [currency, setCurrency] = useState<string>(params.currency ?? BASE_CURRENCY);
   const [adults, setAdults] = useState('2');
-  const [channelId, setChannelId] = useState<string | null>(channels[0]?.id ?? null);
-  const [ref, setRef] = useState('');
-  const [commission, setCommission] = useState('');
-  const [model, setModel] = useState<PaymentModel>('pay_at_property');
+  const draftChannel = params.channelKey ? channels.find((c) => c.id === channelIdOf(ctx, params.channelKey ?? ''))?.id : undefined;
+  const [channelId, setChannelId] = useState<string | null>(params.channel ?? draftChannel ?? channels[0]?.id ?? null);
+  const [ref, setRef] = useState(params.ref ?? '');
+  const [commission, setCommission] = useState(params.commission ?? '');
+  const [model, setModel] = useState<PaymentModel>(params.model === 'platform_collects' ? 'platform_collects' : 'pay_at_property');
+  const keepDraftTerms = useRef(!!params.draft);
   const [deposit, setDeposit] = useState('');
   const [depositCurrency, setDepositCurrency] = useState<string>(BASE_CURRENCY);
   const [depositMethod, setDepositMethod] = useState<PayMethod>('cash');
@@ -69,8 +92,14 @@ export default function NewBooking() {
 
   useEffect(() => {
     if (!channel) return;
+    // Values read from a confirmation e-mail win over the channel defaults (once).
+    if (keepDraftTerms.current) {
+      keepDraftTerms.current = false;
+      if (params.commission || params.model) return;
+    }
     setCommission(channel.default_commission_bps ? String(channel.default_commission_bps / 100) : '');
     setModel(channel.default_payment_model);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel]);
 
   const matches = useQuery((c) => (name.trim().length >= 2 && !guest ? searchGuests(c, name, 4) : []), [name, guest]);
@@ -123,7 +152,10 @@ export default function NewBooking() {
         return bookingId;
       }),
     );
-    if (id) router.replace(`/booking/${id}`);
+    if (id) {
+      if (params.draft) void resolveImportDraft(cloudConfig(), params.draft, 'confirmed', id).catch(() => undefined);
+      router.replace(`/booking/${id}`);
+    }
   };
 
   return (

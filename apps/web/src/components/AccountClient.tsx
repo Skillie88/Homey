@@ -1,0 +1,216 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+
+import { fill, type Dict } from '@/i18n';
+import { type PublicCloudConfig, useCloudSession } from '@/lib/supabase-browser';
+
+interface Props {
+  lang: string;
+  t: Dict['account'];
+  pricing: { subscribe_monthly: string; subscribe_yearly: string };
+  cloud: PublicCloudConfig | null;
+}
+
+interface PropertyView {
+  id: string;
+  name: string;
+  role: string;
+  plan: string | null;
+  status: string | null;
+  currentPeriodEnd: string | null;
+}
+
+type Message = { tone: 'ok' | 'danger' | ''; text: string } | null;
+
+export function AccountClient({ lang, t, pricing, cloud }: Props) {
+  const { client, session, loading } = useCloudSession(cloud);
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState<Message>(null);
+  const [busy, setBusy] = useState(false);
+  const [properties, setProperties] = useState<PropertyView[] | null>(null);
+  const [confirmText, setConfirmText] = useState<Record<string, string>>({});
+  const [highlight, setHighlight] = useState<string | null>(null);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('checkout') === 'success') setMessage({ tone: 'ok', text: t.checkout_success });
+    if (query.get('checkout') === 'cancelled') setMessage({ tone: '', text: t.checkout_cancelled });
+    setHighlight(query.get('interval'));
+  }, [t]);
+
+  const load = useCallback(async () => {
+    if (!client || !session) return setProperties(null);
+    const members = await client.from('property_members').select('property_id, role').eq('user_id', session.user.id);
+    if (members.error) return setMessage({ tone: 'danger', text: t.error });
+    const rows = (members.data ?? []) as Array<{ property_id: string; role: string }>;
+    const ids = rows.map((m) => m.property_id);
+    if (ids.length === 0) return setProperties([]);
+    const [props, subs] = await Promise.all([
+      client.from('property').select('id, name').in('id', ids),
+      client.from('subscriptions').select('property_id, plan, status, current_period_end').in('property_id', ids),
+    ]);
+    if (props.error) return setMessage({ tone: 'danger', text: t.error });
+    const names = new Map(((props.data ?? []) as Array<{ id: string; name: string }>).map((p) => [p.id, p.name]));
+    const subById = new Map(((subs.data ?? []) as Array<{ property_id: string; plan: string | null; status: string | null; current_period_end: string | null }>).map((s) => [s.property_id, s]));
+    setProperties(
+      rows.map((m) => ({
+        id: m.property_id,
+        name: names.get(m.property_id) ?? m.property_id,
+        role: m.role,
+        plan: subById.get(m.property_id)?.plan ?? null,
+        status: subById.get(m.property_id)?.status ?? null,
+        currentPeriodEnd: subById.get(m.property_id)?.current_period_end ?? null,
+      })),
+    );
+  }, [client, session, t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!cloud) return <div className="notice">{t.not_configured}</div>;
+  if (loading) return <p className="muted">{t.loading}</p>;
+
+  const sendLink = async () => {
+    if (!client || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMessage({ tone: 'danger', text: t.error });
+    setBusy(true);
+    const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}/${lang}/account` } });
+    setBusy(false);
+    setMessage(error ? { tone: 'danger', text: t.error } : { tone: 'ok', text: t.link_sent });
+  };
+
+  /** Call one of our API routes with the visitor's access token and follow the returned URL. */
+  const go = async (path: string, body: Record<string, string>) => {
+    if (!session) return;
+    setBusy(true);
+    try {
+      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ ...body, lang }) });
+      const data = (await res.json()) as { url?: string };
+      if (!res.ok || !data.url) throw new Error('failed');
+      window.location.assign(data.url);
+    } catch {
+      setBusy(false);
+      setMessage({ tone: 'danger', text: t.error });
+    }
+  };
+
+  const exportData = async (p: PropertyView) => {
+    if (!client) return;
+    setBusy(true);
+    const { data, error } = await client.rpc('export_my_data', { p_property_id: p.id });
+    setBusy(false);
+    if (error) return setMessage({ tone: 'danger', text: t.error });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `homey-cloud-export-${p.id}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+
+  const deleteData = async (p: PropertyView) => {
+    if (!client || confirmText[p.id]?.trim() !== p.name) return;
+    setBusy(true);
+    const { error } = await client.rpc('delete_my_data', { p_property_id: p.id });
+    setBusy(false);
+    if (error) return setMessage({ tone: 'danger', text: t.error });
+    setMessage({ tone: 'ok', text: t.delete_done });
+    void load();
+  };
+
+  const banner = message ? <div className={`notice ${message.tone}`}>{message.text}</div> : null;
+
+  if (!session) {
+    return (
+      <div className="card stack">
+        <h2>{t.sign_in_title}</h2>
+        <p>{t.sign_in_text}</p>
+        {banner}
+        <label className="field">
+          {t.email}
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="email" />
+        </label>
+        <button type="button" className="btn" disabled={busy} onClick={() => void sendLink()} data-testid="send-link">
+          {t.send_link}
+        </button>
+      </div>
+    );
+  }
+
+  const planName = (plan: string | null) => (plan === 'cloud' ? t.plan_cloud : plan === 'pro' ? t.plan_pro : t.plan_free);
+
+  return (
+    <div className="stack">
+      <p>
+        {fill(t.signed_in_as, { email: session.user.email ?? '' })}{' '}
+        <button type="button" className="btn ghost small" onClick={() => void client?.auth.signOut()}>
+          {t.sign_out}
+        </button>
+      </p>
+      {banner}
+      {properties === null ? <p className="muted">{t.loading}</p> : null}
+      {properties?.length === 0 ? <div className="notice">{t.no_property}</div> : null}
+      {properties?.map((p) => {
+        const owner = p.role === 'owner';
+        const live = p.status === 'active' || p.status === 'trialing' || p.status === 'past_due';
+        return (
+          <div className="card stack" key={p.id}>
+            <h2>{p.name}</h2>
+            <dl className="facts">
+              <dt>{t.plan}</dt>
+              <dd>{planName(live ? p.plan : null)}</dd>
+              <dt>{t.status}</dt>
+              <dd>{p.status ?? t.status_none}</dd>
+              {p.currentPeriodEnd ? (
+                <>
+                  <dt>{t.renews}</dt>
+                  <dd>{p.currentPeriodEnd.slice(0, 10)}</dd>
+                </>
+              ) : null}
+              <dt>{t.role}</dt>
+              <dd>{p.role}</dd>
+            </dl>
+            {!owner ? <p className="muted small">{t.owner_only}</p> : null}
+            {owner && !live ? (
+              <div className="actions">
+                <button type="button" className={`btn ${highlight === 'yearly' ? 'secondary' : ''}`} disabled={busy} onClick={() => void go('/api/stripe/checkout', { propertyId: p.id, interval: 'monthly' })}>
+                  {pricing.subscribe_monthly}
+                </button>
+                <button type="button" className={`btn ${highlight === 'yearly' ? '' : 'secondary'}`} disabled={busy} onClick={() => void go('/api/stripe/checkout', { propertyId: p.id, interval: 'yearly' })}>
+                  {pricing.subscribe_yearly}
+                </button>
+              </div>
+            ) : null}
+            {owner && p.status ? (
+              <button type="button" className="btn ghost" disabled={busy} onClick={() => void go('/api/stripe/portal', { propertyId: p.id })}>
+                {t.manage}
+              </button>
+            ) : null}
+
+            <h3>{t.export_title}</h3>
+            <p className="small">{t.export_text}</p>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => void exportData(p)}>
+              {t.export_button}
+            </button>
+
+            {owner ? (
+              <>
+                <h3>{t.delete_title}</h3>
+                <p className="small">{t.delete_text}</p>
+                {live ? <p className="small muted">{t.delete_cancel_first}</p> : null}
+                <label className="field">
+                  {fill(t.delete_confirm_label, { name: p.name })}
+                  <input type="text" value={confirmText[p.id] ?? ''} onChange={(e) => setConfirmText({ ...confirmText, [p.id]: e.target.value })} autoComplete="off" />
+                </label>
+                <button type="button" className="btn danger" disabled={busy || live || confirmText[p.id]?.trim() !== p.name} onClick={() => void deleteData(p)}>
+                  {t.delete_button}
+                </button>
+              </>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

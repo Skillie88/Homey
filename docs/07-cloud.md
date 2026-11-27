@@ -1,0 +1,172 @@
+# Cloud plan: database, sync and server functions
+
+Everything here is optional. The app works fully offline on one phone; the Cloud plan adds
+multi-device sync, staff logins, daily backups and booking import.
+
+## 1. What runs where
+
+| Piece | Where | Files |
+|---|---|---|
+| Synced tables (same schema as the phone) | Supabase Postgres | `supabase/migrations/0001_schema.sql` — **generated** from `packages/core/src/schema.ts` |
+| Cloud-only tables, helpers, account RPCs | Supabase Postgres | `0002_cloud.sql` |
+| Row level security, role → table rules | Supabase Postgres | `0003_rls.sql` |
+| `sync_push`, `sync_pull`, export, delete-my-data, backups | Supabase Postgres | `0004_sync.sql` |
+| Backup bucket and download policy | Supabase Storage | `0005_storage.sql` |
+| Booking import (LLM), daily backup, delete-my-data | Supabase Edge Functions (Deno) | `supabase/functions/*` |
+| Sync transport, account calls, iCal polling | App | `apps/mobile/src/lib/cloud.ts` (plain `fetch`, no supabase-js) |
+| Merge rules, outbox, iCal parser, import validator | `packages/core` | `sync.ts`, `ical.ts`, `importer.ts` |
+
+`0001_schema.sql` and `supabase/functions/_shared/core/*` are generated; a test fails when they
+differ from their sources. After changing `schema.ts` or `importer.ts`:
+
+```bash
+npm run gen:postgres -w @homey/core     # supabase/migrations/0001_schema.sql
+npm run gen:functions -w @homey/core    # supabase/functions/_shared/core/
+```
+
+The generator only emits `create table if not exists`. Adding a **column** to an existing table
+later needs a hand-written follow-up migration (`alter table … add column`) next to the regenerated file.
+
+## 2. Sync protocol
+
+Each device keeps an outbox. `syncOnce()` pushes the outbox in batches, then pulls everything after
+its cursor. Both calls are idempotent, so a lost connection is handled by simply trying again.
+
+**`sync_push(property, device, rows)`** — `rows` is `[{table, row}]`.
+
+* append-only table (ledger, folio lines, payments, receipts, voids, stock movements, audit log):
+  `insert … on conflict (id) do nothing`. A row that exists is never touched again.
+* master data (rooms, guests, bookings, …): inserted, or updated only when
+  `(updated_at, updated_by_device)` is strictly newer (last write wins, device id breaks ties).
+* every accepted row gets the next value of one global sequence as `server_seq`.
+* skipped without error: rows of another property, unknown tables, tables the caller's role may not write.
+* answer: `{accepted, skipped}`.
+
+**`sync_pull(property, device, since, limit)`** → `{rows: [{table, row, seq}], cursor, more}`,
+ordered by `server_seq`. The device stores `cursor` and asks again while `more` is true.
+
+These rules are the same as `MemorySyncServer` in `packages/core/src/sync.ts`, which the device test
+suite uses; `packages/core/test/pg-sync.test.ts` runs the same scenario against the real functions.
+
+Details worth knowing:
+
+* Pushes for one property are serialised with an advisory lock, so `server_seq` order equals commit
+  order per property and a pull cursor can never skip a row that commits late.
+* Table and column names used in the SQL come from `private.sync_tables` (generated), never from the request.
+* A master-data update can never move or overwrite a row that belongs to another property.
+* Append-only is enforced by triggers for every role, including the database owner. The single
+  exception is the purge inside `delete_my_data`.
+* There are no foreign keys between synced tables: a batch from an offline device may contain a
+  child before its parent. `ledger_check(property)` reports the trial balance and unbalanced entries.
+* Timestamps are compared as text in `C` collation, exactly like the devices compare them.
+
+### Receipt series
+
+Receipt numbers are gapless per device series. `register_device(property, device_id, name, preferred)`
+hands out a series no other device of the property has (A, B, … Z, AA …). Call it before
+`joinProperty` on an additional device, and once on the first device with its existing series `A`.
+
+## 3. Roles
+
+One login is a member of a property with a role (`property_members`). The owner invites staff with
+`add_member(property, email, role, app_user_id)`.
+
+| Tables | Owner | Manager | Staff |
+|---|---|---|---|
+| property, users, devices, taxes, fx_rates, accounts, rooms, seasonal_rates, channels, bookings, folio_lines, voids, extra_items, inventory_items, stock_movements, ical_feeds, ical_blocks | read | read | read |
+| guests | read | read | through sync only, passport fields empty |
+| journal_entries, journal_lines, payments, receipts, expenses, recurring_expenses, suppliers, cash_counts, audit_log | read | read | **never** |
+| may write | everything | everything except property, users, taxes | only new facts: folio lines and their journal rows, payments, voids, stock movements, audit log, own device |
+
+* Managers receive the ledger because checkout and expenses post to it and a guest's balance is
+  computed from it. Profit screens are hidden for managers in the app.
+* Staff add extras: their phone posts the charge and pushes it, but never downloads ledger rows.
+  Consequence: a staff phone shows the charges of a stay, not a reliable balance. The app should
+  hide balances and checkout for staff.
+* The same rules apply to direct table reads through RLS. Nobody can write a synced table directly.
+
+## 4. Subscription
+
+`subscriptions` is written only by the Stripe webhook (service key). Status `active`, `trialing` or
+`past_due` allows `sync_push` and `register_device`. Anything else:
+
+* `sync_push` fails with HTTP 402, message `subscription_lapsed` (`SubscriptionLapsedError` in the app).
+  The outbox keeps the rows; they sync after renewal.
+* `sync_pull` and `export_my_data` keep working. Data is never locked in.
+
+The app's own offline licence check (30 days) is separate; this is the server-side gate.
+
+## 5. Booking import, backups, deletion
+
+* **Import** (`functions/inbound-email`): a forwarded confirmation e-mail (provider webhook, shared
+  secret) or a screenshot / WhatsApp text from the app (user login). Card and passport numbers are
+  removed from the text, the model returns strict JSON, `normaliseExtraction` validates it, and one
+  `import_drafts` row is stored. It never creates a booking. The app lists drafts
+  (`fetchImportDrafts`), the owner confirms, the app calls `createBooking` locally and then
+  `resolveImportDraft`. The e-mail body and the image are not stored.
+* **Backups** (`functions/daily-backup`, pg_cron 20:30 UTC): `export_my_data` → gzip → bucket
+  `backups/<property>/<date>.json.gz`; `take_backup` keeps 30 days. The owner can download a
+  restore point with their login.
+* **Delete my data** (`functions/delete-my-data` → `delete_my_data`): owner only; removes every row
+  of the property including the financial tables, the drafts, the inbound address, the memberships
+  and the backup files; keeps a `deletion_requests` row as evidence and the Stripe subscription row
+  as a billing record. The phone keeps its local data.
+* **Export** (`export_my_data`): the whole property as one JSON document, for portability.
+
+## 6. Setting up a Supabase project
+
+Nothing in this repository has been applied to a real project yet.
+
+```bash
+supabase link --project-ref <ref>
+supabase db push                                   # applies supabase/migrations in order
+supabase functions deploy inbound-email --no-verify-jwt   # authenticated by x-inbound-secret or the user's JWT itself
+supabase functions deploy daily-backup --no-verify-jwt    # authenticated by x-cron-secret
+supabase functions deploy delete-my-data
+supabase secrets set ANTHROPIC_API_KEY=… INBOUND_WEBHOOK_SECRET=… CRON_SECRET=… IMPORT_MODEL=claude-haiku-5-5
+```
+
+Then, once, in the SQL editor:
+
+```sql
+insert into private.config (key, value) values
+  ('data_region', '<region of the project>'),
+  ('functions_url', 'https://<ref>.functions.supabase.co'),
+  ('cron_secret', '<same value as CRON_SECRET>')
+on conflict (key) do update set value = excluded.value;
+```
+
+Enable the `pg_cron` and `pg_net` extensions before `0004_sync.sql` runs (or re-run its last block)
+to schedule the daily backup. Point the e-mail provider's inbound webhook at
+`…/functions/v1/inbound-email` with header `x-inbound-secret`.
+
+**Region.** A Supabase project lives in one region, chosen at creation and not changeable later; the
+database, Storage and backups all stay there. Pick the region closest to Sri Lanka that your legal
+review accepts (Singapore `ap-southeast-1` or Mumbai `ap-south-1`). Storing guest data outside Sri
+Lanka is a cross-border transfer under the PDPA; the booking import additionally sends message text
+to the LLM provider. See `docs/05-pdpa.md` for what that requires.
+
+## 7. Running the Postgres test
+
+The test wipes the database it is pointed at. Use a throwaway database and a superuser role:
+
+```bash
+pg_ctlcluster 16 main start
+su postgres -c "psql -c \"create role homey_test superuser login password 'homey_test'\" -c 'create database homey_test owner homey_test'"
+PG_TEST_URL=postgres://homey_test:homey_test@localhost:5432/homey_test npm test -w @homey/core
+```
+
+Without `PG_TEST_URL` the test is skipped. `supabase/tests/00_stubs.sql` supplies the few things a
+plain Postgres lacks (`auth.users`, `auth.uid()`, the `anon` / `authenticated` / `service_role` roles).
+
+## 8. Known limits
+
+* Last write wins is per row, not per field: two devices editing different fields of the same
+  booking offline keep the later device's whole row (the earlier change is in the audit log).
+* A deterministic ledger row posted by two devices with different content (for example the same
+  check-in at two different exchange rates) keeps the first version on the server; the second
+  device keeps its own local version. Rare, detectable with `ledger_check`, not yet resolved automatically.
+* Receipt and bill photos are not synced (rows carry a local file path only).
+* Restoring a cloud backup onto a phone is not implemented yet (the file can be downloaded).
+* The Storage policy, pg_cron schedule and the edge functions could not be run in this repository's
+  test environment; the SQL functions they call are covered by the Postgres test.

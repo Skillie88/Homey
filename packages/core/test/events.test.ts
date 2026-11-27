@@ -84,7 +84,7 @@ describe('event 1: deposit', () => {
     expect(revenue(w.ctx)).toBe(0);
     expect(monthSummary(w.ctx, '2026-11').received).toBe(500_000);
     expect(monthSummary(w.ctx, '2026-11').earned).toBe(0);
-    expect(dashboard(w.ctx, '2026-11').outstandingGuests).toBe(-500_000);
+    expect(dashboard(w.ctx, '2026-11')).toMatchObject({ outstandingGuests: 0, advancesFromGuests: 500_000 });
     expectBalanced(w.ctx);
 
     w.setDate('2026-12-01');
@@ -424,6 +424,11 @@ describe('event 9: expenses', () => {
     expect(dashboard(w.ctx, '2026-12').breakEven.fixedCosts).toBe(450_000);
     const draft = listExpenses(w.ctx, { status: 'draft' })[0];
     expect(draft.expense_date).toBe('2026-12-05');
+    // Recorded by hand while the draft is still open: counted once, not twice.
+    const manual = recordExpense(w.ctx, { accountId: acct(w.ctx, 'exp_internet'), amountMinor: 455_000, paid: 'cash' });
+    expect(dashboard(w.ctx, '2026-12').breakEven.fixedCosts).toBe(455_000);
+    voidExpense(w.ctx, manual, 'Use the monthly draft instead');
+    expect(dashboard(w.ctx, '2026-12').breakEven.fixedCosts).toBe(450_000);
     confirmDraft(w.ctx, draft.id, { amountMinor: 460_000, paid: null });
     expect(monthSummary(w.ctx, '2026-12').fixedCosts).toBe(460_000);
     expect(dashboard(w.ctx, '2026-12').breakEven.fixedCosts).toBe(460_000);
@@ -579,7 +584,9 @@ describe('dashboard', () => {
     // On 1 December only tonight counts as earned; the rest of the stay is "upcoming".
     const soFar = dashboard(w.ctx, '2026-12');
     expect(soFar).toMatchObject({ roomNights: 2, availableNights: 3, earned: 1_800_000 + 360_000, upcoming: 3_600_000 });
-    expect(soFar.outstandingGuests).toBe(900_000 + 360_000);
+    // Outstanding is what the guest owes on the whole posted stay, not only up to today.
+    expect(soFar.outstandingGuests).toBe(2_700_000 + 360_000);
+    expect(soFar.advancesFromGuests).toBe(0);
 
     w.setDate('2026-12-31');
     const d = dashboard(w.ctx, '2026-12');

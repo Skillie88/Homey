@@ -48,5 +48,6 @@
   "not_a_receipt": "A credit note cannot be corrected again.",
   "already_set_up": "The app is already set up.",
   "unbalanced_entry": "This entry does not add up. Nothing was saved.",
-  "empty_entry": "There is no amount to save."
+  "empty_entry": "There is no amount to save.",
+  "invalid_url": "The link must start with https://"
 }

@@ -8,6 +8,10 @@ import {
   addRecurringExpense,
   addRoom,
   createProperty,
+  enableSync,
+  ensureDeviceId,
+  joinProperty,
+  pullNew,
   importBackup,
   noticeAcknowledged,
   parseAmount,
@@ -23,13 +27,15 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage, host, useApp } from '@/lib/app';
+import { createSupabaseTransport, registerDevice } from '@/lib/cloud';
+import { type Membership, cloudConfig, cloudConfigured, fetchMemberships, requestCode, verifyCode } from '@/lib/cloudSession';
 import { pickFileBytes } from '@/platform/files';
 import { Btn, Card, Chips, Field, MoneyField, Row, Screen, Txt, money } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { LangButton } from '@/ui/LangButton';
 import { colors, icon, space } from '@/ui/theme';
 
-type Step = 'language' | 'notice' | 'property' | 'rooms' | 'extras' | 'cash' | 'restore';
+type Step = 'language' | 'notice' | 'property' | 'rooms' | 'extras' | 'cash' | 'restore' | 'join';
 const WIZARD: Step[] = ['property', 'rooms', 'extras', 'cash'];
 const FIXED = ['exp_wages', 'exp_rent', 'exp_internet', 'exp_licences'] as const;
 const CURRENCY_CHOICES = [
@@ -62,6 +68,10 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [backup, setBackup] = useState<{ name: string; bytes: Uint8Array; header: BackupHeader } | null>(null);
   const [passphrase, setPassphrase] = useState('');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [memberships, setMemberships] = useState<Membership[] | null>(null);
 
   if (!db) return null;
   const index = WIZARD.indexOf(step);
@@ -134,6 +144,36 @@ export function Onboarding() {
     }, 50);
   };
 
+  /** Network step of the join flow: show a readable message on failure and stay on the screen. */
+  const online = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      void notify(errorMessage(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Second phone or staff phone: register the device, then download the guesthouse's data. */
+  const join = (m: Membership) =>
+    online(async () => {
+      const cfg = cloudConfig();
+      const deviceId = ensureDeviceId(db, host.random);
+      const device = await registerDevice(cfg, { propertyId: m.property_id, deviceId, deviceName: 'Phone' });
+      const ctx = joinProperty(db, host, { propertyId: m.property_id, userId: m.app_user_id ?? 'pending', series: device.series });
+      enableSync(db);
+      await pullNew(ctx, createSupabaseTransport(cfg));
+      if (!m.app_user_id) {
+        // An owner's second phone: act as the owner user that arrived with the data.
+        const ownerId = db.scalar<string | null>("SELECT id FROM users WHERE role = 'owner' ORDER BY updated_at LIMIT 1", [], null);
+        if (ownerId) db.tx(() => db.setMeta('user_id', ownerId));
+      }
+      acknowledgeNotice(db, new Date().toISOString());
+      await refresh();
+    });
+
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: insets.top + space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm, backgroundColor: colors.bg }}>
       <Txt variant="small" style={{ flex: 1 }}>
@@ -180,6 +220,7 @@ export function Onboarding() {
             <>
               <Btn testID="notice-continue" label={t('setup.notice_continue')} disabled={!ack} onPress={() => setStep('property')} />
               <Btn kind="ghost" label={t('setup.restore_instead')} disabled={!ack} onPress={() => setStep('restore')} />
+              {cloudConfigured ? <Btn kind="ghost" label={t('cloud.join_title')} disabled={!ack} onPress={() => setStep('join')} /> : null}
             </>
           }>
           <Txt variant="title">{t('setup.notice_title')}</Txt>
@@ -199,6 +240,45 @@ export function Onboarding() {
               {t('setup.notice_ack')}
             </Txt>
           </Pressable>
+        </Screen>
+      </View>
+    );
+  }
+
+  if (step === 'join') {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {header}
+        <Screen footer={<Btn kind="ghost" label={t('common.back')} onPress={() => setStep('notice')} />}>
+          <Txt variant="title">{t('cloud.join_title')}</Txt>
+          <Txt variant="small">{t('cloud.join_hint')}</Txt>
+          {memberships === null ? (
+            <>
+              <Field label={t('cloud.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+              {codeSent ? (
+                <>
+                  <Txt variant="small">{t('cloud.code_sent', { email })}</Txt>
+                  <Field label={t('cloud.code')} value={code} onChangeText={setCode} keyboardType="number-pad" />
+                  <Btn label={t('cloud.sign_in')} disabled={busy || code.length < 6} onPress={() => void online(async () => (await verifyCode(email, code), setMemberships(await fetchMemberships())))} />
+                </>
+              ) : null}
+              <Btn kind={codeSent ? 'ghost' : 'primary'} label={t('cloud.send_code')} disabled={busy || !/.+@.+\..+/.test(email)} onPress={() => void online(async () => (await requestCode(email), setCodeSent(true)))} />
+            </>
+          ) : memberships.length === 0 ? (
+            <>
+              <Card>
+                <Txt>{t('cloud.join_none', { email })}</Txt>
+              </Card>
+              <Btn label={t('cloud.join_check')} disabled={busy} onPress={() => void online(async () => setMemberships(await fetchMemberships()))} />
+            </>
+          ) : (
+            <>
+              {busy ? <Txt>{t('cloud.join_loading')}</Txt> : null}
+              {memberships.map((m) => (
+                <Btn key={m.property_id} label={`${t('cloud.join_go')} (${m.role})`} disabled={busy} onPress={() => void join(m)} />
+              ))}
+            </>
+          )}
         </Screen>
       </View>
     );

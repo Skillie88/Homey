@@ -332,6 +332,23 @@ export const TABLES: TableDef[] = [
     },
     { indexes: [['at'], ['entity', 'entity_id']] },
   ),
+  // Phase 2: channel calendars (occupied dates only). One feed per channel × room.
+  t('ical_feeds', 'M', { channel_id: 'text', room_id: 'text', url: 'text', last_fetched_at: 'text?', last_error: 'text?', archived: 'int' }),
+  t(
+    'ical_blocks',
+    'M',
+    {
+      channel_id: 'text',
+      room_id: 'text',
+      uid: 'text',
+      start_date: 'text',
+      end_date: 'text',
+      summary: 'text?',
+      matched_booking_id: 'text?',
+      archived: 'int',
+    },
+    { indexes: [['room_id', 'start_date']] },
+  ),
 ];
 
 export const TABLE_BY_NAME: Record<string, TableDef> = Object.fromEntries(TABLES.map((d) => [d.name, d]));

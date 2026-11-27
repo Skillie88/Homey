@@ -3,6 +3,9 @@ import { type Lang, t as coreT } from '@homey/core';
 import bookingEn from './booking.en.json';
 import bookingSi from './booking.si.json';
 import bookingTa from './booking.ta.json';
+import cloudEn from './cloud.en.json';
+import cloudSi from './cloud.si.json';
+import cloudTa from './cloud.ta.json';
 import commonEn from './common.en.json';
 import commonSi from './common.si.json';
 import commonTa from './common.ta.json';
@@ -37,6 +40,7 @@ const APP: Record<string, Record<Lang, Flat>> = {
   dash: { en: dashEn, si: dashSi, ta: dashTa },
   settings: { en: settingsEn, si: settingsSi, ta: settingsTa },
   errors: { en: errorsEn, si: errorsSi, ta: errorsTa },
+  cloud: { en: cloudEn, si: cloudSi, ta: cloudTa },
 };
 
 export type Vars = Record<string, string | number>;

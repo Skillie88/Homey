@@ -12,10 +12,13 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "gen:postgres": "node --experimental-strip-types --no-warnings scripts/gen-postgres.ts",
+    "gen:functions": "node --experimental-strip-types --no-warnings scripts/gen-functions-shared.ts"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
+    "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "fflate": "^0.8.3"
   },

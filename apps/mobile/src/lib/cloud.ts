@@ -1,0 +1,232 @@
+import {
+  type Ctx,
+  type ImportDraft,
+  type PulledRow,
+  type SyncRow,
+  type SyncTransport,
+  listIcalFeeds,
+  markIcalFeedError,
+  parseIcal,
+  saveIcalBlocks,
+} from '@homey/core';
+
+/**
+ * Client side of the Cloud plan. Plain fetch against the Supabase REST endpoint: no supabase-js,
+ * which keeps the APK small and the surface easy to audit. No UI in this file.
+ *
+ * Server side: supabase/migrations/0002_cloud.sql … 0004_sync.sql. Protocol: docs/07-cloud.md.
+ */
+
+export interface CloudConfig {
+  /** https://<project-ref>.supabase.co */
+  url: string;
+  anonKey: string;
+  /** The signed-in user's access token (JWT), or a function that returns a fresh one. */
+  accessToken: string | (() => string | Promise<string>);
+  /** Request timeout; mobile data in Sri Lanka can be slow, so the default is generous. */
+  timeoutMs?: number;
+  fetch?: typeof fetch;
+}
+
+export class CloudError extends Error {
+  constructor(
+    /** Server error name, e.g. 'not_a_member', 'subscription_lapsed', or 'network' / 'timeout'. */
+    readonly code: string,
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'CloudError';
+  }
+}
+
+/**
+ * The subscription is not active: the server refuses new data but still serves pulls and exports.
+ * Nothing is lost: the outbox keeps the rows until the subscription is renewed.
+ */
+export class SubscriptionLapsedError extends CloudError {
+  constructor(message = 'The Cloud subscription is not active') {
+    super('subscription_lapsed', message, 402);
+    this.name = 'SubscriptionLapsedError';
+  }
+}
+
+async function request<T>(cfg: CloudConfig, path: string, init: { method: 'GET' | 'POST'; body?: unknown }): Promise<T> {
+  const doFetch = cfg.fetch ?? fetch;
+  const token = typeof cfg.accessToken === 'function' ? await cfg.accessToken() : cfg.accessToken;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), cfg.timeoutMs ?? 60_000);
+  let res: Response;
+  try {
+    res = await doFetch(`${cfg.url.replace(/\/+$/, '')}${path}`, {
+      method: init.method,
+      headers: { apikey: cfg.anonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: controller.signal,
+    });
+  } catch (e) {
+    const aborted = e instanceof Error && e.name === 'AbortError';
+    throw new CloudError(aborted ? 'timeout' : 'network', aborted ? 'The server did not answer in time' : 'No connection to the server', 0);
+  } finally {
+    clearTimeout(timer);
+  }
+  const text = await res.text();
+  let json: unknown = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    /* not JSON: handled below */
+  }
+  if (!res.ok) {
+    const body = (json ?? {}) as { message?: string; code?: string };
+    const name = body.message ?? `http_${res.status}`;
+    if (name === 'subscription_lapsed' || res.status === 402) throw new SubscriptionLapsedError();
+    throw new CloudError(name, name, res.status);
+  }
+  return json as T;
+}
+
+/** Call a Postgres function exposed by PostgREST. */
+export function rpc<T>(cfg: CloudConfig, fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  return request<T>(cfg, `/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
+}
+
+/** Sync transport for `syncOnce` from @homey/core, backed by sync_push / sync_pull. */
+export function createSupabaseTransport(cfg: CloudConfig): SyncTransport {
+  return {
+    push: (propertyId: string, deviceId: string, rows: SyncRow[]) =>
+      rpc<{ accepted: number; skipped: number }>(cfg, 'sync_push', { p_property_id: propertyId, p_device_id: deviceId, p_rows: rows }),
+    pull: (propertyId: string, deviceId: string, since: number, limit: number) =>
+      rpc<{ rows: PulledRow[]; cursor: number; more: boolean }>(cfg, 'sync_pull', {
+        p_property_id: propertyId,
+        p_device_id: deviceId,
+        p_since: since,
+        p_limit: limit,
+      }),
+  };
+}
+
+// --------------------------------------------------------------- account set-up
+
+/** First owner login: bind this property to the signed-in account. */
+export const claimProperty = (cfg: CloudConfig, propertyId: string) =>
+  rpc<{ property_id: string; role: 'owner' | 'manager' | 'staff' }>(cfg, 'claim_property', { p_property_id: propertyId });
+
+/**
+ * Register this device and get its receipt series. Call before `joinProperty` on an additional
+ * device (use the returned series), and once with the existing series on the first device.
+ */
+export const registerDevice = (cfg: CloudConfig, input: { propertyId: string; deviceId: string; deviceName: string; preferredSeries?: string }) =>
+  rpc<{ device_id: string; series: string; created: boolean }>(cfg, 'register_device', {
+    p_property_id: input.propertyId,
+    p_device_id: input.deviceId,
+    p_device_name: input.deviceName,
+    p_preferred_series: input.preferredSeries ?? null,
+  });
+
+export const addMember = (cfg: CloudConfig, input: { propertyId: string; email: string; role: 'manager' | 'staff'; appUserId?: string }) =>
+  rpc<{ user_id: string; role: string }>(cfg, 'add_member', {
+    p_property_id: input.propertyId,
+    p_email: input.email,
+    p_role: input.role,
+    p_app_user_id: input.appUserId ?? null,
+  });
+
+export interface Subscription {
+  property_id: string;
+  plan: string;
+  status: string;
+  current_period_end: string | null;
+}
+
+/** Subscription row of a property (null when it never subscribed). Used for the licence screen. */
+export async function fetchSubscription(cfg: CloudConfig, propertyId: string): Promise<Subscription | null> {
+  const rows = await request<Subscription[]>(cfg, `/rest/v1/subscriptions?property_id=eq.${encodeURIComponent(propertyId)}&select=property_id,plan,status,current_period_end`, { method: 'GET' });
+  return rows[0] ?? null;
+}
+
+export const cloudInfo = (cfg: CloudConfig) => rpc<{ data_region: string }>(cfg, 'cloud_info');
+
+// --------------------------------------------------------------- booking import
+
+export interface ImportDraftRow {
+  id: string;
+  property_id: string;
+  source: 'email' | 'screenshot' | 'whatsapp';
+  raw_ref: string | null;
+  /** What the server extracted: the validated draft plus warnings to show next to it. */
+  extracted_json: { draft: ImportDraft; warnings: string[]; subject?: string | null };
+  status: 'draft' | 'confirmed' | 'discarded';
+  created_at: string;
+}
+
+/** The property's forwarding address (local part); the domain comes from app configuration. */
+export const ensureInboundAddress = (cfg: CloudConfig, propertyId: string) => rpc<string>(cfg, 'ensure_inbound_address', { p_property_id: propertyId });
+
+/** Drafts waiting for the owner's one-tap confirmation. Nothing here is a booking yet. */
+export const fetchImportDrafts = (cfg: CloudConfig, propertyId: string) =>
+  request<ImportDraftRow[]>(cfg, `/rest/v1/import_drafts?property_id=eq.${encodeURIComponent(propertyId)}&status=eq.draft&order=created_at.asc&select=*`, { method: 'GET' });
+
+/**
+ * Tell the server what the owner decided. On "confirmed" the app has already created the booking
+ * locally with `createBooking`; it reaches the server through the normal sync.
+ */
+export const resolveImportDraft = (cfg: CloudConfig, id: string, status: 'confirmed' | 'discarded', bookingId?: string) =>
+  rpc<null>(cfg, 'resolve_import_draft', { p_id: id, p_status: status, p_booking_id: bookingId ?? null });
+
+// ------------------------------------------------------- portability and deletion
+
+/** Everything the cloud holds for the property as one JSON document (works with a lapsed subscription). */
+export const exportMyData = (cfg: CloudConfig, propertyId: string) => rpc<{ format: string; tables: Record<string, unknown[]> }>(cfg, 'export_my_data', { p_property_id: propertyId });
+
+/**
+ * Delete all cloud data of the property (owner only). Goes through the delete-my-data edge
+ * function, which also removes the backup files from Storage. Local data on the phone is kept.
+ */
+export const deleteMyCloudData = (cfg: CloudConfig, propertyId: string) =>
+  request<{ request_id: string; rows_deleted: number; files_deleted: number }>(cfg, '/functions/v1/delete-my-data', { method: 'POST', body: { property_id: propertyId } });
+
+// ------------------------------------------------------------------------ iCal
+
+/** Download a channel calendar. iCal links are public, unauthenticated URLs chosen by the owner. */
+export async function fetchIcal(url: string, opts: { timeoutMs?: number; fetch?: typeof fetch } = {}): Promise<string> {
+  if (!/^https:\/\//i.test(url)) throw new CloudError('invalid_url', 'The calendar link must start with https://', 0);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
+  try {
+    const res = await (opts.fetch ?? fetch)(url, { headers: { Accept: 'text/calendar, text/plain;q=0.8' }, signal: controller.signal });
+    if (!res.ok) throw new CloudError(`http_${res.status}`, `The calendar could not be loaded (${res.status})`, res.status);
+    const text = await res.text();
+    if (!/BEGIN:VCALENDAR/i.test(text)) throw new CloudError('not_a_calendar', 'This link is not a calendar', res.status);
+    return text;
+  } catch (e) {
+    if (e instanceof CloudError) throw e;
+    const aborted = e instanceof Error && e.name === 'AbortError';
+    throw new CloudError(aborted ? 'timeout' : 'network', aborted ? 'The calendar did not answer in time' : 'No connection', 0);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Poll every configured feed once (the app calls this hourly while online). A feed that fails keeps
+ * its previous blocks and records the error; one bad link never stops the others.
+ */
+export async function pollIcalFeeds(ctx: Ctx, opts: { fetch?: typeof fetch } = {}): Promise<{ feeds: number; failed: number; added: number; changed: number; removed: number }> {
+  const result = { feeds: 0, failed: 0, added: 0, changed: 0, removed: 0 };
+  const tz = ctx.db.scalar<number>('SELECT tz_offset_min FROM property WHERE id = ?', [ctx.propertyId], 330);
+  for (const feed of listIcalFeeds(ctx)) {
+    result.feeds++;
+    try {
+      const blocks = parseIcal(await fetchIcal(feed.url, opts), { tzOffsetMin: tz });
+      const stats = saveIcalBlocks(ctx, feed.channel_id, feed.room_id, blocks);
+      result.added += stats.added;
+      result.changed += stats.changed;
+      result.removed += stats.removed;
+    } catch (e) {
+      result.failed++;
+      markIcalFeedError(ctx, feed.id, e instanceof Error ? e.message : String(e));
+    }
+  }
+  return result;
+}

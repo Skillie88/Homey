@@ -314,7 +314,10 @@ export interface Dashboard extends MonthSummary {
   lastYear: MonthSummary;
   /** Date balances are measured at: month end, or today for the current month. */
   asOf: string;
+  /** What guests still owe on their bills (never negative: advances are shown separately). */
   outstandingGuests: number;
+  /** Deposits for future stays and credits in guests' favour: money received but not yet earned. */
+  advancesFromGuests: number;
   outstandingPlatforms: Array<{ channelId: string; name: string; amount: number }>;
   /** Bills recorded but not yet paid. */
   unpaidBills: number;
@@ -442,8 +445,11 @@ function pendingFixedDrafts(ctx: Ctx, month: MonthStr): number {
     `SELECT e.amount_minor, e.currency,
             (SELECT rate_e6 FROM fx_rates r WHERE r.property_id = e.property_id AND r.currency = e.currency ORDER BY r.rate_date DESC LIMIT 1) AS rate
        FROM expenses e JOIN accounts a ON a.id = e.account_id
-      WHERE e.property_id = ? AND e.status = 'draft' AND e.period = ? AND a.cost_behavior = 'fixed'`,
-    [ctx.propertyId, month],
+      WHERE e.property_id = ? AND e.status = 'draft' AND e.period = ? AND a.cost_behavior = 'fixed'
+        -- A draft stops counting once the same cost was recorded by hand for that month (no double count).
+        AND NOT EXISTS (SELECT 1 FROM expenses p WHERE p.property_id = e.property_id AND p.account_id = e.account_id
+                         AND p.status = 'posted' AND p.expense_date BETWEEN ? AND ?)`,
+    [ctx.propertyId, month, monthStart(month), monthEnd(month)],
   );
   return rows.reduce((s, r) => s + (r.currency === 'LKR' ? r.amount_minor : r.rate ? toBase(r.amount_minor, r.currency, r.rate) : 0), 0);
 }
@@ -460,15 +466,22 @@ export function dashboard(ctx: Ctx, month?: MonthStr): Dashboard {
   const summary = monthSummary(ctx, m, { through: to });
   const upcoming = running && today < monthEnd(m) ? profitAndLoss(ctx, addDays(today, 1), monthEnd(m)).totalRevenue : 0;
 
-  const outstandingGuests =
-    ctx.db.scalar<number>('SELECT COALESCE(SUM(base_minor), 0) FROM journal_lines WHERE account_id = ? AND entry_date <= ?', [acct(ctx, 'guest_receivable'), asOf], 0) -
-    liabilityBalance(ctx, ['guest_deposits'], asOf);
+  // Balances are "right now" for the running (or a future) month and "at month end" for past months.
+  // For the running month that includes nights already posted for the rest of a stay, so a guest who
+  // paid the whole stay up front does not show as negative money to come.
+  const balanceAsOf = running || today < from ? '9999-12-31' : to;
+  const perBooking = ctx.db.all<{ total: number }>(
+    'SELECT SUM(base_minor) AS total FROM journal_lines WHERE account_id = ? AND entry_date <= ? GROUP BY booking_id',
+    [acct(ctx, 'guest_receivable'), balanceAsOf],
+  );
+  const outstandingGuests = perBooking.reduce((sum, b) => sum + Math.max(b.total, 0), 0);
+  const advancesFromGuests = perBooking.reduce((sum, b) => sum + Math.max(-b.total, 0), 0) + liabilityBalance(ctx, ['guest_deposits'], balanceAsOf);
   const outstandingPlatforms = ctx.db
     .all<{ channelId: string; name: string; amount: number }>(
       `SELECT a.channel_id AS channelId, c.name AS name, COALESCE(SUM(l.base_minor), 0) AS amount
          FROM accounts a JOIN channels c ON c.id = a.channel_id LEFT JOIN journal_lines l ON l.account_id = a.id AND l.entry_date <= ?
         WHERE a.property_id = ? AND a.channel_id IS NOT NULL GROUP BY a.id ORDER BY c.sort`,
-      [asOf, ctx.propertyId],
+      [balanceAsOf, ctx.propertyId],
     )
     .filter((p) => p.amount !== 0);
 
@@ -492,9 +505,10 @@ export function dashboard(ctx: Ctx, month?: MonthStr): Dashboard {
     lastYear: monthSummary(ctx, addMonths(m, -12)),
     asOf,
     outstandingGuests,
+    advancesFromGuests,
     outstandingPlatforms,
-    unpaidBills: liabilityBalance(ctx, ['supplier_payable'], asOf),
-    heldForOthers: liabilityBalance(ctx, ['tips_payable', 'service_charge_payable', 'partner_payable', 'taxes_payable'], asOf),
+    unpaidBills: liabilityBalance(ctx, ['supplier_payable'], balanceAsOf),
+    heldForOthers: liabilityBalance(ctx, ['tips_payable', 'service_charge_payable', 'partner_payable', 'taxes_payable'], balanceAsOf),
     extras: extrasPerformance(ctx, from, to),
     channels: channelPerformance(ctx, from, to),
     breakEven: { fixedCosts: fixedForBreakEven, contributionPerNight, nightsNeeded, nightsSold: summary.roomNights },

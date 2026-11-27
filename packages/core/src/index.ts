@@ -20,3 +20,8 @@ export * from './i18n';
 export * from './backup';
 export * from './sync';
 export * from './appstate';
+export * from './licence';
+export * from './ical';
+export * from './importer';
+export * from './escpos';
+export * from './update';

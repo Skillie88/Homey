@@ -1,0 +1,223 @@
+import { type Ctx, DomainError, audit, stamp } from './db';
+import { addDays, businessDate, isDate } from './dates';
+import { stableId } from './ids';
+
+/**
+ * Channel calendars (iCal). Booking.com, Agoda and Airbnb publish one feed per listing with the
+ * occupied dates and nothing else: no guest, no price. The app polls the feeds, shows the blocks on
+ * the calendar, warns about double bookings and asks the owner to add details for blocks it does not
+ * know ("unknown booking").
+ */
+
+export interface IcalBlock {
+  uid: string;
+  /** First occupied night, YYYY-MM-DD. */
+  start: string;
+  /** Departure date (exclusive), YYYY-MM-DD. */
+  end: string;
+  summary: string | null;
+}
+
+/** RFC 5545 line unfolding: a line starting with a space or tab continues the previous one. */
+function unfold(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(/\r\n|\n|\r/)) {
+    if ((raw.startsWith(' ') || raw.startsWith('\t')) && out.length > 0) out[out.length - 1] += raw.slice(1);
+    else out.push(raw);
+  }
+  return out;
+}
+
+const unescapeText = (v: string) => v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+
+/** DATE (20261201) or DATE-TIME (20261201T140000Z / floating / with TZID) → business date. */
+function toDate(value: string, tzOffsetMin: number): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(value.trim());
+  if (!m) return null;
+  const date = `${m[1]}-${m[2]}-${m[3]}`;
+  if (!isDate(date)) return null;
+  // Only UTC timestamps need shifting; floating and TZID times are already local wall-clock time.
+  if (m[4] && m[7]) return businessDate(`${date}T${m[4]}:${m[5]}:${m[6]}Z`, tzOffsetMin);
+  return date;
+}
+
+/** Parse a feed into occupied date ranges. Cancelled and malformed events are skipped, not fatal. */
+export function parseIcal(text: string, opts: { tzOffsetMin?: number } = {}): IcalBlock[] {
+  const tz = opts.tzOffsetMin ?? 330;
+  const blocks: IcalBlock[] = [];
+  let ev: Record<string, string> | null = null;
+  for (const line of unfold(text)) {
+    const upper = line.trim().toUpperCase();
+    if (upper === 'BEGIN:VEVENT') {
+      ev = {};
+      continue;
+    }
+    if (upper === 'END:VEVENT') {
+      if (ev && ev.STATUS?.toUpperCase() !== 'CANCELLED') {
+        const start = ev.DTSTART ? toDate(ev.DTSTART, tz) : null;
+        let end = ev.DTEND ? toDate(ev.DTEND, tz) : null;
+        if (start) {
+          if (!end || end <= start) end = addDays(start, 1);
+          const summary = ev.SUMMARY ? unescapeText(ev.SUMMARY) : null;
+          blocks.push({ uid: ev.UID?.trim() || `${start}/${end}/${summary ?? ''}`, start, end, summary: summary || null });
+        }
+      }
+      ev = null;
+      continue;
+    }
+    if (!ev) continue;
+    const colon = line.indexOf(':');
+    if (colon < 0) continue;
+    // "DTSTART;VALUE=DATE:20261201" → name DTSTART (parameters dropped).
+    const name = line.slice(0, colon).split(';')[0].trim().toUpperCase();
+    if (!(name in ev)) ev[name] = line.slice(colon + 1);
+  }
+  return blocks.sort((a, b) => a.start.localeCompare(b.start) || a.uid.localeCompare(b.uid));
+}
+
+export interface BookingSpan {
+  id: string;
+  room_id: string;
+  check_in: string;
+  check_out: string;
+  status: string;
+}
+
+export interface BlockMatch {
+  /** Block has a booking in this room with exactly the same dates. */
+  matched: Array<{ block: IcalBlock; bookingId: string }>;
+  /** Nobody is booked in this room on these dates: "unknown booking, add details". */
+  unknown: IcalBlock[];
+  /** A booking overlaps the block but the dates differ: possible double booking or changed dates. */
+  conflicts: Array<{ block: IcalBlock; bookingId: string }>;
+}
+
+/** Compare one room's channel blocks with the bookings in the app. Cancelled / no-show bookings do not count. */
+export function matchBlocks(blocks: IcalBlock[], bookings: BookingSpan[], roomId: string): BlockMatch {
+  const live = bookings.filter((b) => b.room_id === roomId && b.status !== 'cancelled' && b.status !== 'no_show');
+  const result: BlockMatch = { matched: [], unknown: [], conflicts: [] };
+  for (const block of blocks) {
+    const exact = live.find((b) => b.check_in === block.start && b.check_out === block.end);
+    if (exact) {
+      result.matched.push({ block, bookingId: exact.id });
+      continue;
+    }
+    const overlapping = live.filter((b) => b.check_in < block.end && b.check_out > block.start);
+    if (overlapping.length === 0) result.unknown.push(block);
+    else for (const b of overlapping) result.conflicts.push({ block, bookingId: b.id });
+  }
+  return result;
+}
+
+// ------------------------------------------------------------- persistence
+
+export interface IcalFeedRow {
+  id: string;
+  channel_id: string;
+  room_id: string;
+  url: string;
+  last_fetched_at: string | null;
+  last_error: string | null;
+  archived: number;
+}
+
+export interface IcalBlockRow {
+  id: string;
+  channel_id: string;
+  room_id: string;
+  uid: string;
+  start_date: string;
+  end_date: string;
+  summary: string | null;
+  matched_booking_id: string | null;
+  archived: number;
+}
+
+/** One feed per channel × room. Setting the URL again replaces it; an empty URL removes the feed. */
+export function setIcalFeed(ctx: Ctx, input: { channelId: string; roomId: string; url: string }): string {
+  const url = input.url.trim();
+  if (url && !/^https:\/\//i.test(url)) throw new DomainError('invalid_url', 'The calendar link must start with https://');
+  const id = stableId(ctx.propertyId, 'ical-feed', input.channelId, input.roomId);
+  ctx.db.tx(() => {
+    const existing = ctx.db.get('SELECT id FROM ical_feeds WHERE id = ?', [id]);
+    if (existing) ctx.db.update('ical_feeds', id, { url, archived: url ? 0 : 1, last_error: null, ...stamp(ctx) });
+    else if (url) {
+      ctx.db.insert('ical_feeds', { id, property_id: ctx.propertyId, channel_id: input.channelId, room_id: input.roomId, url, last_fetched_at: null, last_error: null, archived: 0, ...stamp(ctx) });
+    }
+    audit(ctx, 'set_ical_feed', 'ical_feed', id, { channelId: input.channelId, roomId: input.roomId, hasUrl: !!url });
+  });
+  return id;
+}
+
+export function listIcalFeeds(ctx: Ctx): IcalFeedRow[] {
+  return ctx.db.all<IcalFeedRow>('SELECT * FROM ical_feeds WHERE property_id = ? AND archived = 0 ORDER BY room_id, channel_id', [ctx.propertyId]);
+}
+
+/** Record a failed poll so the settings screen can show it; the previous blocks are kept. */
+export function markIcalFeedError(ctx: Ctx, feedId: string, message: string): void {
+  ctx.db.tx(() => ctx.db.update('ical_feeds', feedId, { last_error: message.slice(0, 300), last_fetched_at: ctx.now(), ...stamp(ctx) }));
+}
+
+/**
+ * Store the result of one poll. Ids are stable per (channel, uid), so two devices polling the same
+ * feed write the same rows. Blocks that left the feed are archived, never deleted (sync-safe).
+ */
+export function saveIcalBlocks(ctx: Ctx, channelId: string, roomId: string, blocks: IcalBlock[]): { added: number; changed: number; removed: number } {
+  return ctx.db.tx(() => {
+    const bookings = ctx.db.all<BookingSpan>('SELECT id, room_id, check_in, check_out, status FROM bookings WHERE property_id = ? AND room_id = ?', [ctx.propertyId, roomId]);
+    const match = matchBlocks(blocks, bookings, roomId);
+    const matchedBy = new Map(match.matched.map((m) => [m.block.uid, m.bookingId]));
+    const existing = new Map(
+      ctx.db
+        .all<IcalBlockRow>('SELECT * FROM ical_blocks WHERE property_id = ? AND channel_id = ? AND room_id = ?', [ctx.propertyId, channelId, roomId])
+        .map((r) => [r.id, r]),
+    );
+    const stats = { added: 0, changed: 0, removed: 0 };
+    const seen = new Set<string>();
+    for (const b of blocks) {
+      const id = stableId(ctx.propertyId, 'ical', channelId, b.uid);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const row = { start_date: b.start, end_date: b.end, summary: b.summary, matched_booking_id: matchedBy.get(b.uid) ?? null, archived: 0 };
+      const old = existing.get(id);
+      if (!old) {
+        ctx.db.insert('ical_blocks', { id, property_id: ctx.propertyId, channel_id: channelId, room_id: roomId, uid: b.uid, ...row, ...stamp(ctx) });
+        stats.added++;
+      } else if (old.start_date !== row.start_date || old.end_date !== row.end_date || old.summary !== row.summary || old.matched_booking_id !== row.matched_booking_id || old.archived !== 0) {
+        ctx.db.update('ical_blocks', id, { ...row, ...stamp(ctx) });
+        stats.changed++;
+      }
+    }
+    for (const [id, old] of existing) {
+      if (!seen.has(id) && old.archived === 0) {
+        ctx.db.update('ical_blocks', id, { archived: 1, ...stamp(ctx) });
+        stats.removed++;
+      }
+    }
+    const feedId = stableId(ctx.propertyId, 'ical-feed', channelId, roomId);
+    if (ctx.db.get('SELECT id FROM ical_feeds WHERE id = ?', [feedId])) {
+      ctx.db.update('ical_feeds', feedId, { last_fetched_at: ctx.now(), last_error: null, ...stamp(ctx) });
+    }
+    return stats;
+  });
+}
+
+export interface IcalBlockView extends IcalBlockRow {
+  channel_name: string;
+  room_name: string;
+}
+
+/** Live blocks overlapping a date range, for the calendar. `unknownOnly` = blocks with no booking behind them. */
+export function listIcalBlocks(ctx: Ctx, opts: { from?: string; to?: string; unknownOnly?: boolean } = {}): IcalBlockView[] {
+  const where = ['b.property_id = ?', 'b.archived = 0'];
+  const params: string[] = [ctx.propertyId];
+  if (opts.from) (where.push('b.end_date > ?'), params.push(opts.from));
+  if (opts.to) (where.push('b.start_date <= ?'), params.push(opts.to));
+  if (opts.unknownOnly) where.push('b.matched_booking_id IS NULL');
+  return ctx.db.all<IcalBlockView>(
+    `SELECT b.*, c.name AS channel_name, r.name AS room_name
+       FROM ical_blocks b JOIN channels c ON c.id = b.channel_id JOIN rooms r ON r.id = b.room_id
+      WHERE ${where.join(' AND ')} ORDER BY b.start_date, r.sort`,
+    params,
+  );
+}

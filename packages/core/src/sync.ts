@@ -132,20 +132,30 @@ export interface SyncResult {
   applied: number;
 }
 
-/** One full sync round: push everything pending, then pull everything new. Safe to call at any time. */
-export async function syncOnce(ctx: Pick<Ctx, 'db' | 'propertyId' | 'deviceId'>, transport: SyncTransport, batchSize = 200): Promise<SyncResult> {
-  const { db } = ctx;
-  const result: SyncResult = { pushed: 0, pulled: 0, applied: 0 };
+type SyncCtx = Pick<Ctx, 'db' | 'propertyId' | 'deviceId'>;
 
+/** Send everything in the outbox. A batch leaves the outbox only after the server confirmed it. */
+export async function pushPending(ctx: SyncCtx, transport: SyncTransport, batchSize = 200): Promise<number> {
+  const { db } = ctx;
+  let pushed = 0;
   for (;;) {
     const batch = readOutbox(db, batchSize);
     if (batch.maxSeq === 0) break;
     if (batch.rows.length > 0) await transport.push(ctx.propertyId, ctx.deviceId, batch.rows);
     // Only now, with the server's confirmation, is the batch removed. A crash before this line just resends it.
     db.tx(() => db.run('DELETE FROM sync_outbox WHERE seq <= ?', [batch.maxSeq]));
-    result.pushed += batch.rows.length;
+    pushed += batch.rows.length;
   }
+  return pushed;
+}
 
+/**
+ * Fetch and apply everything after the last server sequence number seen. Works without pushing, so
+ * a device whose subscription has lapsed can still receive (and export) its data.
+ */
+export async function pullNew(ctx: SyncCtx, transport: SyncTransport, batchSize = 200): Promise<{ pulled: number; applied: number }> {
+  const { db } = ctx;
+  const result = { pulled: 0, applied: 0 };
   for (;;) {
     const since = Number(db.getMeta(CURSOR_KEY) ?? '0');
     const page = await transport.pull(ctx.propertyId, ctx.deviceId, since, batchSize);
@@ -156,8 +166,15 @@ export async function syncOnce(ctx: Pick<Ctx, 'db' | 'propertyId' | 'deviceId'>,
     if (page.cursor > since) db.tx(() => db.setMeta(CURSOR_KEY, String(page.cursor)));
     if (!page.more) break;
   }
-  db.tx(() => db.setMeta('last_sync_at', new Date().toISOString()));
   return result;
+}
+
+/** One full sync round: push everything pending, then pull everything new. Safe to call at any time. */
+export async function syncOnce(ctx: SyncCtx, transport: SyncTransport, batchSize = 200): Promise<SyncResult> {
+  const pushed = await pushPending(ctx, transport, batchSize);
+  const { pulled, applied } = await pullNew(ctx, transport, batchSize);
+  ctx.db.tx(() => ctx.db.setMeta('last_sync_at', new Date().toISOString()));
+  return { pushed, pulled, applied };
 }
 
 /**

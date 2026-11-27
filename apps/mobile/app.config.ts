@@ -53,7 +53,15 @@ const config: ExpoConfig = {
     './plugins/withAbiSplits',
   ],
   experiments: { typedRoutes: false },
-  extra: { siteUrl: SITE_URL, versionCode: VERSION_CODE },
+  extra: {
+    siteUrl: SITE_URL,
+    versionCode: VERSION_CODE,
+    // Cloud plan. All public values; leave unset for a free-plan-only build.
+    supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
+    supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
+    licencePublicKey: process.env.EXPO_PUBLIC_LICENCE_PUBLIC_KEY ?? '',
+    inboundDomain: process.env.EXPO_PUBLIC_INBOUND_DOMAIN ?? '',
+  },
 };
 
 export default config;

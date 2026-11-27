@@ -1,0 +1,56 @@
+import { LANGS, LANG_LABEL, type Lang, getProperty, isDate, updateProperty } from '@homey/core';
+import { Stack } from 'expo-router';
+import { useState } from 'react';
+
+import { useAction, useCan, useQuery, useT } from '@/lib/app';
+import { Btn, Card, Chips, Empty, Field, Screen, Txt } from '@/ui';
+import { notify } from '@/ui/dialogs';
+
+export default function PropertySettings() {
+  const t = useT();
+  const owner = useCan('settings');
+  const act = useAction();
+  const p = useQuery((ctx) => getProperty(ctx));
+  const ctx = useQuery((c) => c);
+  const [name, setName] = useState(p.name);
+  const [footer, setFooter] = useState(p.receipt_footer ?? '');
+  const [language, setLanguage] = useState<Lang>(p.default_language);
+  const [retention, setRetention] = useState(String(p.passport_retention_days));
+  const [lock, setLock] = useState(p.locked_through ?? '');
+
+  const save = () => {
+    const days = Number(retention);
+    if (!name.trim()) return void notify(t('errors.name_required'));
+    if (!Number.isInteger(days) || days < 1 || days > 3650) return void notify(t('settings.retention_invalid'));
+    if (lock.trim() && !isDate(lock.trim())) return void notify(t('settings.lock_invalid'));
+    const done = act(() => {
+      updateProperty(ctx, { name: name.trim(), receipt_footer: footer.trim() || null, default_language: language, passport_retention_days: days, locked_through: lock.trim() || null });
+      return true;
+    });
+    if (done) void notify(t('common.saved'));
+  };
+
+  return (
+    <Screen footer={owner ? <Btn testID="property-save" label={t('common.save')} onPress={save} /> : undefined}>
+      <Stack.Screen options={{ title: t('settings.property_title') }} />
+      {!owner ? (
+        <Empty text={t('settings.owner_only')} />
+      ) : (
+        <>
+          <Field testID="property-name" label={t('settings.property_name')} value={name} onChangeText={setName} />
+          <Field label={t('settings.receipt_footer')} hint={t('settings.receipt_footer_hint')} value={footer} onChangeText={setFooter} multiline />
+          <Chips<Lang> label={t('settings.receipt_language')} value={language} options={LANGS.map((l) => ({ value: l, label: LANG_LABEL[l] }))} onChange={setLanguage} />
+          <Txt variant="small">{t('settings.receipt_language_hint')}</Txt>
+          <Card>
+            <Txt bold>{t('settings.passport_title')}</Txt>
+            <Field testID="property-retention" label={t('settings.passport_days')} hint={t('settings.passport_hint')} keyboardType="number-pad" value={retention} onChangeText={setRetention} />
+          </Card>
+          <Card>
+            <Txt bold>{t('settings.lock_title')}</Txt>
+            <Field testID="property-lock" label={t('settings.lock_date')} hint={t('settings.lock_hint')} placeholder="YYYY-MM-DD" value={lock} onChangeText={setLock} keyboardType="numbers-and-punctuation" />
+          </Card>
+        </>
+      )}
+    </Screen>
+  );
+}

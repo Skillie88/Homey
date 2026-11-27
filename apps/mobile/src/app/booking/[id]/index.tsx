@@ -254,6 +254,8 @@ export default function FolioScreen() {
         </Section>
       ) : null}
 
+      {/* Staff phones do not hold the ledger, so they are not shown a balance that could read as "nothing owed". */}
+      {canPay ? (
       <Card testID="folio-balance">
         {owed.map((x) => (
           <Line key={x.currency} bold tone="danger" label={t('common.balance_due')} value={money(x.txn, x.currency)} />
@@ -263,6 +265,7 @@ export default function FolioScreen() {
         ))}
         {owed.length === 0 && credit.length === 0 ? <Line bold tone="ok" label={t('common.balance_due')} value={b.status === 'confirmed' ? '—' : t('common.settled')} /> : null}
       </Card>
+      ) : null}
 
       {panel === 'deposit' || panel === 'refund' ? (
         <Card>

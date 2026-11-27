@@ -1,4 +1,4 @@
-import { type BookingView, addDays, findOverlaps, listBookings, listRooms } from '@homey/core';
+import { type BookingView, addDays, findOverlaps, listBookings, listIcalBlocks, listRooms } from '@homey/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -21,6 +21,8 @@ export default function CalendarScreen() {
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(start, i)), [start]);
   const rooms = useQuery((c) => listRooms(c));
   const bookings = useQuery((c) => listBookings(c, { from: start, to: addDays(start, DAYS), status: ['confirmed', 'checked_in', 'checked_out'] }), [start]);
+  // Nights a channel calendar says are taken but the app has no booking for.
+  const blocks = useQuery((c) => listIcalBlocks(c, { from: start, to: addDays(start, DAYS), unknownOnly: true }), [start]);
   const today = ctx.today();
 
   const byRoom = useMemo(() => {
@@ -72,22 +74,35 @@ export default function CalendarScreen() {
                     const b = here[0];
                     const clash = here.length > 1 || (b && clashes.has(b.id));
                     const first = b && (b.check_in === d || d === days[0]);
+                    const block = b ? undefined : blocks.find((k) => k.room_id === r.id && k.start_date <= d && k.end_date > d);
                     return (
                       <Pressable
                         key={d}
                         testID={`cell-${r.name}-${d}`}
-                        onPress={() => (b ? router.push(`/booking/${b.id}`) : router.push(`/booking/new?room=${r.id}&date=${d}`))}
+                        onPress={() =>
+                          b
+                            ? router.push(`/booking/${b.id}`)
+                            : block
+                              ? router.push(`/booking/new?room=${r.id}&date=${block.start_date}&until=${block.end_date}&channel=${block.channel_id}`)
+                              : router.push(`/booking/new?room=${r.id}&date=${d}`)
+                        }
                         style={{
                           width: CELL,
                           borderLeftWidth: 1,
                           borderColor: colors.border,
-                          backgroundColor: clash ? colors.danger : b ? STATUS_COLOR[b.status] : d === today ? '#EEF7F5' : colors.card,
+                          backgroundColor: clash ? colors.danger : b ? STATUS_COLOR[b.status] : block ? colors.warnSoft : d === today ? '#EEF7F5' : colors.card,
+                          borderBottomWidth: block ? 3 : 0,
+                          borderBottomColor: colors.warn,
                           justifyContent: 'center',
                           paddingHorizontal: 2,
                         }}>
                         {first ? (
                           <Txt variant="small" bold numberOfLines={2} color={clash || b.status === 'checked_in' ? colors.white : colors.text} style={{ fontSize: 11, lineHeight: 14 }}>
                             {b.guest_name}
+                          </Txt>
+                        ) : block && (block.start_date === d || d === days[0]) ? (
+                          <Txt variant="small" bold numberOfLines={2} color={colors.warn} style={{ fontSize: 11, lineHeight: 14 }}>
+                            ? {block.channel_name}
                           </Txt>
                         ) : null}
                       </Pressable>

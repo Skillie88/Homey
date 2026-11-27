@@ -1,0 +1,33 @@
+{
+  "packageName": "lk.homey.app",
+  "signingCertSha256": null,
+  "releases": [
+    {
+      "placeholder": true,
+      "versionCode": 1,
+      "version": "0.1.0",
+      "date": "2026-11-27",
+      "mandatory": false,
+      "minSupportedVersionCode": 1,
+      "notes": {
+        "en": "First test build.",
+        "si": "පළමු පරීක්ෂණ සංස්කරණය.",
+        "ta": "முதல் சோதனைப் பதிப்பு."
+      },
+      "apks": [
+        {
+          "abi": "arm64-v8a",
+          "url": "https://example.invalid/homey-0.1.0-arm64-v8a.apk",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size": 0
+        },
+        {
+          "abi": "armeabi-v7a",
+          "url": "https://example.invalid/homey-0.1.0-armeabi-v7a.apk",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size": 0
+        }
+      ]
+    }
+  ]
+}

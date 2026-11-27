@@ -133,6 +133,39 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   assert.match(await text('booking-Ben Carter'), /LKR 350/);
   await shot('today');
 
+  // ---- dashboard: earned vs received for the two stays above (2 × LKR 21,600 earned so far today)
+  await click('tab-dashboard');
+  await wait('dash-earned');
+  const earned = await text('dash-earned');
+  const received = await text('dash-received');
+  assert.match(earned, /LKR/);
+  assert.match(received, /LKR/);
+  await shot('dashboard-en');
+  await click('lang-button');
+  await shot('dashboard-si');
+  await click('lang-button');
+  await click('lang-button');
+
+  // ---- every screen in the More menu opens without an error
+  await click('tab-more');
+  await page.locator('[data-testid^="more-"]').last().waitFor({ state: 'visible', timeout: 30_000 });
+  const items = await page.locator('[data-testid^="more-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+  assert.ok(items.length >= 12, `More menu lists its screens (${items.length})`);
+  for (const item of items) {
+    await home();
+    await click('tab-more');
+    await click(item);
+    await page.waitForTimeout(400);
+    assert.deepEqual(errors, [], `screen ${item} opens cleanly`);
+  }
+  await home();
+  await click('tab-money');
+  await page.waitForTimeout(300);
+  await shot('money');
+  await click('tab-calendar');
+  await page.waitForTimeout(300);
+  await shot('calendar');
+
   assert.deepEqual(errors, [], 'no page or console errors');
   console.log('booking flow OK');
   await browser.close();

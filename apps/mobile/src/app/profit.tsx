@@ -1,0 +1,59 @@
+import { bookingProfit, monthOf } from '@homey/core';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+
+import { useCan, useQuery, useT } from '@/lib/app';
+import { Card, Divider, Empty, Line, Screen, Txt, money } from '@/ui';
+import { MonthPicker } from '@/ui/MonthPicker';
+import { colors } from '@/ui/theme';
+
+export default function ProfitScreen() {
+  const t = useT();
+  const allowed = useCan('profit');
+  const params = useLocalSearchParams<{ month?: string }>();
+  const thisMonth = useQuery((ctx) => monthOf(ctx.today()));
+  const [month, setMonth] = useState(typeof params.month === 'string' && /^\d{4}-\d{2}$/.test(params.month) ? params.month : thisMonth);
+  const rows = useQuery((ctx) => bookingProfit(ctx, month), [month]);
+  const total = rows.reduce((s, r) => s + r.profit, 0);
+  /** The fixed-cost share is an allocation; whole rupees are precise enough. */
+  const whole = (minor: number) => money(Math.round(minor / 100) * 100);
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: t('dash.profit_per_guest') }} />
+      {!allowed ? (
+        <Empty text={t('dash.owner_only')} />
+      ) : (
+        <>
+          <MonthPicker month={month} onChange={setMonth} />
+          <Txt variant="small">{t('dash.profit_explain')}</Txt>
+          {rows.length === 0 ? <Empty text={t('dash.profit_none')} /> : null}
+          {rows.map((r) => (
+            <Card key={r.bookingId} testID={`profit-${r.guestName}`} onPress={() => router.push(`/booking/${r.bookingId}`)}>
+              <Txt bold>{r.guestName}</Txt>
+              <Txt variant="small">
+                {r.roomName} · {r.channelName} · {t('common.nights_count', { n: r.nights })} · {r.checkIn} → {r.checkOut}
+              </Txt>
+              <Line label={t('dash.p_revenue')} value={money(r.revenue)} />
+              {r.commission !== 0 ? <Line label={`− ${t('dash.p_commission')}`} value={money(r.commission)} /> : null}
+              {r.extrasCost !== 0 ? <Line label={`− ${t('dash.p_extras_cost')}`} value={money(r.extrasCost)} /> : null}
+              <Divider />
+              <Line bold label={`= ${t('dash.p_contribution')}`} value={money(r.contribution)} />
+              <Line label={`− ${t('dash.p_fixed_share')}`} value={whole(r.fixedShare)} />
+              <Divider />
+              <Line bold label={`= ${t('dash.p_profit')}`} value={whole(r.profit)} tone={r.profit < 0 ? 'danger' : 'ok'} />
+            </Card>
+          ))}
+          {rows.length > 0 ? (
+            <Card>
+              <Line bold label={t('dash.p_total')} value={whole(total)} tone={total < 0 ? 'danger' : 'ok'} />
+              <Txt variant="small" color={colors.muted}>
+                {t('dash.p_total_hint')}
+              </Txt>
+            </Card>
+          ) : null}
+        </>
+      )}
+    </Screen>
+  );
+}

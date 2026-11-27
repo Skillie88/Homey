@@ -18,6 +18,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import { type Vars, tr } from '@/i18n';
+import { pollIcalFeeds } from '@/lib/cloud';
+import { runSync } from '@/lib/cloudSession';
 import { openDatabase, random } from '@/platform/database';
 import { hasPin } from '@/platform/security';
 import { notify } from '@/ui/dialogs';
@@ -82,6 +84,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void load(false);
   }, [load]);
+
+  // Channel calendars: check once when the app is ready and then every hour while it is open.
+  // Failures (offline, bad link) are recorded on the feed and never interrupt the user.
+  useEffect(() => {
+    if (status !== 'ready' || !ctx) return;
+    const poll = () => void pollIcalFeeds(ctx).catch(() => undefined);
+    const first = setTimeout(poll, 5_000);
+    const timer = setInterval(poll, 60 * 60 * 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [status, ctx]);
+
+  // Cloud plan: sync shortly after opening, when the app comes back to the front, and every five
+  // minutes. `runSync` does nothing unless Cloud is set up, and never throws.
+  useEffect(() => {
+    if (status !== 'ready' || !ctx) return;
+    const sync = () => void runSync(ctx);
+    const first = setTimeout(sync, 3_000);
+    const timer = setInterval(sync, 5 * 60 * 1000);
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && sync());
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [status, ctx]);
 
   // Auto-lock after two minutes in the background.
   useEffect(() => {
