@@ -1,6 +1,6 @@
 import { type AccountRow, type AccountType, acct, listAccounts } from './accounts';
 import type { Ctx, SqlValue } from './db';
-import { type MonthStr, addMonths, daysInMonth, minDate, monthEnd, monthOf, monthStart } from './dates';
+import { type MonthStr, addDays, addMonths, diffDays, minDate, monthEnd, monthOf, monthStart } from './dates';
 import { type MoneyBalance, moneyBalances } from './events/cash';
 import { HELD_CATEGORIES, PAID_CATEGORIES, RECEIVED_CATEGORIES } from './ledger';
 import { mulDiv, toBase } from './money';
@@ -308,6 +308,8 @@ export interface MonthSummary {
 }
 
 export interface Dashboard extends MonthSummary {
+  /** Running month only: revenue already posted for the days after today (guests in house). */
+  upcoming: number;
   previous: MonthSummary;
   lastYear: MonthSummary;
   /** Date balances are measured at: month end, or today for the current month. */
@@ -342,13 +344,18 @@ function roomNights(ctx: Ctx, from: string, to: string): number {
   );
 }
 
-export function monthSummary(ctx: Ctx, month: MonthStr): MonthSummary {
+/**
+ * Figures for one month. `through` cuts the month off at a date (the dashboard passes today for the
+ * running month, so nights that are booked but not yet slept do not count as earned).
+ */
+export function monthSummary(ctx: Ctx, month: MonthStr, opts: { through?: string } = {}): MonthSummary {
   const from = monthStart(month);
-  const to = monthEnd(month);
+  const to = opts.through ? minDate(monthEnd(month), opts.through) : monthEnd(month);
+  const days = to < from ? 0 : diffDays(from, to) + 1;
   const pnl = profitAndLoss(ctx, from, to);
   const cash = cashSummary(ctx, from, to);
   const nights = roomNights(ctx, from, to);
-  const available = activeRooms(ctx) * daysInMonth(month);
+  const available = activeRooms(ctx) * days;
   const roomsRevenue = pnl.revenue.find((r) => r.accountId === acct(ctx, 'rev_rooms'))?.amount ?? 0;
   return {
     month,
@@ -444,10 +451,14 @@ function pendingFixedDrafts(ctx: Ctx, month: MonthStr): number {
 /** The owner dashboard for one month, with the previous month and the same month last year. */
 export function dashboard(ctx: Ctx, month?: MonthStr): Dashboard {
   const m = month ?? monthOf(ctx.today());
+  const today = ctx.today();
   const from = monthStart(m);
-  const to = monthEnd(m);
-  const asOf = minDate(to, ctx.today() < from ? to : ctx.today());
-  const summary = monthSummary(ctx, m);
+  const running = monthOf(today) === m;
+  // Running month: figures are "so far". Past months are complete; future months show what is booked.
+  const to = running ? today : monthEnd(m);
+  const asOf = today < from ? monthEnd(m) : to;
+  const summary = monthSummary(ctx, m, { through: to });
+  const upcoming = running && today < monthEnd(m) ? profitAndLoss(ctx, addDays(today, 1), monthEnd(m)).totalRevenue : 0;
 
   const outstandingGuests =
     ctx.db.scalar<number>('SELECT COALESCE(SUM(base_minor), 0) FROM journal_lines WHERE account_id = ? AND entry_date <= ?', [acct(ctx, 'guest_receivable'), asOf], 0) -
@@ -461,7 +472,8 @@ export function dashboard(ctx: Ctx, month?: MonthStr): Dashboard {
     )
     .filter((p) => p.amount !== 0);
 
-  const fixedForBreakEven = summary.fixedCosts + pendingFixedDrafts(ctx, m);
+  // Break-even looks at the whole month's fixed costs, including bills dated later this month and unconfirmed drafts.
+  const fixedForBreakEven = profitAndLoss(ctx, from, monthEnd(m)).fixedCosts + pendingFixedDrafts(ctx, m);
   let contributionPerNight = summary.roomNights > 0 ? mulDiv(summary.earned - summary.variableCosts, 1, summary.roomNights) : 0;
   if (contributionPerNight <= 0) {
     // No nights yet this month: use the last three months as the yardstick.
@@ -475,6 +487,7 @@ export function dashboard(ctx: Ctx, month?: MonthStr): Dashboard {
 
   return {
     ...summary,
+    upcoming,
     previous: monthSummary(ctx, addMonths(m, -1)),
     lastYear: monthSummary(ctx, addMonths(m, -12)),
     asOf,
@@ -516,7 +529,7 @@ export interface BookingProfit {
  */
 export function bookingProfit(ctx: Ctx, month: MonthStr): BookingProfit[] {
   const from = monthStart(month);
-  const to = monthEnd(month);
+  const to = monthOf(ctx.today()) === month ? ctx.today() : monthEnd(month);
   const commissionAccount = acct(ctx, 'exp_commission');
   const rows = ctx.db.all<{ bookingId: string; guestName: string; roomName: string; channelName: string; checkIn: string; checkOut: string; revenue: number; commission: number; direct: number }>(
     `SELECT b.id AS bookingId, g.name AS guestName, r.name AS roomName, c.name AS channelName, b.check_in AS checkIn, b.check_out AS checkOut,

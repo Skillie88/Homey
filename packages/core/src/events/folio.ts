@@ -400,7 +400,10 @@ export function getFolio(ctx: Ctx, bookingId: string): Folio {
     booking,
     lines,
     payments,
-    charges: [...chargeMap.entries()].map(([currency, amount]) => ({ currency, amount })).filter((c) => c.amount !== 0),
+    charges: [...chargeMap.entries()]
+      .map(([currency, amount]) => ({ currency, amount }))
+      .filter((c) => c.amount !== 0)
+      .sort((a, b) => Number(b.currency === booking.currency) - Number(a.currency === booking.currency) || a.currency.localeCompare(b.currency)),
     balances,
     deposits,
     settled: balances.length === 0 && deposits.length === 0,

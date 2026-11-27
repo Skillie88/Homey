@@ -2,6 +2,7 @@ import { expect } from 'vitest';
 import {
   type Ctx,
   type Db,
+  DICTS,
   acct,
   addExtraItem,
   addGuest,
@@ -43,7 +44,7 @@ export function world(date = '2026-11-01', opts: { series?: string; db?: Db } = 
     usd: addRoom(ctx, { name: 'Room 2', baseRateMinor: 3_000, currency: 'USD' }),
     third: addRoom(ctx, { name: 'Room 3', baseRateMinor: 1_200_000, currency: 'LKR' }),
   };
-  seedExtras(ctx, {});
+  seedExtras(ctx, DICTS.en.extras as Record<string, string>);
   setRate(ctx, 'USD', USD);
   setRate(ctx, 'EUR', EUR);
   return {

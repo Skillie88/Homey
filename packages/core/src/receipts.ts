@@ -276,7 +276,10 @@ function groupLines(p: ReceiptPayload): Group[] {
     g.gross += l.amountMinor;
     groups.set(key, g);
   }
-  return [...groups.values()];
+  const rank: Record<string, number> = { night: 0, extra: 1, ride: 2, fee: 3, discount: 4 };
+  return [...groups.entries()]
+    .sort(([a], [b]) => (rank[a.split('|')[0]] ?? 9) - (rank[b.split('|')[0]] ?? 9))
+    .map(([, g]) => g);
 }
 
 /** Plain-text receipt: WhatsApp message body and 58 mm thermal printing (32 characters wide). */

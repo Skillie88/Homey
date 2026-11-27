@@ -17,8 +17,8 @@ export interface SqlDriver {
 
 export class Db {
   private depth = 0;
-  /** When false, writes are not added to the sync outbox (used while applying pulled rows / restoring). */
-  trackOutbox = true;
+  /** True once Cloud sync is enabled: writes are then also recorded in the sync outbox. */
+  trackOutbox = false;
   /** Bumped after every committed write transaction; the UI subscribes to it. */
   version = 0;
   private listeners = new Set<() => void>();

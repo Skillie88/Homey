@@ -17,3 +17,6 @@ export * from './events/cash';
 export * from './receipts';
 export * from './reports';
 export * from './i18n';
+export * from './backup';
+export * from './sync';
+export * from './appstate';

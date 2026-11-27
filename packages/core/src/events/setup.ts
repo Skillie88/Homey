@@ -129,6 +129,23 @@ export function openSession(db: Db, host: CtxHost): Ctx | null {
   return createCtx({ db, propertyId, userId, deviceId, ...host, tzOffsetMin: tz });
 }
 
+/**
+ * Cloud plan: a second device joins an existing property. It registers itself with its own receipt
+ * series; everything else arrives with the first sync.
+ */
+export function joinProperty(db: Db, host: CtxHost, input: { propertyId: string; userId: string; deviceName?: string; series: string }): Ctx {
+  if (db.getMeta('property_id')) throw new DomainError('already_set_up');
+  const deviceId = db.getMeta('device_id') ?? randomId(host.random);
+  const ctx = createCtx({ db, propertyId: input.propertyId, userId: input.userId, deviceId, ...host });
+  db.tx(() => {
+    db.setMeta('property_id', input.propertyId);
+    db.setMeta('user_id', input.userId);
+    db.setMeta('device_id', deviceId);
+    db.insert('devices', { id: deviceId, property_id: input.propertyId, name: input.deviceName ?? 'Phone', series: input.series, ...stamp(ctx) });
+  });
+  return ctx;
+}
+
 export function ensureDeviceId(db: Db, random: RandomBytes): string {
   let id = db.getMeta('device_id');
   if (!id) {
