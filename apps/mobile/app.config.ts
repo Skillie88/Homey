@@ -10,6 +10,11 @@ const ANDROID_PACKAGE = 'app.homesty';
 const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://www.homesty.app';
 const VERSION = '0.1.0';
 const VERSION_CODE = 1;
+/**
+ * Where this build is handed out. "play" = Google Play, which updates the app itself and does not
+ * allow an app to ask for the right to install packages; anything else = the APK from our website.
+ */
+const STORE = process.env.EXPO_PUBLIC_STORE === 'play' ? 'play' : 'site';
 
 const config: ExpoConfig = {
   name: APP_NAME,
@@ -27,9 +32,11 @@ const config: ExpoConfig = {
       foregroundImage: './assets/android-icon-foreground.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    // REQUEST_INSTALL_PACKAGES: the in-app updater hands the verified APK to the system installer.
-    permissions: ['REQUEST_INSTALL_PACKAGES', 'USE_BIOMETRIC', 'USE_FINGERPRINT', 'CAMERA'],
-    blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.RECORD_AUDIO', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'],
+    // REQUEST_INSTALL_PACKAGES: the in-app updater hands the verified APK to the system installer (website build only).
+    permissions: [...(STORE === 'play' ? [] : ['REQUEST_INSTALL_PACKAGES']), 'USE_BIOMETRIC', 'USE_FINGERPRINT', 'CAMERA'],
+    blockedPermissions: [
+      ...(STORE === 'play' ? ['android.permission.REQUEST_INSTALL_PACKAGES'] : []),
+      'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.RECORD_AUDIO', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'],
     allowBackup: false,
   },
   web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png' },
@@ -62,6 +69,7 @@ const config: ExpoConfig = {
   extra: {
     siteUrl: SITE_URL,
     versionCode: VERSION_CODE,
+    store: STORE,
     // Cloud plan. All public values; leave unset for a free-plan-only build.
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',

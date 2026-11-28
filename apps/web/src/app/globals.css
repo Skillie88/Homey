@@ -1125,6 +1125,28 @@ ol.timeline li > span:last-child {
   width: 100%;
 }
 
+.btn.google svg {
+  stroke: none;
+}
+.g-blue {
+  fill: #4285f4;
+}
+.g-green {
+  fill: #34a853;
+}
+.g-yellow {
+  fill: #fbbc05;
+}
+.g-red {
+  fill: #ea4335;
+}
+.door .or {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 /* ---------- Signed-in area ---------- */
 .appmain {
   max-width: 672px;

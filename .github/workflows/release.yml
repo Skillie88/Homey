@@ -1,7 +1,7 @@
 name: Release APK
 
 # Push a tag like v0.1.0 (equal to VERSION in apps/mobile/app.config.ts) and this workflow
-#   1. builds the APKs, signed with your key,
+#   1. builds the APKs for the website and the bundle (.aab) for Google Play, signed with your key,
 #   2. publishes them with their SHA-256 checksums as a GitHub release,
 #   3. writes them into apps/web/releases.json on main, which switches on the download button
 #      on the website and offers the update inside the app.
@@ -132,6 +132,30 @@ jobs:
           done
           echo "SHA-256 of the signing certificate: $EXPECTED_CERT" > SIGNING-CERTIFICATE.txt
           echo "CERT=$EXPECTED_CERT" >> "$GITHUB_ENV"
+      - name: Build the Google Play bundle (same key, without the self-updater)
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform android --no-install --clean
+          cd android
+          ./gradlew bundleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
+            -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          aab=app/build/outputs/bundle/release/app-release.aab
+          found=$(keytool -printcert -jarfile "$aab" | sed -nE 's/.*SHA256: *//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+          if [ "$found" != "$EXPECTED_CERT" ]; then echo "::error::The Play bundle is not signed with the release key (found: ${found:-no signature})"; exit 1; fi
+          # Google Play does not allow an app to ask for the right to install packages.
+          if unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -a -q REQUEST_INSTALL_PACKAGES; then echo "::error::The Play bundle still asks for REQUEST_INSTALL_PACKAGES"; exit 1; fi
+          cp "$aab" "$GITHUB_WORKSPACE/release-files/homesty-$VERSION-play.aab"
+          ls -la "$GITHUB_WORKSPACE/release-files"
+        env:
+          CI: '1'
+          NODE_ENV: production
+          EXPO_PUBLIC_STORE: play
+          STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || 'rehearsal-only' }}
+          KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || 'homey' }}
+          KEY_PASSWORD: ${{ github.event_name == 'push' && (secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) || 'rehearsal-only' }}
       - name: Remove the signing key from the runner
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"

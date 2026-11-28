@@ -11,6 +11,10 @@
   on `main`. That last step switches on the download button (`GET /api/download`), the checksum list
   (`GET /api/checksums`) and the in-app update (`GET /api/update`).
   Secrets needed: `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`.
+* The same run builds `homesty-<version>-play.aab` for Google Play (`EXPO_PUBLIC_STORE=play`): the same
+  app and key, without the self-updater and without the permission to install packages, which Google
+  Play does not allow. Upload that file in the Play Console; hand Google the same key as app signing
+  key, so that a phone can move between the website APK and the Play version without reinstalling.
 * "Run workflow" on `release.yml` is a rehearsal: the same build with a throw-away key, nothing published.
 
 For a later version: raise `VERSION` and `VERSION_CODE` in `apps/mobile/app.config.ts`, describe the

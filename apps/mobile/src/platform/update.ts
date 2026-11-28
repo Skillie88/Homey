@@ -16,11 +16,12 @@ export type UpdateCheck =
   | { state: 'offline' }
   | { state: 'error'; message: string };
 
-const extra = (Constants.expoConfig?.extra ?? {}) as { siteUrl?: string; versionCode?: number };
+const extra = (Constants.expoConfig?.extra ?? {}) as { siteUrl?: string; versionCode?: number; store?: string };
 export const siteUrl = (extra.siteUrl ?? '').replace(/\/$/, '');
 export const versionCode = Number(extra.versionCode ?? 0);
 export const versionName = Constants.expoConfig?.version ?? '';
-export const canInstallUpdates = true;
+/** The website build updates itself; the Google Play build is updated by Google Play. */
+export const canInstallUpdates = extra.store !== 'play';
 
 const FLAG_GRANT_READ_URI_PERMISSION = 1;
 const FLAG_ACTIVITY_NEW_TASK = 0x10000000;
