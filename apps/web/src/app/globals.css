@@ -866,50 +866,6 @@ ol.timeline li > span:last-child {
   }
 }
 
-/* ---------- Demo: the app itself in a frame ---------- */
-.demo {
-  display: grid;
-  gap: 16px;
-  padding: 16px 0 32px;
-}
-.demo-text h1 {
-  font-size: clamp(1.5rem, 6vw, 2.2rem);
-}
-.demo-text ul.checks {
-  margin-bottom: 14px;
-}
-.demo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.demo-phone {
-  justify-self: center;
-  width: 100%;
-  max-width: 420px;
-  padding: 8px;
-  border-radius: 36px;
-  background: #14201e;
-  box-shadow: 0 30px 60px rgba(11, 90, 84, 0.25);
-}
-.demo-phone iframe {
-  display: block;
-  width: 100%;
-  height: min(760px, calc(100dvh - var(--bar) - 40px));
-  min-height: 520px;
-  border: 0;
-  border-radius: 28px;
-  background: #fff;
-}
-@media (min-width: 900px) {
-  .demo {
-    grid-template-columns: 1fr 420px;
-    align-items: center;
-    gap: 48px;
-    padding-top: 32px;
-  }
-}
-
 /* ---------- Footer ---------- */
 .footer {
   border-top: 1px solid var(--border);

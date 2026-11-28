@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { useCan, useQuery, useT } from '@/lib/app';
-import { Btn, Card, Empty, Screen, Txt } from '@/ui';
+import { Btn, Card, Empty, Info, Screen, Txt } from '@/ui';
 import { colors } from '@/ui/theme';
 
 interface AuditRow {
@@ -51,7 +51,7 @@ export default function AuditScreen() {
         <Empty text={t('settings.owner_only')} />
       ) : (
         <>
-          <Txt variant="small">{t('settings.audit_hint')}</Txt>
+          <Info text={t('settings.audit_hint')} />
           {rows.length === 0 ? <Empty text={t('common.none')} /> : null}
           {rows.slice(0, limit).map((r) => (
             <Pressable key={r.id} onPress={() => setOpen(open === r.id ? null : r.id)}>

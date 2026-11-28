@@ -14,6 +14,16 @@ export function setUiLanguage(db: Db, lang: Lang): void {
   db.tx(() => db.setMeta('ui_language', lang));
 }
 
+/** The currency the owner mostly prices in: the default for new rooms. The books themselves stay in rupees. */
+export function getPreferredCurrency(db: Db): string {
+  const v = db.getMeta('preferred_currency');
+  return v === 'USD' || v === 'EUR' ? v : 'LKR';
+}
+
+export function setPreferredCurrency(db: Db, currency: string): void {
+  db.tx(() => db.setMeta('preferred_currency', currency === 'USD' || currency === 'EUR' ? currency : 'LKR'));
+}
+
 export interface CheckoutDraft {
   /** Amounts exactly as typed, so a half-entered number is not lost. */
   tenders: Array<{ amount: string; currency: string; method: PayMethod }>;

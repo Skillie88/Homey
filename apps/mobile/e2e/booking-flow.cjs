@@ -38,6 +38,7 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   await click('wizard-next');
   await click('wizard-next');
   await click('wizard-next');
+  await click('wizard-next'); // platforms: Booking.com and Airbnb stay on
   await click('wizard-next');
   await wait('new-booking');
 

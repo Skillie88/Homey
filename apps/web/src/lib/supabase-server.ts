@@ -39,7 +39,8 @@ export async function userFromToken(env: CloudEnv, token: string): Promise<Cloud
   return typeof body.id === 'string' ? { id: body.id, email: typeof body.email === 'string' ? body.email : null } : null;
 }
 
-async function service<T>(env: CloudEnv, path: string, init: RequestInit = {}): Promise<T | null> {
+/** One PostgREST call with the secret key. Only for server code; never reaches a browser. */
+export async function service<T>(env: CloudEnv, path: string, init: RequestInit = {}): Promise<T | null> {
   const res = await fetch(`${env.url}/rest/v1/${path}`, {
     ...init,
     headers: { apikey: env.serviceKey, Authorization: `Bearer ${env.serviceKey}`, 'Content-Type': 'application/json', ...(init.headers as Record<string, string> | undefined) },

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
-import { Banner, Chips, Screen, Txt, money } from '@/ui';
+import { Banner, Chips, Info, money, Screen, Txt } from '@/ui';
 import { colors, icon, space } from '@/ui/theme';
 
 /** Sale to someone who is not staying: paid on the spot, no booking needed. */
@@ -24,7 +24,7 @@ export default function SaleScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: t('booking.sale_title') }} />
-      <Txt variant="small">{t('booking.sale_hint')}</Txt>
+      <Info text={t('booking.sale_hint')} />
       <Chips<PayMethod> label={t('common.method')} value={method} options={(['cash', 'card'] as PayMethod[]).map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={setMethod} />
       {last ? <Banner tone="ok" text={last} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>

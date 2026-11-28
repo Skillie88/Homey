@@ -267,5 +267,8 @@
   "cloud_last": "Last sync",
   "cloud_free_title": "The free plan stays free",
   "cloud_free": "Everything in this app works without internet and without paying. You make your own backup files.",
-  "cloud_lapse": "If a Cloud subscription ends, your data stays readable and you can still export it. It is never locked."
+  "cloud_lapse": "If a Cloud subscription ends, your data stays readable and you can still export it. It is never locked.",
+  "demo_title": "Demo",
+  "demo_restart": "Start again with the example",
+  "demo_empty": "Start with an empty guesthouse"
 }

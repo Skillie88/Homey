@@ -25,7 +25,7 @@ import { View } from 'react-native';
 import { errorMessage, useApp, useCan, useQuery } from '@/lib/app';
 import { accountantSheets, journalCsv, monthlyReportHtml, periodLabel, trialBalanceCsv } from '@/lib/exports';
 import { shareBytes, shareHtmlAsPdf, shareText } from '@/platform/files';
-import { Banner, Btn, Card, Chips, Divider, Empty, Line, ListItem, Screen, Section, Txt, money } from '@/ui';
+import { Banner, Btn, Card, Chips, Divider, Empty, Info, Line, ListItem, money, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { MonthPicker } from '@/ui/MonthPicker';
 import { colors, space } from '@/ui/theme';
@@ -300,7 +300,7 @@ export default function AccountantScreen() {
             <Line label={t('dash.health_total')} value={money(health.total)} tone={health.total === 0 ? 'ok' : 'danger'} />
             <Line label={t('dash.health_unbalanced')} value={String(health.unbalancedEntries.length)} tone={health.unbalancedEntries.length === 0 ? 'ok' : 'danger'} />
             <Line label={t('dash.health_lkr')} value={String(health.lkrMismatches)} tone={health.lkrMismatches === 0 ? 'ok' : 'danger'} />
-            <Txt variant="small">{t('dash.health_explain')}</Txt>
+            <Info text={t('dash.health_explain')} />
           </Card>
         </Section>
       ) : null}

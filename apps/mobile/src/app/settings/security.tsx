@@ -6,7 +6,7 @@ import { useCan, useT } from '@/lib/app';
 import { isEncrypted, random } from '@/platform/database';
 import { biometricAvailable, biometricEnabled, checkPin, clearPin, hasPin, setBiometricEnabled, setPin } from '@/platform/security';
 import { PinPad } from '@/screens/Lock';
-import { Banner, Btn, Card, Chips, Empty, Screen, Txt } from '@/ui';
+import { Banner, Btn, Card, Chips, Empty, Info, Screen, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 import { colors, space } from '@/ui/theme';
 
@@ -100,7 +100,7 @@ export default function SecuritySettings() {
           <Banner tone={pinSet ? 'ok' : 'warn'} text={pinSet ? t('settings.pin_is_set') : t('settings.pin_not_set')} />
           <Card>
             <Txt bold>{t('setup.pin_title')}</Txt>
-            <Txt variant="small">{t('settings.pin_explain')}</Txt>
+            <Info text={t('settings.pin_explain')} />
             {pinSet ? (
               <>
                 <Btn testID="pin-change" kind="secondary" label={t('settings.pin_change')} onPress={() => go({ step: 'current', then: 'change' })} />

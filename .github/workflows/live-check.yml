@@ -45,17 +45,21 @@ jobs:
           check /en 200 'data-testid="hero-download"'
           check /si 200 'lang="si"'
           check /ta 200 'lang="ta"'
-          check /en/demo 200 'demo-frame'
+          check /en/demo 307
           check /demo-app 200 '/demo-app/_expo/'
           check /en/login 200
           check /screens/si/dashboard.webp 200
           check /api/update?versionCode=0 200 'latestVersionCode'
           check /api/checksums 200
           check /api/licence/public-key 200 'publicKeyHex'
+          check /api/rates 200 '"rates"'
           echo "--- home page"
           curl -sS --max-time 30 "$SITE/en" | grep -o '<h1>[^<]*<span[^>]*>[^<]*</span>' | head -1
           curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="hero-download"[^>]*>[^<]*' | head -1
           curl -sS --max-time 30 "$SITE/en" | grep -o '<h2[^>]*>[^<]*</h2>' | head -8
+          echo "--- exchange rates (daily job, then the newest days)"
+          curl -sS --max-time 70 "$SITE/api/cron/rates"; echo
+          curl -sS --max-time 30 "$SITE/api/rates" | head -c 700; echo
           echo "--- update manifest"
           curl -sS --max-time 30 "$SITE/api/update?versionCode=0" | head -c 600; echo
           echo "--- checksums"

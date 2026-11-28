@@ -7,6 +7,7 @@ import initSqlJs from 'sql.js/dist/sql-asm.js';
  * localStorage. Not encrypted — the Android app is the product, this is for demos and testing.
  */
 const STORE_KEY = 'homey.db.v1';
+const RESET_KEY = 'homey.reset';
 
 function toBase64(bytes: Uint8Array): string {
   let s = '';
@@ -22,6 +23,17 @@ function fromBase64(b64: string): Uint8Array {
 
 export async function openDatabase(): Promise<Db> {
   const SQL = await initSqlJs();
+  // ?reset=<number> (the demo's "start again"): forget what this browser had, once per number, so
+  // reloading the page afterwards keeps what the visitor did since.
+  try {
+    const asked = new URLSearchParams(globalThis.location?.search ?? '').get('reset');
+    if (asked && globalThis.localStorage?.getItem(RESET_KEY) !== asked) {
+      globalThis.localStorage?.removeItem(STORE_KEY);
+      globalThis.localStorage?.setItem(RESET_KEY, asked);
+    }
+  } catch {
+    /* no storage or address bar: nothing to reset */
+  }
   const saved = globalThis.localStorage?.getItem(STORE_KEY);
   const sqlite = saved ? new SQL.Database(fromBase64(saved)) : new SQL.Database();
   const driver: SqlDriver = {

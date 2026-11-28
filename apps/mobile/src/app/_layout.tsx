@@ -5,7 +5,7 @@ import { NotoSansTamil_700Bold } from '@expo-google-fonts/noto-sans-tamil/700Bol
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppProvider, useApp } from '@/lib/app';
@@ -56,11 +56,16 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
-      <AppProvider>
-        <StatusBar style="light" />
-        <Gate />
-        <DialogHost />
-      </AppProvider>
+      {/* In a browser the app keeps the width of a phone, centred, instead of stretching across the screen. */}
+      <View style={Platform.OS === 'web' ? { flex: 1, alignItems: 'center', backgroundColor: '#DCE5E2' } : { flex: 1 }}>
+        <View style={Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: 520, backgroundColor: colors.bg } : { flex: 1 }}>
+          <AppProvider>
+            <StatusBar style="light" />
+            <Gate />
+            <DialogHost />
+          </AppProvider>
+        </View>
+      </View>
     </SafeAreaProvider>
   );
 }

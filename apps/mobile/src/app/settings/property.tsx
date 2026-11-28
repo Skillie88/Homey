@@ -1,9 +1,9 @@
-import { LANGS, LANG_LABEL, type Lang, getProperty, isDate, updateProperty } from '@homey/core';
+import { LANGS, LANG_LABEL, type Lang, getPreferredCurrency, getProperty, isDate, setPreferredCurrency, updateProperty } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 
 import { useAction, useCan, useQuery, useT } from '@/lib/app';
-import { Btn, Card, Chips, Empty, Field, Screen, Txt } from '@/ui';
+import { Btn, Card, Chips, Empty, Field, Info, Screen, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 
 export default function PropertySettings() {
@@ -17,6 +17,7 @@ export default function PropertySettings() {
   const [language, setLanguage] = useState<Lang>(p.default_language);
   const [retention, setRetention] = useState(String(p.passport_retention_days));
   const [lock, setLock] = useState(p.locked_through ?? '');
+  const [preferred, setPreferred] = useState(() => getPreferredCurrency(ctx.db));
 
   const save = () => {
     const days = Number(retention);
@@ -24,6 +25,7 @@ export default function PropertySettings() {
     if (!Number.isInteger(days) || days < 1 || days > 3650) return void notify(t('settings.retention_invalid'));
     if (lock.trim() && !isDate(lock.trim())) return void notify(t('settings.lock_invalid'));
     const done = act(() => {
+      setPreferredCurrency(ctx.db, preferred);
       updateProperty(ctx, { name: name.trim(), receipt_footer: footer.trim() || null, default_language: language, passport_retention_days: days, locked_through: lock.trim() || null });
       return true;
     });
@@ -39,8 +41,10 @@ export default function PropertySettings() {
         <>
           <Field testID="property-name" label={t('settings.property_name')} value={name} onChangeText={setName} />
           <Field label={t('settings.receipt_footer')} hint={t('settings.receipt_footer_hint')} value={footer} onChangeText={setFooter} multiline />
+          <Chips testID="preferred-currency" label={t('setup.preferred_currency')} value={preferred} options={['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} onChange={setPreferred} />
+          <Info text={t('setup.preferred_hint')} />
           <Chips<Lang> label={t('settings.receipt_language')} value={language} options={LANGS.map((l) => ({ value: l, label: LANG_LABEL[l] }))} onChange={setLanguage} />
-          <Txt variant="small">{t('settings.receipt_language_hint')}</Txt>
+          <Info text={t('settings.receipt_language_hint')} />
           <Card>
             <Txt bold>{t('settings.passport_title')}</Txt>
             <Field testID="property-retention" label={t('settings.passport_days')} hint={t('settings.passport_hint')} keyboardType="number-pad" value={retention} onChangeText={setRetention} />

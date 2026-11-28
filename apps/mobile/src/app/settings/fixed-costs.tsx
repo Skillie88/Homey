@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Btn, Card, Chips, Divider, Empty, Field, Line, ListItem, MoneyField, Row, Screen, Txt, amountOf, money } from '@/ui';
+import { amountOf, Btn, Card, Chips, Divider, Empty, Field, Info, Line, ListItem, money, MoneyField, Row, Screen, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 
 interface Draft {
@@ -61,7 +61,7 @@ export default function FixedCostsSettings() {
         <Empty text={t('settings.owner_only')} />
       ) : (
         <>
-          <Txt variant="small">{t('settings.fixed_hint')}</Txt>
+          <Info text={t('settings.fixed_hint')} />
           <Card>
             {rows.map((r, i) => (
               <View key={r.id}>

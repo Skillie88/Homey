@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import type { Lang } from '@/config';
+import { type Lang, demoUrl } from '@/config';
 import type { Dict } from '@/i18n';
 import { type PublicCloudConfig, useCloudSession } from '@/lib/supabase-browser';
 
@@ -36,9 +36,9 @@ export function SiteHeader({ lang, labels, cloud }: { lang: Lang; labels: Dict['
               {label}
             </Link>
           ))}
-          <Link href={`/${lang}/demo`} data-testid="nav-demo">
+          <a href={demoUrl(lang)} data-testid="nav-demo">
             {labels.demo}
-          </Link>
+          </a>
         </nav>
         <LangMenu lang={lang} rest={rest} label={labels.language} />
         <Link className="btn small" href={session ? `/${lang}/dashboard` : `/${lang}/login`} data-testid="nav-signin">

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import type { Dict } from '@/i18n';
@@ -41,9 +40,10 @@ export function DownloadButton({ label, demoLabel, demoHref, available, classNam
 
   if (!available) {
     return (
-      <Link className={className} href={demoHref} data-testid={testId}>
+      // A plain link: the demo is the app itself, a page of its own outside this site's router.
+      <a className={className} href={demoHref} data-testid={testId}>
         {demoLabel}
-      </Link>
+      </a>
     );
   }
   return (

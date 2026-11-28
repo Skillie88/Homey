@@ -1,6 +1,6 @@
 import { acct, ensurePlatformReceivable, seedAccounts, cashAccountKey } from '../accounts';
 import { type Ctx, type CtxOptions, type Db, DomainError, audit, createCtx, stamp } from '../db';
-import { assertDate } from '../dates';
+import { assertDate, isDate } from '../dates';
 import { type RandomBytes, randomId, stableId } from '../ids';
 import { cr, dr, post } from '../ledger';
 import { BASE_CURRENCY, RATE_ONE, assertMinor, isCurrency, toBase } from '../money';
@@ -575,6 +575,42 @@ export function setRate(ctx: Ctx, currency: string, rateE6: number, date?: strin
     }
     audit(ctx, 'set_rate', 'fx_rate', id, { currency, rateE6, date: d, previous: existing?.rate_e6 ?? null });
   });
+}
+
+export interface OnlineRate {
+  date: string;
+  currency: string;
+  rateE6: number;
+}
+
+/**
+ * Daily rates fetched from the website. They fill in the days the owner did not type a rate
+ * himself: a typed rate is never overwritten, an earlier fetched one is brought up to date.
+ * Returns how many days were added or changed.
+ */
+export function importOnlineRates(ctx: Ctx, rates: OnlineRate[]): number {
+  let changed = 0;
+  ctx.db.tx(() => {
+    for (const r of rates) {
+      if (!isDate(r.date) || r.currency === BASE_CURRENCY || !isCurrency(r.currency) || !Number.isSafeInteger(r.rateE6) || !(r.rateE6 > 0)) continue;
+      const id = stableId(ctx.propertyId, 'fx', r.date, r.currency);
+      const existing = ctx.db.get<{ rate_e6: number; source: string }>('SELECT rate_e6, source FROM fx_rates WHERE id = ?', [id]);
+      if (!existing) {
+        ctx.db.insert('fx_rates', { id, property_id: ctx.propertyId, rate_date: r.date, currency: r.currency, rate_e6: r.rateE6, source: 'online', ...stamp(ctx) });
+        changed++;
+      } else if (existing.source === 'online' && existing.rate_e6 !== r.rateE6) {
+        ctx.db.update('fx_rates', id, { rate_e6: r.rateE6, ...stamp(ctx) });
+        changed++;
+      }
+    }
+    if (changed > 0) audit(ctx, 'import_rates', 'fx_rate', ctx.propertyId, { days: changed });
+  });
+  return changed;
+}
+
+/** The newest day for which a fetched rate is stored, so the next fetch asks only for what is missing. */
+export function lastOnlineRateDate(ctx: Ctx): string | null {
+  return ctx.db.scalar<string | null>("SELECT MAX(rate_date) FROM fx_rates WHERE property_id = ? AND source = 'online'", [ctx.propertyId], null);
 }
 
 /** Latest known rate on or before `date` (default today). Null when the owner never entered one. */

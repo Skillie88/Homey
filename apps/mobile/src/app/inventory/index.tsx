@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Btn, Card, Divider, Empty, Field, ListItem, Screen, Section, Txt, money } from '@/ui';
+import { Btn, Card, Divider, Empty, Field, Info, ListItem, money, Screen, Section, Txt } from '@/ui';
 
 export const qtyText = (milli: number): string => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
 
@@ -35,7 +35,7 @@ export default function InventoryScreen() {
   return (
     <Screen footer={!adding ? <Btn testID="stock-add" label={`+ ${t('money.add_item')}`} onPress={() => setAdding(true)} /> : undefined}>
       <Stack.Screen options={{ title: t('money.stock_title') }} />
-      <Txt variant="small">{t('money.stock_hint')}</Txt>
+      <Info text={t('money.stock_hint')} />
       {adding ? (
         <Card>
           <Field testID="stock-name" label={t('money.item_name')} value={name} onChangeText={setName} autoFocus />

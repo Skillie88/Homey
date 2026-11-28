@@ -3,7 +3,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Banner, Btn, Card, Chips, Empty, Field, MoneyField, Row, Screen, Section, Stat, Txt, amountOf, money } from '@/ui';
+import { amountOf, Banner, Btn, Card, Chips, Empty, Field, Info, money, MoneyField, Row, Screen, Section, Stat, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 
 type How = PayMethod | 'later' | 'opening';
@@ -127,7 +127,7 @@ export default function InventoryItemScreen() {
 
       <Section title={t('money.link_title')}>
         <Card>
-          <Txt variant="small">{t('money.link_hint')}</Txt>
+          <Info text={t('money.link_hint')} />
           <Field testID="link-qty" label={`${t('money.link_qty')} (${item.unit})`} keyboardType="decimal-pad" value={linked ? qtyText(linked.stock_qty_milli) : perSale} onChangeText={setPerSale} editable={!linked} />
           <Chips
             testID="link-extra"

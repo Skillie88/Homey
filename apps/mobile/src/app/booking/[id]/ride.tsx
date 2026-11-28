@@ -3,7 +3,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
-import { Btn, Chips, Field, MoneyField, Screen, Txt, amountOf, money } from '@/ui';
+import { amountOf, Btn, Chips, Field, Info, money, MoneyField, Screen, Txt } from '@/ui';
 
 export default function RideScreen() {
   const { id, item: itemId } = useLocalSearchParams<{ id: string; item?: string }>();
@@ -65,10 +65,10 @@ export default function RideScreen() {
             ]}
             onChange={setVia}
           />
-          <Txt variant="small">{t('booking.ride_hint_a')}</Txt>
+          <Info text={t('booking.ride_hint_a')} />
         </>
       ) : (
-        <Txt variant="small">{t('booking.ride_hint_b', { amount: money(Math.max(fareMinor - commissionMinor, 0)) })}</Txt>
+        <Info text={t('booking.ride_hint_b', { amount: money(Math.max(fareMinor - commissionMinor, 0)) })} />
       )}
     </Screen>
   );

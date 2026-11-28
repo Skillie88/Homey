@@ -209,18 +209,5 @@
     "deny": "Deny",
     "invalid": "This link is not valid or has expired.",
     "back": "Afterwards you go back to {{site}}."
-  },
-  "demo": {
-    "title": "Try Homey in your browser",
-    "points": [
-      "The real app, with an example guesthouse",
-      "Everything works: bookings, extras, checkout, costs",
-      "Stays in this browser. Nothing is sent."
-    ],
-    "restart": "Start again with the example",
-    "empty": "Start with an empty guesthouse",
-    "full": "Open full screen",
-    "frame": "Homey demo",
-    "loading_hint": "The first time takes a few seconds."
   }
 }

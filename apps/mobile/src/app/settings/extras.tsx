@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Btn, Card, Chips, Divider, Empty, Field, ListItem, MoneyField, Row, Screen, Txt, amountOf, money } from '@/ui';
+import { amountOf, Btn, Card, Chips, Divider, Empty, Field, Info, ListItem, money, MoneyField, Row, Screen, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 import { ICONS, colors, icon, space } from '@/ui/theme';
 
@@ -81,7 +81,7 @@ export default function ExtrasSettings() {
         <Empty text={t('settings.owner_only')} />
       ) : (
         <>
-          <Txt variant="small">{t('settings.extras_hint')}</Txt>
+          <Info text={t('settings.extras_hint')} />
           <Card>
             {items.map((x, i) => (
               <View key={x.id}>

@@ -67,6 +67,10 @@ sequence is impossible offline, and a per-device series is what auditors accept 
 
 ## 4. Security
 
+* Exchange rates: the website collects one rate per day for USD and EUR (`apps/web/src/lib/rates.ts`,
+  table `fx_daily`, daily Vercel Cron plus on demand) and hands the history out at `/api/rates`. The
+  app stores the days it misses (`importOnlineRates`); a rate typed by the owner wins for its day.
+  Every transaction still stores the rate it used, so later rate changes never touch the books.
 * SQLCipher database, 256-bit random key generated on first launch, stored in Android Keystore.
 * App lock: PIN (salted scrypt hash in secure store) or biometric; auto-lock after 2 minutes in background.
 * Passport number / photo: separately encrypted column, explicit consent text, auto-delete after the

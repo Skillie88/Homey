@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Btn, Card, Chips, Divider, Empty, Field, ListItem, Row, Screen, Section, Txt } from '@/ui';
+import { Btn, Card, Chips, Divider, Empty, Field, Info, ListItem, Row, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 
 const TYPES: AccountType[] = ['revenue', 'expense', 'asset', 'liability', 'equity'];
@@ -64,7 +64,7 @@ export default function AccountsSettings() {
         <Empty text={t('settings.owner_only')} />
       ) : (
         <>
-          <Txt variant="small">{t('settings.accounts_hint')}</Txt>
+          <Info text={t('settings.accounts_hint')} />
           {fresh ? (
             <Card testID="account-form">
               <Txt bold>{t('settings.account_add')}</Txt>
@@ -106,7 +106,7 @@ export default function AccountsSettings() {
                           {a.type === 'expense' ? (
                             <>
                               <Chips label={t('settings.account_behaviour')} value={edit.behaviour === 'none' ? null : edit.behaviour} options={behaviourChoices} onChange={(v) => setEdit({ ...edit, behaviour: v })} />
-                              <Txt variant="small">{t('settings.account_behaviour_hint')}</Txt>
+                              <Info text={t('settings.account_behaviour_hint')} />
                             </>
                           ) : null}
                           <Row>

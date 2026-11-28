@@ -6,7 +6,7 @@ import { Linking, View } from 'react-native';
 import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
 import { type ImportDraftRow, addMember, claimProperty, cloudInfo, deleteMyCloudData, ensureInboundAddress, fetchImportDrafts, registerDevice, resolveImportDraft } from '@/lib/cloud';
 import { type Session, cloudConfig, cloudConfigured, extra, getSession, licenceState, refreshLicence, requestCode, runSync, signOut, verifyCode } from '@/lib/cloudSession';
-import { Banner, Btn, Card, Chips, Divider, Empty, Field, Line, ListItem, Screen, Section, Txt, money } from '@/ui';
+import { Banner, Btn, Card, Chips, Divider, Empty, Field, Info, Line, ListItem, money, Screen, Section, Txt } from '@/ui';
 import { notify, promptText } from '@/ui/dialogs';
 
 type StaffRole = 'manager' | 'staff';
@@ -199,7 +199,7 @@ export default function CloudScreen() {
 
           {!syncOn ? (
             <Card>
-              <Txt variant="small">{t('cloud.connect_hint')}</Txt>
+              <Info text={t('cloud.connect_hint')} />
               <Btn testID="cloud-connect" label={t('cloud.connect')} disabled={busy} onPress={() => void connect()} />
             </Card>
           ) : (
@@ -216,7 +216,7 @@ export default function CloudScreen() {
             <>
               <Section title={t('cloud.import_title')}>
                 <Card>
-                  <Txt variant="small">{t('cloud.import_hint')}</Txt>
+                  <Info text={t('cloud.import_hint')} />
                   {address ? <Line bold label={t('cloud.import_address')} value={extra.inboundDomain ? `${address}@${extra.inboundDomain}` : address} /> : null}
                   <Btn small kind="secondary" label={address ? t('cloud.import_refresh') : t('cloud.import_get')} disabled={busy} onPress={() => void loadDrafts()} />
                   {drafts && drafts.length === 0 ? <Txt variant="small">{t('cloud.import_none')}</Txt> : null}
@@ -243,7 +243,7 @@ export default function CloudScreen() {
 
               <Section title={t('cloud.staff_title')}>
                 <Card>
-                  <Txt variant="small">{t('cloud.staff_hint')}</Txt>
+                  <Info text={t('cloud.staff_hint')} />
                   <Field label={t('cloud.staff_name')} value={staffName} onChangeText={setStaffName} />
                   <Field label={t('cloud.staff_email')} value={staffEmail} onChangeText={setStaffEmail} keyboardType="email-address" autoCapitalize="none" />
                   <Chips<StaffRole>
@@ -260,7 +260,7 @@ export default function CloudScreen() {
 
               <Section title={t('cloud.delete_title')}>
                 <Card>
-                  <Txt variant="small">{t('cloud.delete_hint')}</Txt>
+                  <Info text={t('cloud.delete_hint')} />
                   <Btn small kind="danger" label={t('cloud.delete_title')} disabled={busy} onPress={() => void removeCloudData()} />
                 </Card>
               </Section>

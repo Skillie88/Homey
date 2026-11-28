@@ -1,12 +1,10 @@
-import { DemoFrame } from '@/components/DemoFrame';
+import { redirect } from 'next/navigation';
+
+import { demoUrl } from '@/config';
 import { type LangParams, pageContext } from '@/lib/page';
 
-/** The app itself, in the browser, with an example guesthouse: for trying everything before installing. */
+/** The demo is the app itself, full screen. This address only sends visitors there. */
 export default async function Demo({ params }: { params: LangParams }) {
-  const { lang, d } = await pageContext(params);
-  return (
-    <div className="wrap">
-      <DemoFrame lang={lang} t={d.demo} />
-    </div>
-  );
+  const { lang } = await pageContext(params);
+  redirect(demoUrl(lang));
 }

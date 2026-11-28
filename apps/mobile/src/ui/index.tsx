@@ -90,15 +90,20 @@ export function Card({ children, style, onPress, testID }: { children: ReactNode
   );
 }
 
-export function Section({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
+export function Section({ title, children, right, info }: { title: string; children: ReactNode; right?: ReactNode; info?: string }) {
+  const [open, setOpen] = useState(false);
   return (
     <View style={{ gap: space.sm }}>
       <View style={styles.rowBetween}>
-        <Txt variant="label" bold style={{ textTransform: 'uppercase', flex: 1 }}>
-          {title}
-        </Txt>
+        <View style={[styles.labelRow, { flex: 1 }]}>
+          <Txt variant="label" bold style={{ textTransform: 'uppercase', flexShrink: 1 }}>
+            {title}
+          </Txt>
+          {info ? <InfoDot open={open} onPress={() => setOpen(!open)} label={info} /> : null}
+        </View>
         {right}
       </View>
+      {info && open ? <Txt variant="small">{info}</Txt> : null}
       {children}
     </View>
   );
@@ -148,9 +153,15 @@ export interface FieldProps extends Omit<TextInputProps, 'style'> {
 }
 
 export function Field({ label, hint, error, right, style, ...input }: FieldProps) {
+  const [open, setOpen] = useState(false);
   return (
     <View style={[{ gap: 4 }, style]}>
-      <Txt variant="label">{label}</Txt>
+      <View style={styles.labelRow}>
+        <Txt variant="label" style={{ flexShrink: 1 }}>
+          {label}
+        </Txt>
+        {hint ? <InfoDot open={open} onPress={() => setOpen(!open)} label={hint} /> : null}
+      </View>
       <View style={[styles.inputWrap, error ? { borderColor: colors.danger } : null]}>
         <TextInput placeholderTextColor="#9AA5A2" {...input} style={styles.input} />
         {right}
@@ -159,7 +170,7 @@ export function Field({ label, hint, error, right, style, ...input }: FieldProps
         <Txt variant="small" color={colors.danger}>
           {error}
         </Txt>
-      ) : hint ? (
+      ) : hint && open ? (
         <Txt variant="small">{hint}</Txt>
       ) : null}
     </View>
@@ -199,12 +210,10 @@ export interface Choice<T extends string> {
 
 /** Single-choice chips that wrap onto several lines when labels are long. */
 /** `T` is taken from `value` / `onChange`, so a union-typed state setter can be passed directly. */
-export function Chips<T extends string>({ value, options, onChange, label, testID }: { value: T | null; options: Choice<NoInfer<T>>[]; onChange(v: T): void; label?: string; testID?: string }) {
-  return (
-    <View style={{ gap: 4 }}>
-      {label ? <Txt variant="label">{label}</Txt> : null}
-      <View style={styles.chips} testID={testID}>
-        {options.map((o) => {
+export function Chips<T extends string>({ value, options, onChange, label, testID, oneLine }: { value: T | null; options: Choice<NoInfer<T>>[]; onChange(v: T): void; label?: string; testID?: string; /** Keep the choices on one line that slides sideways, instead of wrapping. */ oneLine?: boolean }) {
+  const chips = (
+    <>
+      {options.map((o) => {
           const on = o.value === value;
           return (
             <Pressable key={o.value} testID={testID ? `${testID}-${o.value}` : undefined} onPress={() => onChange(o.value)} style={[styles.chip, on && styles.chipOn]}>
@@ -213,8 +222,21 @@ export function Chips<T extends string>({ value, options, onChange, label, testI
               </Txt>
             </Pressable>
           );
-        })}
-      </View>
+      })}
+    </>
+  );
+  return (
+    <View style={{ gap: 4 }}>
+      {label ? <Txt variant="label">{label}</Txt> : null}
+      {oneLine ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} testID={testID} contentContainerStyle={{ gap: space.sm, paddingRight: space.sm }}>
+          {chips}
+        </ScrollView>
+      ) : (
+        <View style={styles.chips} testID={testID}>
+          {chips}
+        </View>
+      )}
     </View>
   );
 }
@@ -273,16 +295,42 @@ export function Divider() {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />;
 }
 
-/** A big number with a plain-language label; the heart of the dashboard. */
+/** The small "i" that opens an explanation. Screens stay short; the words are one tap away. */
+function InfoDot({ open, onPress, label, testID }: { open: boolean; onPress(): void; label: string; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} testID={testID} style={[styles.infoDot, open && { backgroundColor: colors.primary }]}>
+      <Text style={{ fontSize: 12, fontWeight: '700', color: open ? colors.white : colors.primaryDark }}>i</Text>
+    </Pressable>
+  );
+}
+
+/** An explanation that stays folded behind an "i" until it is tapped. */
+export function Info({ text, testID }: { text: string; testID?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 4, alignItems: 'flex-start' }}>
+      <InfoDot open={open} onPress={() => setOpen(!open)} label={text} testID={testID} />
+      {open ? <Txt variant="small">{text}</Txt> : null}
+    </View>
+  );
+}
+
+/** A big number with a plain-language label; the heart of the dashboard. The explanation opens on a tap. */
 export function Stat({ label, value, sub, tone, style, testID }: { label: string; value: string; sub?: string | null; tone?: 'ok' | 'danger' | 'warn'; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const [open, setOpen] = useState(false);
   const color = tone === 'ok' ? colors.ok : tone === 'danger' ? colors.danger : tone === 'warn' ? colors.warn : colors.text;
   return (
     <View style={[{ flex: 1, minWidth: 140 }, style]} testID={testID}>
-      <Txt variant="label">{label}</Txt>
+      <View style={styles.labelRow}>
+        <Txt variant="label" style={{ flexShrink: 1 }}>
+          {label}
+        </Txt>
+        {sub ? <InfoDot open={open} onPress={() => setOpen(!open)} label={sub} /> : null}
+      </View>
       <Txt variant="big" color={color} adjustsFontSizeToFit numberOfLines={1}>
         {value}
       </Txt>
-      {sub ? <Txt variant="small">{sub}</Txt> : null}
+      {sub && open ? <Txt variant="small">{sub}</Txt> : null}
     </View>
   );
 }
@@ -389,6 +437,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius, padding: space.lg, gap: space.sm, borderWidth: 1, borderColor: colors.border },
   footer: { padding: space.md, paddingHorizontal: space.lg, backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, gap: space.sm },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  infoDot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
   btn: { minHeight: 48, paddingVertical: 10, paddingHorizontal: space.lg, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, minHeight: 48 },
   input: { flex: 1, fontSize: 17, paddingHorizontal: space.md, paddingVertical: 10, color: colors.text, minWidth: 0 },

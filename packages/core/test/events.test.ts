@@ -54,6 +54,10 @@ import {
   rateFor,
   addSeasonalRate,
   balanceSheet,
+  getRate,
+  importOnlineRates,
+  lastOnlineRateDate,
+  setRate,
 } from '../src';
 import { type World, USD, balance, balanceIn, expectBalanced, guest, revenue, stockWater, world } from './helpers';
 
@@ -627,5 +631,35 @@ describe('dashboard', () => {
     expect(dashboard(w.ctx, '2027-12').lastYear.earned).toBe(5_760_000);
     expect(profitAndLoss(w.ctx, '2026-12-01', '2026-12-31').net).toBe(d.netProfit);
     expectBalanced(w.ctx);
+  });
+});
+
+describe('daily rates from the website', () => {
+  it('fills in days, keeps a typed rate, updates an earlier fetched one', () => {
+    const w = world('2026-11-10');
+    setRate(w.ctx, 'USD', 305_000_000, '2026-11-08'); // typed by the owner
+    expect(lastOnlineRateDate(w.ctx)).toBeNull();
+    const added = importOnlineRates(w.ctx, [
+      { date: '2026-11-07', currency: 'USD', rateE6: 301_100_000 },
+      { date: '2026-11-08', currency: 'USD', rateE6: 302_200_000 }, // owner's own rate stays
+      { date: '2026-11-09', currency: 'USD', rateE6: 303_300_000 },
+      { date: '2026-11-09', currency: 'EUR', rateE6: 331_000_000 },
+      { date: '2026-11-09', currency: 'LKR', rateE6: 1_000_000 }, // ignored
+      { date: 'yesterday', currency: 'USD', rateE6: 300_000_000 }, // ignored
+      { date: '2026-11-09', currency: 'USD', rateE6: -5 }, // ignored
+    ]);
+    expect(added).toBe(3);
+    expect(getRate(w.ctx, 'USD', '2026-11-07')).toBe(301_100_000);
+    expect(getRate(w.ctx, 'USD', '2026-11-08')).toBe(305_000_000);
+    expect(getRate(w.ctx, 'USD', '2026-11-09')).toBe(303_300_000);
+    expect(lastOnlineRateDate(w.ctx)).toBe('2026-11-09');
+    // A payment dated back uses the rate of its own day.
+    expect(getRate(w.ctx, 'EUR', '2026-11-09')).toBe(331_000_000);
+    // The provider corrected a day: fetched rates follow, the same list again changes nothing.
+    expect(importOnlineRates(w.ctx, [{ date: '2026-11-09', currency: 'USD', rateE6: 303_900_000 }])).toBe(1);
+    expect(importOnlineRates(w.ctx, [{ date: '2026-11-09', currency: 'USD', rateE6: 303_900_000 }])).toBe(0);
+    expect(getRate(w.ctx, 'USD', '2026-11-09')).toBe(303_900_000);
+    // Today's rate was typed when the property was set up, so that one still counts today.
+    expect(getRate(w.ctx, 'USD')).toBe(USD);
   });
 });

@@ -1,10 +1,10 @@
-import { addRoom, addSeasonalRate, archiveSeasonalRate, listRooms, listSeasonalRates, updateRoom } from '@homey/core';
+import { addRoom, addSeasonalRate, archiveSeasonalRate, getPreferredCurrency, listRooms, listSeasonalRates, updateRoom } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useCan, useQuery, useT } from '@/lib/app';
-import { Btn, Card, Chips, DateField, Divider, Empty, Field, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
+import { amountOf, Btn, Card, Chips, DateField, Divider, Empty, Field, Info, ListItem, money, MoneyField, Row, Screen, Section, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
@@ -29,6 +29,7 @@ export default function RoomsSettings() {
   const act = useAction();
   const ctx = useQuery((c) => c);
   const rooms = useQuery((c) => listRooms(c));
+  const preferred = useQuery((c) => getPreferredCurrency(c.db));
   const seasons = useQuery((c) => listSeasonalRates(c));
   const today = useQuery((c) => c.today());
   const [room, setRoom] = useState<RoomDraft | null>(null);
@@ -97,12 +98,12 @@ export default function RoomsSettings() {
                 {room.id && rooms.length > 1 ? <Btn small kind="ghost" label={t('settings.room_archive')} onPress={() => void archiveRoom(room.id!)} /> : null}
               </Card>
             ) : (
-              <Btn testID="room-add" kind="secondary" label={`+ ${t('settings.room_add')}`} onPress={() => setRoom({ id: null, name: '', rate: '', currency: rooms[0]?.currency ?? 'LKR' })} />
+              <Btn testID="room-add" kind="secondary" label={`+ ${t('settings.room_add')}`} onPress={() => setRoom({ id: null, name: '', rate: '', currency: preferred })} />
             )}
           </Section>
 
           <Section title={t('settings.seasons_title')}>
-            <Txt variant="small">{t('settings.seasons_hint')}</Txt>
+            <Info text={t('settings.seasons_hint')} />
             <Card>
               {seasons.map((s, i) => (
                 <View key={s.id}>
@@ -136,7 +137,7 @@ export default function RoomsSettings() {
                 </Row>
               </Card>
             ) : (
-              <Btn testID="season-add" kind="secondary" label={`+ ${t('settings.season_add')}`} onPress={() => setSeason({ name: '', roomId: 'all', start: today, end: today, rate: '', currency: rooms[0]?.currency ?? 'LKR' })} />
+              <Btn testID="season-add" kind="secondary" label={`+ ${t('settings.season_add')}`} onPress={() => setSeason({ name: '', roomId: 'all', start: today, end: today, rate: '', currency: preferred })} />
             )}
           </Section>
         </>

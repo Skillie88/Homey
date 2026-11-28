@@ -1,9 +1,9 @@
-import { BACKUP_REMINDER_DAYS, type TodayBooking, backupAgeDays, todayOverview } from '@homey/core';
+import { BACKUP_REMINDER_DAYS, type TodayBooking, backupAgeDays, listIcalFeeds, todayOverview } from '@homey/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
-import { useCan, useQuery, useT } from '@/lib/app';
+import { useApp, useCan, useQuery, useT } from '@/lib/app';
 import { hasPin } from '@/platform/security';
 import { Banner, Btn, Card, Divider, Empty, ListItem, Screen, Section, money } from '@/ui';
 
@@ -12,6 +12,14 @@ export default function TodayScreen() {
   const canBook = useCan('bookings');
   const o = useQuery((ctx) => todayOverview(ctx));
   const backupAge = useQuery((ctx) => backupAgeDays(ctx.db, ctx.now()));
+  // Platforms are in use but no calendar is linked yet: offer it once (tapping it also puts it away).
+  const { db } = useApp();
+  const canSet = useCan('settings');
+  const linkCalendars = useQuery((ctx) => ctx.db.getMeta('calendar_offer_seen') !== '1' && listIcalFeeds(ctx).length === 0 && ctx.db.scalar<number>("SELECT COUNT(*) FROM channels WHERE property_id = ? AND kind = 'ota' AND archived = 0", [ctx.propertyId], 0) > 0);
+  const openCalendars = () => {
+    db?.tx(() => db.setMeta('calendar_offer_seen', '1'));
+    router.push('/ical');
+  };
   const [pinSet, setPinSet] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -39,7 +47,9 @@ export default function TodayScreen() {
     canBook && backupAge !== null && backupAge >= BACKUP_REMINDER_DAYS ? <Banner key="b" tone="danger" text={t('today.backup_due', { days: backupAge })} action={t('common.ok')} onPress={() => router.push('/settings/backup')} /> : null,
     canBook && o.draftExpenses > 0 ? <Banner key="d" text={t('today.drafts', { n: o.draftExpenses })} action={t('common.ok')} onPress={() => router.push('/expenses')} /> : null,
     canBook && o.unpaidBills > 0 ? <Banner key="u" text={t('today.bills', { amount: money(o.unpaidBills) })} action={t('common.ok')} onPress={() => router.push('/expenses')} /> : null,
-    !pinSet ? <Banner key="p" tone="ok" text={t('today.set_pin')} action={t('common.ok')} onPress={() => router.push('/settings/security')} /> : null,
+    linkCalendars && canSet && Platform.OS !== 'web' ? <Banner key="c" tone="ok" text={t('today.link_calendars')} action={t('common.ok')} onPress={openCalendars} /> : null,
+    // The browser version has no PIN (it is the demo), so it does not ask for one.
+    !pinSet && Platform.OS !== 'web' ? <Banner key="p" tone="ok" text={t('today.set_pin')} action={t('common.ok')} onPress={() => router.push('/settings/security')} /> : null,
     canBook && o.lowStock > 0 ? <Banner key="s" text={t('today.low_stock', { n: o.lowStock })} action={t('common.ok')} onPress={() => router.push('/inventory')} /> : null,
   ].filter(Boolean);
   const empty = o.arrivals.length + o.inHouse.length + o.departures.length + o.unpaid.length === 0;

@@ -5,6 +5,11 @@ import {
   type Lang,
   acct,
   acknowledgeNotice,
+  type OnlineRate,
+  importOnlineRates,
+  setPreferredCurrency,
+  stableId,
+  updateChannel,
   addRecurringExpense,
   addRoom,
   createProperty,
@@ -22,21 +27,27 @@ import {
   setRate,
   type BackupHeader,
 } from '@homey/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage, host, useApp } from '@/lib/app';
 import { createSupabaseTransport, registerDevice } from '@/lib/cloud';
 import { type Membership, cloudConfig, cloudConfigured, fetchMemberships, requestCode, verifyCode } from '@/lib/cloudSession';
+import { fetchOnlineRates } from '@/lib/rates';
 import { pickFileBytes } from '@/platform/files';
-import { Btn, Card, Chips, Field, MoneyField, Row, Screen, Txt, money } from '@/ui';
+import { Btn, Card, Chips, Field, Info, money, MoneyField, Row, Screen, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { LangButton } from '@/ui/LangButton';
 import { colors, icon, space } from '@/ui/theme';
 
-type Step = 'language' | 'notice' | 'property' | 'rooms' | 'extras' | 'cash' | 'restore' | 'join';
-const WIZARD: Step[] = ['property', 'rooms', 'extras', 'cash'];
+type Step = 'language' | 'notice' | 'property' | 'rooms' | 'platforms' | 'extras' | 'cash' | 'restore' | 'join';
+const WIZARD: Step[] = ['property', 'rooms', 'platforms', 'extras', 'cash'];
+/** The booking platforms asked about in the set-up, with their usual commission. */
+const PLATFORMS = [
+  { key: 'booking_com', name: 'Booking.com', pct: '15' },
+  { key: 'airbnb', name: 'Airbnb', pct: '15.5' },
+] as const;
 const FIXED = ['exp_wages', 'exp_rent', 'exp_internet', 'exp_licences'] as const;
 const CURRENCY_CHOICES = [
   { value: 'LKR', label: 'LKR' },
@@ -65,6 +76,14 @@ export function Onboarding() {
   const [fixed, setFixed] = useState<Record<string, string>>({});
   const [cash, setCash] = useState<Record<string, string>>({ LKR: '', USD: '', EUR: '' });
   const [rates, setRates] = useState<Record<string, string>>({ USD: '300', EUR: '330' });
+  const [preferred, setPreferred] = useState('LKR');
+  const [platforms, setPlatforms] = useState<Record<string, { on: boolean; pct: string }>>(() => Object.fromEntries(PLATFORMS.map((p) => [p.key, { on: true, pct: p.pct }])));
+  // Exchange rates come from the website, for every day. Only without internet does the owner type them once.
+  const [fetchedRates, setFetchedRates] = useState<OnlineRate[] | null>(null);
+  useEffect(() => {
+    const since = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
+    void fetchOnlineRates(since).then((rows) => setFetchedRates(rows && rows.length > 0 ? rows : null));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [backup, setBackup] = useState<{ name: string; bytes: Uint8Array; header: BackupHeader } | null>(null);
   const [passphrase, setPassphrase] = useState('');
@@ -94,7 +113,14 @@ export function Onboarding() {
           const amount = parseAmount(fixed[key] ?? '', 'LKR');
           if (amount && amount > 0) addRecurringExpense(ctx, { name: t(`accounts.${key}`), accountId: acct(ctx, key), amountMinor: amount });
         }
-        for (const c of ['USD', 'EUR']) setRate(ctx, c, rateFromDecimal(rates[c] || '1'));
+        setPreferredCurrency(db, preferred);
+        if (fetchedRates) importOnlineRates(ctx, fetchedRates);
+        else for (const c of ['USD', 'EUR']) setRate(ctx, c, rateFromDecimal(rates[c] || '1'));
+        for (const p of PLATFORMS) {
+          const choice = platforms[p.key];
+          const pct = Number(choice.pct);
+          updateChannel(ctx, stableId(ctx.propertyId, 'channel', p.key), { archived: choice.on ? 0 : 1, ...(pct >= 0 && pct <= 50 ? { default_commission_bps: Math.round(pct * 100) } : {}) });
+        }
         setOpeningCash(
           ctx,
           ['LKR', 'USD', 'EUR'].map((c) => ({ currency: c, amountMinor: parseAmount(cash[c] || '0', c) ?? 0 })),
@@ -111,7 +137,7 @@ export function Onboarding() {
     if (step === 'property' && !name.trim()) return void notify(t('errors.name_required'));
     if (step === 'rooms' && rooms.some((r) => !(Number(parseAmount(r.rate, r.currency)) > 0))) return void notify(t('errors.invalid_amount'));
     if (step === 'cash') {
-      if (['USD', 'EUR'].some((c) => !(Number(rates[c]) > 0))) return void notify(t('errors.invalid_rate'));
+      if (!fetchedRates && ['USD', 'EUR'].some((c) => !(Number(rates[c]) > 0))) return void notify(t('errors.invalid_rate'));
       return finish();
     }
     setStep(WIZARD[index + 1]);
@@ -251,7 +277,7 @@ export function Onboarding() {
         {header}
         <Screen footer={<Btn kind="ghost" label={t('common.back')} onPress={() => setStep('notice')} />}>
           <Txt variant="title">{t('cloud.join_title')}</Txt>
-          <Txt variant="small">{t('cloud.join_hint')}</Txt>
+          <Info text={t('cloud.join_hint')} />
           {memberships === null ? (
             <>
               <Field label={t('cloud.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
@@ -325,13 +351,24 @@ export function Onboarding() {
             <Txt variant="title">{t('setup.property_title')}</Txt>
             <Field testID="property-name" label={t('setup.property_name')} placeholder={t('setup.property_name_ph')} value={name} onChangeText={setName} autoFocus />
             <Field label={`${t('setup.owner_name')} (${t('common.optional')})`} value={owner} onChangeText={setOwner} />
+            <Chips
+              testID="preferred-currency"
+              label={t('setup.preferred_currency')}
+              value={preferred}
+              options={CURRENCY_CHOICES}
+              onChange={(v) => {
+                setPreferred(v);
+                setRooms(rooms.map((r) => ({ ...r, currency: v, rate: v === 'LKR' ? '9000' : '30' })));
+              }}
+            />
+            <Info text={t('setup.preferred_hint')} />
           </>
         ) : null}
 
         {step === 'rooms' ? (
           <>
             <Txt variant="title">{t('setup.rooms_title')}</Txt>
-            <Txt variant="small">{t('setup.rooms_hint')}</Txt>
+            <Info text={t('setup.rooms_hint')} />
             {rooms.map((r, i) => (
               <Card key={i}>
                 <Field label={t('setup.room_name')} placeholder={t('setup.room_default', { n: i + 1 })} value={r.name} onChangeText={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
@@ -344,10 +381,33 @@ export function Onboarding() {
           </>
         ) : null}
 
+        {step === 'platforms' ? (
+          <>
+            <Txt variant="title">{t('setup.platforms_title')}</Txt>
+            <Info text={`${t('setup.platforms_hint')} ${t('setup.calendar_later')}`} />
+            {PLATFORMS.map((p) => {
+              const choice = platforms[p.key];
+              return (
+                <Card key={p.key}>
+                  <Pressable testID={`platform-${p.key}`} onPress={() => setPlatforms({ ...platforms, [p.key]: { ...choice, on: !choice.on } })} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 }}>
+                    <View style={{ width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: colors.primary, backgroundColor: choice.on ? colors.primary : colors.card, alignItems: 'center', justifyContent: 'center' }}>
+                      {choice.on ? <Txt color={colors.white} bold variant="small">✓</Txt> : null}
+                    </View>
+                    <Txt bold style={{ flex: 1 }}>
+                      {p.name}
+                    </Txt>
+                  </Pressable>
+                  {choice.on ? <Field label={t('setup.commission_pct')} keyboardType="decimal-pad" selectTextOnFocus value={choice.pct} onChangeText={(v) => setPlatforms({ ...platforms, [p.key]: { ...choice, pct: v } })} /> : null}
+                </Card>
+              );
+            })}
+          </>
+        ) : null}
+
         {step === 'extras' ? (
           <>
             <Txt variant="title">{t('setup.extras_title')}</Txt>
-            <Txt variant="small">{t('setup.extras_hint')}</Txt>
+            <Info text={t('setup.extras_hint')} />
             <Card>
               {extras.map((e, i) => (
                 <View key={e.key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52 }}>
@@ -369,7 +429,7 @@ export function Onboarding() {
             <Txt variant="h2" style={{ marginTop: space.md }}>
               {t('setup.fixed_title')}
             </Txt>
-            <Txt variant="small">{t('setup.fixed_hint')}</Txt>
+            <Info text={t('setup.fixed_hint')} />
             {FIXED.map((key) => (
               <MoneyField key={key} label={t(`accounts.${key}`)} value={fixed[key] ?? ''} onChangeText={(v) => setFixed({ ...fixed, [key]: v })} placeholder="0" />
             ))}
@@ -379,19 +439,23 @@ export function Onboarding() {
         {step === 'cash' ? (
           <>
             <Txt variant="title">{t('setup.cash_title')}</Txt>
-            <Txt variant="small">{t('setup.cash_hint')}</Txt>
+            <Info text={t('setup.cash_hint')} />
             {['LKR', 'USD', 'EUR'].map((c) => (
               <MoneyField key={c} testID={`cash-${c}`} label={t('setup.cash_in', { currency: c })} currency={c} value={cash[c]} onChangeText={(v) => setCash({ ...cash, [c]: v })} placeholder="0" />
             ))}
-            <Txt variant="h2" style={{ marginTop: space.md }}>
-              {t('setup.rate_title')}
-            </Txt>
-            <Txt variant="small">{t('setup.rate_hint')}</Txt>
-            <Row>
-              {['USD', 'EUR'].map((c) => (
-                <Field key={c} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c]} onChangeText={(v) => setRates({ ...rates, [c]: v })} />
-              ))}
-            </Row>
+            {fetchedRates ? null : (
+              <>
+                <Txt variant="h2" style={{ marginTop: space.md }}>
+                  {t('setup.rate_title')}
+                </Txt>
+                <Info text={t('setup.rate_hint')} />
+                <Row>
+                  {['USD', 'EUR'].map((c) => (
+                    <Field key={c} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c]} onChangeText={(v) => setRates({ ...rates, [c]: v })} />
+                  ))}
+                </Row>
+              </>
+            )}
             {rooms.length > 0 ? (
               <Txt variant="small">
                 {name} · {rooms.map((r, i) => `${roomName(r, i)} ${money(parseAmount(r.rate, r.currency) ?? 0, r.currency)}`).join(' · ')}

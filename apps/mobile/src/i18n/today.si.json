@@ -16,5 +16,6 @@
   "owes": "ගෙවිය යුතු {{amount}}",
   "leaves": "{{date}} දින පිටව යයි",
   "stays": "{{from}} → {{to}}",
-  "set_pin": "PIN අංකයකින් ඇප් එක ආරක්ෂා කරන්න"
+  "set_pin": "PIN අංකයකින් ඇප් එක ආරක්ෂා කරන්න",
+  "link_calendars": "ඔබේ Booking.com හෝ Airbnb දින දර්ශනය සම්බන්ධ කරන්න"
 }

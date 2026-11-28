@@ -2,7 +2,7 @@ import { type ForecastMonth, type Opportunity, defaultExtraName, forecast, oppor
 import { Stack } from 'expo-router';
 
 import { useApp, useCan, useQuery } from '@/lib/app';
-import { Card, Divider, Empty, Line, Screen, Section, Txt, money } from '@/ui';
+import { Card, Divider, Empty, Info, Line, money, Screen, Section, Txt } from '@/ui';
 import { colors } from '@/ui/theme';
 
 /** An estimate does not need cents. */
@@ -52,11 +52,7 @@ export default function ForecastScreen() {
       <Line label={t('dash.extras')} value={whole(m.extras)} />
       <Line label={`− ${t('dash.forecast_costs_guests')}`} value={whole(m.variableCosts)} />
       <Line label={`− ${t('dash.forecast_costs_month')}`} value={whole(m.fixedCosts)} />
-      {m.seasonal ? (
-        <Txt variant="small" color={colors.muted}>
-          {t('dash.forecast_seasonal')}
-        </Txt>
-      ) : null}
+      {m.seasonal ? <Info text={t('dash.forecast_seasonal')} /> : null}
     </Card>
   );
 
@@ -67,10 +63,7 @@ export default function ForecastScreen() {
         <Empty text={t('dash.owner_only')} />
       ) : (
         <>
-          <Txt variant="small">{t('dash.forecast_explain')}</Txt>
-          <Txt variant="small" color={colors.muted}>
-            {f.basis ? t('dash.forecast_basis', { days: f.basis.days, occ: pct(f.basis.occupancyBps), rate: whole(f.basis.ratePerNight) }) : t('dash.forecast_no_history')}
-          </Txt>
+          <Info text={`${t('dash.forecast_explain')} ${f.basis ? t('dash.forecast_basis', { days: f.basis.days, occ: pct(f.basis.occupancyBps), rate: whole(f.basis.ratePerNight) }) : t('dash.forecast_no_history')}`} />
           {f.months.map(monthCard)}
           <Section title={t('dash.tips_title')}>
             {tips.length === 0 ? <Empty text={t('dash.tips_none')} /> : null}

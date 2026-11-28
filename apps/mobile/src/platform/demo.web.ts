@@ -1,8 +1,14 @@
 import { LANGS, type Lang } from '@homey/core';
 
+/** The browser build is the demo on the website: example data, a way back to the site, a way to start over. */
+export const isDemo = true;
+
+/** Where the app is served from: /demo-app on the website, the root when run on its own. */
+const BASE = process.env.EXPO_PUBLIC_BASE_URL ?? '';
+
 /**
- * Browser build: opening the page with ?example=1 (optionally &lang=si) fills an empty browser
- * with the example guesthouse, so a visitor lands in a living app instead of the set-up screens.
+ * Opening the page with ?example=1 (optionally &lang=si) fills an empty browser with the example
+ * guesthouse, so a visitor lands in a living app instead of the set-up screens.
  */
 export function demoRequest(): { language: Lang | null } | null {
   try {
@@ -13,4 +19,15 @@ export function demoRequest(): { language: Lang | null } | null {
   } catch {
     return null;
   }
+}
+
+/** Back to the website's home page, in the language the app is showing. */
+export function demoHome(lang: Lang): void {
+  globalThis.location?.assign(`/${lang}`);
+}
+
+/** Throw the browser's data away and open again: with the example guesthouse, or empty (the set-up screens). */
+export function demoRestart(withExample: boolean, lang: Lang): void {
+  // The number makes each request unique: the browser forgets its data once per request, not on every reload.
+  globalThis.location?.assign(`${BASE || '/'}?reset=${Date.now()}${withExample ? `&example=1&lang=${lang}` : ''}`);
 }

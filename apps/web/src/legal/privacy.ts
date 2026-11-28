@@ -23,7 +23,7 @@ export const privacy: LegalDocument = {
       p: [
         'In the free version all records are stored only in an encrypted database on the phone. Nothing is sent to us. We cannot see, copy or restore this data.',
         'A backup file is created only when the owner chooses to, is encrypted with a password the owner sets, and goes wherever the owner sends it.',
-        'When the phone is online the app asks this website whether a newer version exists. That request contains the installed version number and nothing about the guesthouse or its guests.',
+        'When the phone is online the app asks this website whether a newer version exists, and fetches the daily exchange rates. Those requests contain the installed version number or a date, and nothing about the guesthouse or its guests.',
       ],
     },
     {

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 import { DownloadButton, DownloadPrompt } from '@/components/Download';
-import { site } from '@/config';
+import { demoUrl, site } from '@/config';
 import { type LangParams, pageContext } from '@/lib/page';
 import { published } from '@/lib/releases';
 
@@ -16,7 +16,8 @@ export default async function Home({ params }: { params: LangParams }) {
   const h = d.home;
   const p = d.pricing;
   const available = published().length > 0;
-  const demoHref = `/${lang}/demo`;
+  // The demo opens full screen, straight in the example guesthouse, in the visitor's language.
+  const demoHref = demoUrl(lang);
   const download = (testId: string, hero = false) => (
     <span className="cta" data-hero-cta={hero ? '' : undefined}>
       <DownloadButton label={h.cta_download} demoLabel={h.cta_demo} demoHref={demoHref} available={available} testId={testId} />
@@ -60,9 +61,9 @@ export default async function Home({ params }: { params: LangParams }) {
               {available ? (
                 <>
                   {' · '}
-                  <Link href={demoHref} data-testid="hero-demo">
+                  <a href={demoHref} data-testid="hero-demo">
                     {h.cta_demo_or}
-                  </Link>
+                  </a>
                 </>
               ) : null}
             </p>

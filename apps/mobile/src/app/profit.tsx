@@ -3,7 +3,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useCan, useQuery, useT } from '@/lib/app';
-import { Card, Divider, Empty, Line, Screen, Txt, money } from '@/ui';
+import { Card, Divider, Empty, Info, Line, money, Screen, Txt } from '@/ui';
 import { MonthPicker } from '@/ui/MonthPicker';
 import { colors } from '@/ui/theme';
 
@@ -26,7 +26,7 @@ export default function ProfitScreen() {
       ) : (
         <>
           <MonthPicker month={month} onChange={setMonth} />
-          <Txt variant="small">{t('dash.profit_explain')}</Txt>
+          <Info text={t('dash.profit_explain')} />
           {rows.length === 0 ? <Empty text={t('dash.profit_none')} /> : null}
           {rows.map((r) => (
             <Card key={r.bookingId} testID={`profit-${r.guestName}`} onPress={() => router.push(`/booking/${r.bookingId}`)}>
@@ -47,9 +47,7 @@ export default function ProfitScreen() {
           {rows.length > 0 ? (
             <Card>
               <Line bold label={t('dash.p_total')} value={whole(total)} tone={total < 0 ? 'danger' : 'ok'} />
-              <Txt variant="small" color={colors.muted}>
-                {t('dash.p_total_hint')}
-              </Txt>
+              <Info text={t('dash.p_total_hint')} />
             </Card>
           ) : null}
         </>

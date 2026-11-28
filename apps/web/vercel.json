@@ -3,5 +3,11 @@
   "framework": "nextjs",
   "regions": [
     "bom1"
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/rates",
+      "schedule": "10 1 * * *"
+    }
   ]
 }

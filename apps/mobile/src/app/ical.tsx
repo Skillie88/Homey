@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
 import { pollIcalFeeds } from '@/lib/cloud';
-import { Banner, Btn, Card, Chips, Divider, Empty, Field, ListItem, Screen, Section, Txt } from '@/ui';
+import { Banner, Btn, Card, Chips, Divider, Empty, Field, Info, ListItem, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 
 /** Channel calendars: occupied dates only. They feed double-booking warnings and "unknown booking" prompts. */
@@ -46,7 +46,7 @@ export default function IcalScreen() {
   return (
     <Screen footer={<Btn testID="ical-refresh" label={t('booking.ical_refresh')} disabled={busy || feeds.length === 0} onPress={() => void refresh()} />}>
       <Stack.Screen options={{ title: t('booking.ical_title') }} />
-      <Txt variant="small">{t('booking.ical_hint')}</Txt>
+      <Info text={t('booking.ical_hint')} />
 
       <Section title={t('booking.ical_unknown')}>
         {unknown.length === 0 ? (

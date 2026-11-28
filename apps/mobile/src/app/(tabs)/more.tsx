@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { useApp, useBackupDue, useCan, useQuery, useUser } from '@/lib/app';
+import { demoRestart, isDemo } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
 import { versionName } from '@/platform/update';
 import { Btn, Card, Divider, ListItem, Screen, Section, Txt } from '@/ui';
@@ -18,7 +19,7 @@ interface Item {
 }
 
 export default function MoreScreen() {
-  const { t, lock } = useApp();
+  const { t, lock, lang } = useApp();
   const owner = useCan('settings');
   const profit = useCan('profit');
   const manage = useCan('bookings');
@@ -87,6 +88,12 @@ export default function MoreScreen() {
       {owner ? group(t('settings.group_setup'), setup) : null}
       {owner ? group(t('settings.group_safety'), safety) : null}
       {group(t('settings.group_app'), [about])}
+      {isDemo ? (
+        <Section title={t('settings.demo_title')}>
+          <Btn testID="demo-restart" kind="secondary" label={t('settings.demo_restart')} onPress={() => demoRestart(true, lang)} />
+          <Btn testID="demo-empty" kind="ghost" label={t('settings.demo_empty')} onPress={() => demoRestart(false, lang)} />
+        </Section>
+      ) : null}
       {pin ? <Btn testID="lock-now" kind="ghost" label={`🔒 ${t('settings.lock_now')}`} onPress={lock} /> : null}
     </Screen>
   );

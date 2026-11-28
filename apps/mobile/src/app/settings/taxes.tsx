@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 
 import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { Banner, Btn, Card, Chips, Empty, Field, Row, Screen, Section, Txt } from '@/ui';
+import { Banner, Btn, Card, Chips, Empty, Field, Info, Row, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { colors } from '@/ui/theme';
 
@@ -67,7 +67,7 @@ export default function TaxesSettings() {
       ) : (
         <>
           <Banner tone={anythingOn ? 'warn' : 'ok'} text={anythingOn ? t('settings.taxes_some_on') : t('settings.taxes_all_off')} />
-          <Txt variant="small">{t('settings.taxes_hint')}</Txt>
+          <Info text={t('settings.taxes_hint')} />
 
           <Section title={t('settings.service_charge')}>
             <Card>

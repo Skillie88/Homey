@@ -21,6 +21,7 @@ import { AppState } from 'react-native';
 import { type Vars, tr } from '@/i18n';
 import { pollIcalFeeds } from '@/lib/cloud';
 import { runSync } from '@/lib/cloudSession';
+import { syncRates } from '@/lib/rates';
 import { openDatabase, random } from '@/platform/database';
 import { demoRequest } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
@@ -115,6 +116,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const first = setTimeout(sync, 3_000);
     const timer = setInterval(sync, 5 * 60 * 1000);
     const sub = AppState.addEventListener('change', (state) => state === 'active' && sync());
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [status, ctx]);
+
+  // Exchange rates: fetched for every day, shortly after opening, when the app comes back to the
+  // front and every six hours. Nobody has to type them; offline the last known rate is used.
+  useEffect(() => {
+    if (status !== 'ready' || !ctx) return;
+    const rates = () => void syncRates(ctx);
+    const first = setTimeout(rates, 1_500);
+    const timer = setInterval(rates, 6 * 60 * 60 * 1000);
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && rates());
     return () => {
       clearTimeout(first);
       clearInterval(timer);

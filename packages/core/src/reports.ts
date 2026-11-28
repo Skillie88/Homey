@@ -542,11 +542,19 @@ export interface BookingProfit {
  * contribution − (month's fixed costs ÷ nights sold × this booking's nights) = profit.
  */
 export function bookingProfit(ctx: Ctx, month: MonthStr): BookingProfit[] {
-  const from = monthStart(month);
-  const to = monthOf(ctx.today()) === month ? ctx.today() : monthEnd(month);
+  return stayProfit(ctx, monthStart(month), monthOf(ctx.today()) === month ? ctx.today() : monthEnd(month));
+}
+
+interface StayProfit extends BookingProfit {
+  guestId: string;
+  roomId: string;
+}
+
+/** The same sum for any stretch of days: one row per stay that earned or cost something in it. */
+function stayProfit(ctx: Ctx, from: string, to: string): StayProfit[] {
   const commissionAccount = acct(ctx, 'exp_commission');
-  const rows = ctx.db.all<{ bookingId: string; guestName: string; roomName: string; channelName: string; checkIn: string; checkOut: string; revenue: number; commission: number; direct: number }>(
-    `SELECT b.id AS bookingId, g.name AS guestName, r.name AS roomName, c.name AS channelName, b.check_in AS checkIn, b.check_out AS checkOut,
+  const rows = ctx.db.all<{ bookingId: string; guestId: string; roomId: string; guestName: string; roomName: string; channelName: string; checkIn: string; checkOut: string; revenue: number; commission: number; direct: number }>(
+    `SELECT b.id AS bookingId, b.guest_id AS guestId, b.room_id AS roomId, g.name AS guestName, r.name AS roomName, c.name AS channelName, b.check_in AS checkIn, b.check_out AS checkOut,
             -SUM(CASE WHEN a.type = 'revenue' THEN l.base_minor ELSE 0 END) AS revenue,
             SUM(CASE WHEN l.account_id = ? THEN l.base_minor ELSE 0 END) AS commission,
             SUM(CASE WHEN a.type = 'expense' AND a.cost_behavior = 'variable' AND l.account_id <> ? THEN l.base_minor ELSE 0 END) AS direct
@@ -575,10 +583,99 @@ export function bookingProfit(ctx: Ctx, month: MonthStr): BookingProfit[] {
       const extrasCost = r.direct + Math.round(estimated.find((x) => x.bookingId === r.bookingId)?.est ?? 0);
       const contribution = r.revenue - r.commission - extrasCost;
       const fixedShare = totalNights > 0 ? mulDiv(fixed, n, totalNights) : 0;
-      return { bookingId: r.bookingId, guestName: r.guestName, roomName: r.roomName, channelName: r.channelName, checkIn: r.checkIn, checkOut: r.checkOut, nights: n, revenue: r.revenue, commission: r.commission, extrasCost, contribution, fixedShare, profit: contribution - fixedShare };
+      return { bookingId: r.bookingId, guestId: r.guestId, roomId: r.roomId, guestName: r.guestName, roomName: r.roomName, channelName: r.channelName, checkIn: r.checkIn, checkOut: r.checkOut, nights: n, revenue: r.revenue, commission: r.commission, extrasCost, contribution, fixedShare, profit: contribution - fixedShare };
     })
     .filter((r) => r.revenue !== 0 || r.commission !== 0 || r.nights !== 0)
     .sort((a, b) => b.profit - a.profit);
+}
+
+// ------------------------------------------------------------- profit per …
+
+export type ProfitDimension = 'guest' | 'extra' | 'room' | 'month';
+
+export interface ProfitRow {
+  id: string;
+  /** Guest, room or extra name; for months the month itself (YYYY-MM). */
+  label: string;
+  /** Default extras carry their key, so the screen can show the name in the user's language. */
+  key?: string | null;
+  icon?: string;
+  /** Nights for guests, rooms and months; pieces sold for extras. */
+  count: number;
+  revenue: number;
+  costs: number;
+  profit: number;
+}
+
+export interface ProfitReport {
+  from: string;
+  to: string;
+  by: ProfitDimension;
+  rows: ProfitRow[];
+  total: { revenue: number; costs: number; profit: number };
+}
+
+/**
+ * Profit over any stretch of days, split one way:
+ *  - guest / room: what the stays brought in, minus commission, the cost of their extras and their
+ *    share of the fixed costs (by nights);
+ *  - extra: what each extra sold for, minus what it cost;
+ *  - month: everything earned minus every cost booked in that month.
+ * Days after today are left out: a night that is booked but not yet slept has not been earned.
+ */
+export function profitBy(ctx: Ctx, from: string, to: string, by: ProfitDimension): ProfitReport {
+  const end = minDate(to, ctx.today());
+  let rows: ProfitRow[] = [];
+  if (end >= from) {
+    if (by === 'guest' || by === 'room') {
+      const grouped = new Map<string, ProfitRow>();
+      for (const s of stayProfit(ctx, from, end)) {
+        const id = by === 'guest' ? s.guestId : s.roomId;
+        const row = grouped.get(id) ?? { id, label: by === 'guest' ? s.guestName : s.roomName, count: 0, revenue: 0, costs: 0, profit: 0 };
+        row.count += s.nights;
+        row.revenue += s.revenue;
+        row.costs += s.commission + s.extrasCost + s.fixedShare;
+        row.profit += s.profit;
+        grouped.set(id, row);
+      }
+      rows = [...grouped.values()];
+    } else if (by === 'extra') {
+      rows = extrasPerformance(ctx, from, end).map((e) => ({ id: e.extraItemId, label: e.name, key: e.key, icon: e.icon, count: Math.round(e.qtyMilli / 1000), revenue: e.revenue, costs: e.cost + e.estimatedCost, profit: e.margin }));
+    } else {
+      for (let m = monthOf(from); m <= monthOf(end); m = addMonths(m, 1)) {
+        const a = from > monthStart(m) ? from : monthStart(m);
+        const b = minDate(end, monthEnd(m));
+        const pnl = profitAndLoss(ctx, a, b);
+        if (pnl.totalRevenue === 0 && pnl.totalExpenses === 0) continue;
+        rows.push({ id: m, label: m, count: roomNights(ctx, a, b), revenue: pnl.totalRevenue, costs: pnl.totalExpenses, profit: pnl.net });
+      }
+    }
+  }
+  if (by !== 'month') rows.sort((a, b) => b.profit - a.profit);
+  return { from, to: end, by, rows, total: { revenue: rows.reduce((s, r) => s + r.revenue, 0), costs: rows.reduce((s, r) => s + r.costs, 0), profit: rows.reduce((s, r) => s + r.profit, 0) } };
+}
+
+export interface PeriodSummary {
+  from: string;
+  to: string;
+  /** Earned in the period (by the day of the stay or sale). */
+  earned: number;
+  /** Money that actually came in during the period. */
+  received: number;
+  /** Earned minus every cost booked in the period. */
+  profit: number;
+  nights: number;
+  occupancyBps: number;
+}
+
+/** The three figures at the top of the dashboard, for any stretch of days (never beyond today). */
+export function periodSummary(ctx: Ctx, from: string, to: string): PeriodSummary {
+  const end = minDate(to, ctx.today());
+  if (end < from) return { from, to: end, earned: 0, received: 0, profit: 0, nights: 0, occupancyBps: 0 };
+  const pnl = profitAndLoss(ctx, from, end);
+  const nights = roomNights(ctx, from, end);
+  const available = activeRooms(ctx) * (diffDays(from, end) + 1);
+  return { from, to: end, earned: pnl.totalRevenue, received: cashSummary(ctx, from, end).received, profit: pnl.net, nights, occupancyBps: available > 0 ? mulDiv(nights, 10_000, available) : 0 };
 }
 
 // ------------------------------------------------------------------ today

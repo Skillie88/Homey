@@ -12,7 +12,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 |---|---|---|---|
 | F1 | Language choice | 1 | English / සිංහල (/ தமிழ் in phase 2) |
 | F2 | Data-responsibility notice | 1 | Free plan: data lives only on this phone, we cannot recover it, you are responsible for device, backups and guest data. Must tick + accept. |
-| F3 | Setup wizard (4 steps, < 3 min) | 1 | 1 Property name · 2 Rooms (count, names, base rate + currency) · 3 Extras template (pre-ticked list with editable prices) + monthly fixed costs · 4 Opening cash per currency |
+| F3 | Setup wizard (5 steps, < 3 min) | 1 | 1 Property name, currency you mostly price in · 2 Rooms (names, rate + currency) · 3 Booking platforms in use (Booking.com, Airbnb) with their commission · 4 Extras template (pre-ticked, editable prices) + monthly fixed costs · 5 Opening cash per currency. Exchange rates are fetched; they are only asked when there is no internet. |
 | F4 | Create PIN / enable fingerprint | 1 | Skippable, reminded later |
 | F5 | Restore from backup | 1 | Alternative to F3: pick file, enter passphrase |
 
@@ -39,15 +39,15 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 | M3 | Expenses list (drafts · unpaid · all) | 1 | O M | Confirm monthly drafts, pay bill, void with reason |
 | M4 | Cash actions | 1 | O | Bank deposit / transfer, owner took money, owner put money in, cash count, card settlement, pay out tips / service charge, pay driver |
 | M5 | Platform payouts | 1 | O | Per channel: open bookings, record payout (amount, date, fee), pay commission invoice |
-| M6 | Exchange rates | 1 | O M | Today's USD / EUR rate, history |
+| M6 | Exchange rates | 1 | O M | Fetched automatically for every day (website `/api/rates`, one history for everybody); the owner can still type today's rate, which then wins for that day. History with typed days marked. |
 | I1 | Inventory list / item | 2 | O M | Stock level, low-stock flag, purchase, count |
 
 ## Owner
 
 | # | Screen | Phase | Role | Notes |
 |---|---|---|---|---|
-| D1 | **Dashboard** | 1 | O | Month selector + compare (previous month / same month last year). Cards: Earned vs Received · Outstanding (guests, each platform) · Costs fixed vs variable · Net profit · Occupancy, average rate, RevPAR · Extras revenue & margin · Channel mix after commission · Break-even nights · Cash on hand per currency |
-| D2 | Profit per booking | 1 | O | Revenue − commission − cost of extras − laundry = contribution; − fixed-cost share per night = profit |
+| D1 | **Dashboard** | 1 | O | One screen, little scrolling: a period (this month · last month · 3 months · this year · own dates), three figures (earned · received · what is left), and **profit per guest · extra · room · month** for that period (top six, tap a row for earned and costs, "show all"). Buttons to the month in detail, the forecast and the accountant view. Explanations open behind an "i". |
+| D2 | Month in detail (`/month`) | 1 | O | Month selector + compare. Money still to come · costs fixed vs variable · rooms filled, average rate, RevPAR · extras revenue & margin · platforms after commission · break-even nights · cash per currency. Link to profit per stay (`/profit`): revenue − commission − cost of extras = contribution; − fixed-cost share per night = profit. |
 | D3 | Extras detail | 1 | O | Quantity, revenue, cost, margin per extra type |
 | D4 | Forecast and tips (`/forecast`) | 2 | O | This month and the next three: likely result, and the result if no more bookings come. Nights booked + nights the place usually fills (same month last year once the books go back that far); extras per night from history, a returning guest's own spending. Tips with their figures: extras to sell more, extras with a thin margin, commission vs direct, the quiet day of the week, free rooms in the next two weeks. Nothing is predicted before two weeks of history. |
 | A1 | Accountant view | 1 (journal, trial balance) / 2 (GL, P&L, balance sheet, exports) | O | Read-only; CSV/XLSX and monthly PDF in phase 2 |
@@ -76,16 +76,16 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 
 Two separate environments (set-up follows the AppjeBoekhouding site):
 
-* **Public site** (`(site)`): one home page, phone first, few words. Hero with download button → works
+* **Public site** (`(site)`): one home page, phone first, few words. Hero with download button (or, until there is a release, straight into the full-screen demo) → works
   with → what you get → three steps → screens (in the visitor's language) → prices (Free, Cloud) → questions → closing call. Menu: logo (home) ·
   How it works · Prices · Questions · language fold-out · Sign in; on a phone only logo, language and
   Sign in. The download button starts the APK download directly (`/api/download`) and is also offered
   in a notification that slides in. No separate download or pricing pages (old links redirect).
-* **Demo** (`/<lang>/demo`): the app itself, built for the browser (`apps/web/scripts/build-demo.mjs`, committed in
-  `apps/web/public/demo-app`, served under `/demo-app`), in a frame, opened with an example guesthouse of eleven weeks
-  (`packages/core/src/demo.ts`, built with the ordinary events). The visitor can start again or start
-  empty and go through the set-up. Everything stays in that browser. While no release is published,
-  the download buttons lead here.
+* **Demo** (`/demo-app?example=1&lang=…`; `/<lang>/demo` redirects there): the app itself, full screen,
+  built for the browser (`apps/web/scripts/build-demo.mjs`, committed in `apps/web/public/demo-app`),
+  opened in an example guesthouse of eleven weeks (`packages/core/src/demo.ts`, built with the
+  ordinary events). The Homey mark in the top left corner leads back to the website; under More the
+  visitor can start again or start empty and go through the set-up. Everything stays in that browser.
 * **Signed-in area** (`(app)`): Dashboard and Account in an app frame, tab bar under the thumb on a
   phone, side menu on a wide screen. No marketing links.
 

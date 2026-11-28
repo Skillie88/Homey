@@ -35,3 +35,8 @@ export type Lang = (typeof site.languages)[number];
 export function isLang(x: string | undefined | null): x is Lang {
   return !!x && (site.languages as readonly string[]).includes(x);
 }
+
+/** The browser demo: the app itself, full screen, opened in the example guesthouse. */
+export function demoUrl(lang: Lang): string {
+  return `/demo-app?example=1&lang=${lang}`;
+}

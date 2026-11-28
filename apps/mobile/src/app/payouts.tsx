@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Btn, Card, Chips, DateField, Divider, Empty, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
+import { amountOf, Btn, Card, Chips, DateField, Divider, Empty, Info, Line, money, MoneyField, Row, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { colors, space } from '@/ui/theme';
 
@@ -130,7 +130,7 @@ export default function PayoutsScreen() {
       ) : null}
 
       <Section title={t('money.commission_title')}>
-        <Txt variant="small">{t('money.commission_hint')}</Txt>
+        <Info text={t('money.commission_hint')} />
         {commission.length === 0 ? <Txt variant="small">{t('money.no_commission')}</Txt> : null}
         {commission.map((c) => (
           <Card key={c.currency}>

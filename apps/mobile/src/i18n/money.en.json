@@ -102,7 +102,7 @@
   "pay_commission": "Pay commission",
   "no_commission": "No commission to pay.",
   "rates_title": "Exchange rates",
-  "rates_hint": "Today's rate is used when a guest pays in dollars or euros. You can still change it at each payment.",
+  "rates_hint": "Rates are fetched automatically every day. You can still type your own rate for today, or change it at a payment.",
   "save_rates": "Save rates",
   "history": "Earlier rates",
   "no_history": "No rates saved yet.",
@@ -135,5 +135,6 @@
   "link_qty": "Used per sale",
   "item_settings": "Item details",
   "archive_item": "Remove item",
-  "archive_ask": "Remove this item from the stock list?"
+  "archive_ask": "Remove this item from the stock list?",
+  "rate_typed": "typed"
 }

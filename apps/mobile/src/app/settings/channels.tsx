@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { Btn, Card, Chips, Divider, Empty, Field, ListItem, Row, Screen, Txt } from '@/ui';
+import { Btn, Card, Chips, Divider, Empty, Field, Info, ListItem, Row, Screen, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 
 interface Draft {
@@ -57,7 +57,7 @@ export default function ChannelsSettings() {
         <Empty text={t('settings.owner_only')} />
       ) : (
         <>
-          <Txt variant="small">{t('settings.channels_hint')}</Txt>
+          <Info text={t('settings.channels_hint')} />
           <Card>
             {channels.map((c, i) => (
               <View key={c.id}>

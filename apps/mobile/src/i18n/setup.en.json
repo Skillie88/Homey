@@ -28,7 +28,7 @@
   "cash_hint": "Count the money in your drawer today. Leave at 0 if none.",
   "cash_in": "Cash in {{currency}}",
   "rate_title": "Today's exchange rates",
-  "rate_hint": "Used when a guest pays in dollars or euros. You can correct the rate at every payment.",
+  "rate_hint": "No internet right now, so type today's rates once. After that they are fetched automatically every day.",
   "finish": "Start using the app",
   "pin_title": "Protect the app with a PIN",
   "pin_hint": "4 to 6 digits. You will need it each time you open the app.",
@@ -44,5 +44,11 @@
   "restore_go": "Restore",
   "restore_done": "Backup restored: {{name}}",
   "restore_file": "File: {{name}}",
-  "restore_info": "Saved on {{date}} · {{rows}} records"
+  "restore_info": "Saved on {{date}} · {{rows}} records",
+  "preferred_currency": "Currency you mostly price in",
+  "preferred_hint": "The default for room prices. Your books are always kept in rupees.",
+  "platforms_title": "Where do bookings come from?",
+  "platforms_hint": "Switch on the platforms you use and check their commission. You can change this later.",
+  "commission_pct": "Commission %",
+  "calendar_later": "After set-up you can link the calendar of each room, so bookings from the platform show up by themselves."
 }

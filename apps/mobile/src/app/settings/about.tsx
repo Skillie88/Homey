@@ -4,7 +4,7 @@ import { ActivityIndicator, Linking } from 'react-native';
 
 import { useApp, useT } from '@/lib/app';
 import { type UpdateCheck, canInstallUpdates, checkForUpdate, downloadAndInstall, siteUrl, versionCode, versionName } from '@/platform/update';
-import { Banner, Btn, Card, Line, Screen, Txt } from '@/ui';
+import { Banner, Btn, Card, Info, Line, Screen, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { colors } from '@/ui/theme';
 
@@ -39,7 +39,7 @@ export default function AboutScreen() {
 
       <Card testID="update-card">
         <Txt bold>{t('settings.update_title')}</Txt>
-        <Txt variant="small">{t('settings.update_explain')}</Txt>
+        <Info text={t('settings.update_explain')} />
         {check?.state === 'current' ? <Banner tone="ok" text={t('settings.update_current')} /> : null}
         {check?.state === 'offline' ? <Banner text={t('settings.update_offline')} /> : null}
         {check?.state === 'error' ? <Banner tone="danger" text={t('settings.update_error', { message: check.message })} /> : null}

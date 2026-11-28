@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Btn, Card, Divider, Empty, Field, Line, Row, Screen, Section, Txt } from '@/ui';
+import { Btn, Card, Divider, Empty, Field, Info, Line, Row, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 
 const FOREIGN = ['USD', 'EUR'];
@@ -17,7 +17,7 @@ export default function RatesScreen() {
   const allowed = useCan('expenses');
   const current = useQuery((c) => Object.fromEntries(FOREIGN.map((cur) => [cur, getRate(c, cur)])) as Record<string, number | null>);
   const history = useQuery((c) =>
-    c.db.all<{ rate_date: string; currency: string; rate_e6: number }>('SELECT rate_date, currency, rate_e6 FROM fx_rates WHERE property_id = ? ORDER BY rate_date DESC, currency LIMIT 60', [c.propertyId]),
+    c.db.all<{ rate_date: string; currency: string; rate_e6: number; source: string }>('SELECT rate_date, currency, rate_e6, source FROM fx_rates WHERE property_id = ? ORDER BY rate_date DESC, currency LIMIT 60', [c.propertyId]),
   );
   const [typed, setTyped] = useState<Record<string, string>>({});
 
@@ -41,7 +41,7 @@ export default function RatesScreen() {
   return (
     <Screen footer={<Btn testID="rates-save" label={t('money.save_rates')} onPress={save} />}>
       <Stack.Screen options={{ title: t('money.rates_title') }} />
-      <Txt variant="small">{t('money.rates_hint')}</Txt>
+      <Info text={t('money.rates_hint')} />
       <Row>
         {FOREIGN.map((cur) => (
           <Field key={cur} testID={`rate-${cur}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: cur })} keyboardType="decimal-pad" selectTextOnFocus value={value(cur)} onChangeText={(v) => setTyped({ ...typed, [cur]: v })} />
@@ -55,7 +55,7 @@ export default function RatesScreen() {
             {history.map((h, i) => (
               <View key={`${h.rate_date}-${h.currency}`}>
                 {i > 0 ? <Divider /> : null}
-                <Line label={`${h.rate_date} · ${h.currency}`} value={`LKR ${show(h.rate_e6)}`} />
+                <Line label={`${h.rate_date} · ${h.currency}${h.source === 'manual' ? ` · ${t('money.rate_typed')}` : ''}`} value={`LKR ${show(h.rate_e6)}`} />
               </View>
             ))}
           </Card>

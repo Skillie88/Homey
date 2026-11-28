@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { acct, addExtra, addExtraItem, addRecurringExpense, checkIn, createBooking, forecast, forecastBasis, opportunities } from '../src';
+import { acct, addExtra, addExtraItem, addRecurringExpense, checkIn, createBooking, forecast, forecastBasis, opportunities, periodSummary, profitBy } from '../src';
 import { expectBalanced, guest, world } from './helpers';
 
 /**
@@ -154,6 +154,41 @@ describe('opportunities', () => {
     w.setDate('2026-10-28');
     const quiet = opportunities(w.ctx).find((o) => o.kind === 'quiet_day');
     expect(quiet).toMatchObject({ weekday: 2, occupancyBps: 0, averageBps: 2857, gainPerMonth: 3_870_000 });
+    expectBalanced(w.ctx);
+  });
+});
+
+describe('profit per guest, room, extra and month', () => {
+  it('splits one period four ways', () => {
+    const { w } = september();
+    const range = ['2026-09-01', '2026-09-30'] as const;
+
+    // Anna: rooms 135,000 + extras 15,000, minus 15 breakfasts at an estimated 600 each. Ben: 180,000 minus 15 % commission.
+    const guests = profitBy(w.ctx, ...range, 'guest');
+    expect(guests.rows.map((r) => [r.label, r.count, r.revenue, r.costs, r.profit])).toEqual([
+      ['Ben Carter', 15, 18_000_000, 2_700_000, 15_300_000],
+      ['Anna Schmidt', 15, 15_000_000, 900_000, 14_100_000],
+    ]);
+    expect(guests.total).toEqual({ revenue: 33_000_000, costs: 3_600_000, profit: 29_400_000 });
+
+    expect(profitBy(w.ctx, ...range, 'room').rows.map((r) => [r.label, r.profit])).toEqual([
+      ['Room 3', 15_300_000],
+      ['Room 1', 14_100_000],
+    ]);
+
+    const extras = profitBy(w.ctx, ...range, 'extra');
+    expect(extras.rows).toHaveLength(1);
+    expect(extras.rows[0]).toMatchObject({ key: 'breakfast', count: 15, revenue: 1_500_000, costs: 900_000, profit: 600_000 });
+
+    // By month the books speak: everything earned minus every cost that was booked (estimates are not booked).
+    const months = profitBy(w.ctx, '2026-08-15', '2026-12-31', 'month');
+    expect(months.to).toBe('2026-10-01'); // never beyond today
+    expect(months.rows.map((r) => [r.label, r.count, r.revenue, r.costs, r.profit])).toEqual([['2026-09', 30, 33_000_000, 2_700_000, 30_300_000]]);
+
+    // Half the month: half the nights.
+    expect(profitBy(w.ctx, '2026-09-01', '2026-09-05', 'guest').rows.map((r) => r.count)).toEqual([5, 5]);
+
+    expect(periodSummary(w.ctx, ...range)).toMatchObject({ earned: 33_000_000, profit: 30_300_000, nights: 30, occupancyBps: 3333 });
     expectBalanced(w.ctx);
   });
 });

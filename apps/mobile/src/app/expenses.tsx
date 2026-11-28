@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Btn, Card, Chips, Divider, Empty, ListItem, MoneyField, Row, Screen, Txt, amountOf, money } from '@/ui';
+import { amountOf, Btn, Card, Chips, Divider, Empty, Info, ListItem, money, MoneyField, Row, Screen, Txt } from '@/ui';
 import { confirm, notify, promptText } from '@/ui/dialogs';
 import { colors, space } from '@/ui/theme';
 
@@ -94,7 +94,7 @@ export default function ExpensesScreen() {
           { value: 'all', label: t('money.tab_all') },
         ]}
       />
-      {current === 'drafts' && drafts.length > 0 ? <Txt variant="small">{t('money.drafts_hint')}</Txt> : null}
+      {current === 'drafts' && drafts.length > 0 ? <Info text={t('money.drafts_hint')} /> : null}
       {rows.length === 0 ? <Empty text={t(current === 'drafts' ? 'money.no_drafts' : current === 'unpaid' ? 'money.no_unpaid' : 'money.no_costs')} /> : null}
       {rows.length > 0 ? (
         <Card>
