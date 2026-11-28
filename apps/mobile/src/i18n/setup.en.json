@@ -50,5 +50,10 @@
   "platforms_title": "Where do bookings come from?",
   "platforms_hint": "Switch on the platforms you use and check their commission. You can change this later.",
   "commission_pct": "Commission %",
-  "calendar_later": "After set-up you can link the calendar of each room, so bookings from the platform show up by themselves."
+  "calendar_later": "At the end of the set-up you can connect each platform's calendar, so the nights booked there show up here.",
+  "bookings_title": "Bring in your bookings",
+  "bookings_text": "Connect the calendar of your platform. Then add your coming stays with one tap.",
+  "bookings_hint": "Homesty reads the platform's calendar every hour while the app is open. A calendar has dates only: no guest names, no prices. Each stay becomes a booking at the room's rate, for a guest named after the platform. You can change the name and the price in the booking. Each room has its own link; the next screen shows where to find it.",
+  "bookings_connect": "Connect {{channel}} calendar",
+  "bookings_later": "Later"
 }

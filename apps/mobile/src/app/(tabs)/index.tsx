@@ -1,10 +1,11 @@
 import { BACKUP_REMINDER_DAYS, type TodayBooking, backupAgeDays, listIcalFeeds, todayOverview } from '@homey/core';
-import { router, useFocusEffect } from 'expo-router';
+import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { useApp, useCan, useQuery, useT } from '@/lib/app';
 import { hasPin } from '@/platform/security';
+import { AFTER_SETUP } from '@/screens/Onboarding';
 import { Banner, Btn, Card, Divider, Empty, ListItem, Screen, Section, money } from '@/ui';
 
 export default function TodayScreen() {
@@ -24,7 +25,13 @@ export default function TodayScreen() {
   useFocusEffect(
     useCallback(() => {
       void hasPin().then(setPinSet);
-    }, []),
+      // The owner chose "Connect … calendar" at the end of the set-up: open that screen once.
+      const next = db?.getMeta(AFTER_SETUP);
+      if (db && next) {
+        db.tx(() => db.setMeta(AFTER_SETUP, null));
+        router.push(next as Href);
+      }
+    }, [db]),
   );
   const open = (b: TodayBooking) => router.push(`/booking/${b.id}`);
   const due = (b: TodayBooking) => (b.dueBase > 0 ? t('today.owes', { amount: money(b.dueBase) }) : null);

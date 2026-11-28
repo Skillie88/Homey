@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CHANNELS,
   DEFAULT_EXTRAS,
   LANGS,
   LANG_LABEL,
@@ -38,13 +39,16 @@ import { notify } from '@/ui/dialogs';
 import { LangButton } from '@/ui/LangButton';
 import { colors, icon, space } from '@/ui/theme';
 
-type Step = 'language' | 'notice' | 'property' | 'rooms' | 'platforms' | 'extras' | 'cash' | 'restore' | 'join';
-const WIZARD: Step[] = ['property', 'rooms', 'platforms', 'extras', 'cash'];
-/** The booking platforms asked about in the set-up, with their usual commission. */
-const PLATFORMS = [
-  { key: 'booking_com', name: 'Booking.com', pct: '15' },
-  { key: 'airbnb', name: 'Airbnb', pct: '15.5' },
-] as const;
+type Step = 'language' | 'notice' | 'property' | 'rooms' | 'platforms' | 'extras' | 'cash' | 'bookings' | 'restore' | 'join';
+/** The last step, "Bring in your bookings", is there only when a platform is ticked. */
+const WIZARD: Step[] = ['property', 'rooms', 'platforms', 'extras', 'cash', 'bookings'];
+/** The booking platforms asked about in the set-up, with their usual commission from the channel defaults. */
+const PLATFORMS = ['booking_com', 'airbnb', 'agoda'].map((key) => {
+  const c = DEFAULT_CHANNELS.find((x) => x.key === key)!;
+  return { key, name: c.name, pct: String(c.commissionBps / 100) };
+});
+/** Where the app goes right after the set-up (read once by the Today screen). */
+export const AFTER_SETUP = 'open_after_setup';
 const FIXED = ['exp_wages', 'exp_rent', 'exp_internet', 'exp_licences'] as const;
 const CURRENCY_CHOICES = [
   { value: 'LKR', label: 'LKR' },
@@ -90,16 +94,24 @@ export function Onboarding() {
   const [memberships, setMemberships] = useState<Membership[] | null>(null);
 
   if (!db) return null;
-  const index = WIZARD.indexOf(step);
+  const ticked = PLATFORMS.filter((p) => platforms[p.key].on);
+  const wizard = ticked.length > 0 ? WIZARD : WIZARD.filter((s) => s !== 'bookings');
+  const index = wizard.indexOf(step);
+  const last = index === wizard.length - 1;
   const roomName = (r: RoomDraft, i: number) => r.name.trim() || t('setup.room_default', { n: i + 1 });
 
-  const finish = () => {
+  /** Set everything up; with `calendarOf` the app then opens the Platform calendars on that platform and the first room. */
+  const finish = (calendarOf?: string) => {
     setBusy(true);
     try {
       db.tx(() => {
         const ctx = createProperty(db, host, { name, language: lang, ownerName: owner });
         acknowledgeNotice(db, ctx.now());
-        rooms.forEach((r, i) => addRoom(ctx, { name: roomName(r, i), baseRateMinor: parseAmount(r.rate, r.currency) ?? 0, currency: r.currency }));
+        const roomIds = rooms.map((r, i) => addRoom(ctx, { name: roomName(r, i), baseRateMinor: parseAmount(r.rate, r.currency) ?? 0, currency: r.currency }));
+        if (calendarOf) {
+          db.setMeta(AFTER_SETUP, `/ical?channel=${calendarOf}&room=${roomIds[0]}`);
+          db.setMeta('calendar_offer_seen', '1');
+        }
         const names = Object.fromEntries(DEFAULT_EXTRAS.map((e) => [e.key, t(`extras.${e.key}`)]));
         seedExtras(
           ctx,
@@ -138,11 +150,9 @@ export function Onboarding() {
   const next = () => {
     if (step === 'property' && !name.trim()) return void notify(t('errors.name_required'));
     if (step === 'rooms' && rooms.some((r) => !(Number(parseAmount(r.rate, r.currency)) > 0))) return void notify(t('errors.invalid_amount'));
-    if (step === 'cash') {
-      if (!fetchedRates && ['USD', 'EUR'].some((c) => !(Number(rates[c]) > 0))) return void notify(t('errors.invalid_rate'));
-      return finish();
-    }
-    setStep(WIZARD[index + 1]);
+    if (step === 'cash' && !fetchedRates && ['USD', 'EUR'].some((c) => !(Number(rates[c]) > 0))) return void notify(t('errors.invalid_rate'));
+    if (last) return finish();
+    setStep(wizard[index + 1]);
   };
 
   const pickBackup = async () => {
@@ -194,7 +204,7 @@ export function Onboarding() {
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: insets.top + space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm, backgroundColor: colors.bg }}>
       <Txt variant="small" style={{ flex: 1 }}>
-        {index >= 0 ? t('setup.step', { n: index + 1, total: WIZARD.length }) : ''}
+        {index >= 0 ? t('setup.step', { n: index + 1, total: wizard.length }) : ''}
       </Txt>
       <LangButton />
     </View>
@@ -333,8 +343,12 @@ export function Onboarding() {
       <Screen
         footer={
           <Row>
-            {index > 0 ? <Btn kind="ghost" label={t('common.back')} onPress={() => setStep(WIZARD[index - 1])} style={{ flex: 1 }} /> : null}
-            <Btn testID="wizard-next" label={step === 'cash' ? t('setup.finish') : t('common.next')} disabled={busy} onPress={next} style={{ flex: 2 }} />
+            {index > 0 ? <Btn kind="ghost" label={t('common.back')} onPress={() => setStep(wizard[index - 1])} style={{ flex: 1 }} /> : null}
+            {step === 'bookings' ? (
+              <Btn testID="wizard-later" kind="secondary" label={t('setup.bookings_later')} disabled={busy} onPress={() => finish()} style={{ flex: 2 }} />
+            ) : (
+              <Btn testID="wizard-next" label={last ? t('setup.finish') : t('common.next')} disabled={busy} onPress={next} style={{ flex: 2 }} />
+            )}
           </Row>
         }>
         {step === 'property' ? (
@@ -452,6 +466,17 @@ export function Onboarding() {
                 {name} · {rooms.map((r, i) => `${roomName(r, i)} ${money(parseAmount(r.rate, r.currency) ?? 0, r.currency)}`).join(' · ')}
               </Txt>
             ) : null}
+          </>
+        ) : null}
+
+        {step === 'bookings' ? (
+          <>
+            <Txt variant="title">{t('setup.bookings_title')}</Txt>
+            <Txt>{t('setup.bookings_text')}</Txt>
+            <Info text={t('setup.bookings_hint')} />
+            {ticked.map((p) => (
+              <Btn key={p.key} testID={`connect-${p.key}`} label={t('setup.bookings_connect', { channel: p.name })} disabled={busy} onPress={() => finish(p.key)} />
+            ))}
           </>
         ) : null}
       </Screen>
