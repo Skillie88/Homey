@@ -45,23 +45,35 @@
     "faq": [
       {
         "q": "Does it work without internet?",
-        "a": "Yes. Everything works offline."
+        "a": "Yes. Everything works offline on your phone."
       },
       {
-        "q": "Where is my data?",
-        "a": "On your phone, encrypted. On the Free plan you keep your own backup file. We cannot recover a lost phone."
+        "q": "Do I need to know accounting?",
+        "a": "No. You tap what happens. The books are kept for you, and your accountant can export them."
+      },
+      {
+        "q": "Does it work with Booking.com and Airbnb?",
+        "a": "Yes. Commission and payouts are kept per booking, and their calendar links show their bookings in your calendar. It does not change your prices on the platforms."
       },
       {
         "q": "Can guests pay in dollars or euros?",
-        "a": "Yes, also mixed with rupees. You set the rate; it is saved with the payment."
+        "a": "Yes, also mixed with rupees. The rate of the day is filled in for you and saved with the payment."
       },
       {
-        "q": "Which phones?",
-        "a": "Android 8 or newer."
+        "q": "Which phones? And on a computer?",
+        "a": "Android 8 or newer. On a computer you sign in on this website and use the same app in your browser."
+      },
+      {
+        "q": "What does it cost?",
+        "a": "Free on one phone, with everything in it. Cloud costs {{monthly}} a month or {{yearly}} a year: automatic backup, and one guesthouse on several devices."
+      },
+      {
+        "q": "Where is my data?",
+        "a": "On your phone, encrypted. On the Free plan you keep your own backup file; we cannot recover a lost phone. With Cloud a copy is kept safe for you."
       },
       {
         "q": "What if I stop paying for Cloud?",
-        "a": "Nothing is locked. The app keeps working on your phone."
+        "a": "Nothing is locked. The app keeps working on your phone and your records stay yours."
       }
     ],
     "end_title": "Start today",

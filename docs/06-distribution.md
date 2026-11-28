@@ -29,6 +29,10 @@ base64 < homesty-upload.keystore | tr -d '\n'      # → secret ANDROID_KEYSTORE
 
 The password you type at the first command is the secret `ANDROID_KEYSTORE_PASSWORD`.
 
+No computer with Java at hand: the workflow "Create signing key (once)" makes the key in GitHub
+Actions; the steps and the trade-off are in [08-play-store.md](08-play-store.md), together with
+everything for Google Play.
+
 Keep the keystore and its passwords offline in two separate places. **If the key is lost, the app
 can never be updated again** (Android refuses an update signed with another key) and the package
 cannot be re-registered under developer verification.

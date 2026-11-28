@@ -5,6 +5,10 @@
  *   npx expo export --platform web --output-dir dist
  *   node e2e/serve.cjs dist 8787 &
  *   node e2e/screens.cjs http://localhost:8787 ../web/public/screens
+ *
+ * With "play" as a third argument: the same screens as Google Play wants them for the store
+ * listing (JPEG, 1170 x 2280):
+ *   node e2e/screens.cjs http://localhost:8787 store/play/screens play
  */
 const { chromium } = require('playwright');
 const fs = require('node:fs');
@@ -12,13 +16,14 @@ const sharp = require('sharp');
 
 const BASE = process.argv[2] ?? 'http://localhost:8787';
 const OUT = process.argv[3];
-if (!OUT) throw new Error('usage: node e2e/screens.cjs <base-url> <output-dir>');
+if (!OUT) throw new Error('usage: node e2e/screens.cjs <base-url> <output-dir> [play]');
+const PLAY = process.argv[4] === 'play';
 const id = (t) => `[data-testid="${t}"]`;
 
 (async () => {
   const browser = await chromium.launch();
   for (const lang of ['en', 'si', 'ta']) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2 });
+    const context = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: PLAY ? 3 : 2 });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -29,7 +34,9 @@ const id = (t) => `[data-testid="${t}"]`;
     // WebP: a fifth of the size of a PNG, which matters on a slow mobile connection.
     const shot = async (name) => {
       await page.waitForTimeout(500);
-      await sharp(await page.screenshot()).webp({ quality: 82 }).toFile(`${dir}/${name}.webp`);
+      const image = sharp(await page.screenshot());
+      if (PLAY) await image.jpeg({ quality: 88 }).toFile(`${dir}/${name}.jpg`);
+      else await image.webp({ quality: 82 }).toFile(`${dir}/${name}.webp`);
     };
     const home = async () => {
       for (let i = 0; i < 5 && !(await page.locator(id('tab-today')).last().isVisible()); i++) {

@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next';
 import { SITE_URL, site } from '@/config';
 import { SEO_UPDATED, allSeoPages, seoAlternates } from '@/seo';
 
-const PAGES = ['', '/login', '/legal/terms', '/legal/privacy', '/legal/dpa'];
+const PAGES = ['', '/login', '/legal/terms', '/legal/privacy', '/legal/delete-account', '/legal/dpa'];
 
 /** Every public page: the general pages in each language, then each country's pages in that country's languages. */
 export default function sitemap(): MetadataRoute.Sitemap {

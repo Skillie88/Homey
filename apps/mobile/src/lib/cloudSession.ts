@@ -26,9 +26,17 @@ interface Extra {
   supabaseAnonKey?: string;
   licencePublicKey?: string;
   inboundDomain?: string;
+  store?: string;
 }
 export const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
 export const cloudConfigured = !!extra.supabaseUrl && !!extra.supabaseAnonKey;
+/**
+ * The build that Google Play distributes. Google does not allow an app from its store to lead to
+ * a payment page outside it, so this build shows the plan and its status, and no way to buy.
+ */
+export const playBuild = extra.store === 'play';
+/** Reading bookings from forwarded e-mails exists only where an address for them has been set up. */
+export const importConfigured = !!extra.inboundDomain;
 /** The browser build with an account behind it: the visitor signs in on the website and works in their own guesthouse. */
 export const webAccount = isWebAccount && cloudConfigured;
 

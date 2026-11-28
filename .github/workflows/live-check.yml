@@ -59,6 +59,7 @@ jobs:
           check /en/login 200
           check /en/legal/privacy 200 'Google API Services User Data Policy'
           check /en/legal/terms 200 'Terms of use'
+          check /en/legal/delete-account 200 'Delete your'
           check /en/stay/palm-rest 200 'Palm Rest'
           check /en/sri-lanka 200 'application/ld+json'
           check /si/sri-lanka 200 'si-LK'

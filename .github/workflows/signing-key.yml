@@ -1,0 +1,84 @@
+name: Create signing key (once)
+
+# Makes the key that signs every version of the app, for owners who have no computer with Java.
+# Run it ONCE. The same key must sign every later version: a phone refuses an update signed with
+# another key, and Google Play refuses it too.
+#
+# Before you run it:
+#   Settings → Secrets and variables → Actions → New repository secret
+#   Name:  ANDROID_KEYSTORE_PASSWORD
+#   Value: a long random password from a password manager (24 characters or more, letters and digits)
+#
+# What you get: a file to download for one day ("homesty-signing-key"), holding
+#   homesty-release.keystore      the key itself, locked with your password. Keep it offline, in two places.
+#   ANDROID_KEYSTORE_BASE64.txt   the same key as text. Paste it into a second repository secret
+#                                 named ANDROID_KEYSTORE_BASE64.
+# Then delete this run (Actions → this run → ⋯ → Delete workflow run): that removes the download.
+#
+# This repository is public. While the download exists, anyone signed in to GitHub can fetch the
+# locked key file. It cannot be opened without your password, which is why the password must be
+# long and random, and why the run is deleted as soon as the key is stored. With a computer that
+# has Java you can make the key there instead (docs/06-distribution.md) and never upload it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type CREATE to make the signing key. Do this once only.'
+        required: true
+
+permissions: {}
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check that this is the first and only time
+        run: |
+          if [ "$CONFIRM" != "CREATE" ]; then echo "::error::Type CREATE in the box to confirm."; exit 1; fi
+          if [ -n "$EXISTING" ]; then
+            echo "::error::A signing key is already stored (ANDROID_KEYSTORE_BASE64). Never replace it: phones and Google Play would refuse every later version."
+            exit 1
+          fi
+          if [ -z "$PASSWORD" ]; then echo "::error::First add the repository secret ANDROID_KEYSTORE_PASSWORD (a long random password)."; exit 1; fi
+          if [ "${#PASSWORD}" -lt 24 ]; then echo "::error::ANDROID_KEYSTORE_PASSWORD is too short. Use 24 characters or more from a password manager."; exit 1; fi
+          if ! printf '%s' "$PASSWORD" | grep -q '[0-9]' || ! printf '%s' "$PASSWORD" | grep -q '[A-Za-z]'; then echo "::error::ANDROID_KEYSTORE_PASSWORD must contain letters and digits."; exit 1; fi
+          if [ "$(printf '%s' "$PASSWORD" | fold -w1 | sort -u | wc -l)" -lt 10 ]; then echo "::error::ANDROID_KEYSTORE_PASSWORD repeats too few different characters. Use a random one from a password manager."; exit 1; fi
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          EXISTING: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Make the key
+        run: |
+          mkdir key
+          keytool -genkeypair -keystore key/homesty-release.keystore -storetype PKCS12 -alias homey \
+            -keyalg RSA -keysize 4096 -validity 10000 -storepass:env PASSWORD \
+            -dname "CN=Homesty, O=Appje B.V., C=NL"
+          base64 -w0 key/homesty-release.keystore > key/ANDROID_KEYSTORE_BASE64.txt
+          fingerprint=$(keytool -list -keystore key/homesty-release.keystore -storepass:env PASSWORD -alias homey | sed -nE 's/.*SHA-256\): *//p')
+          {
+            echo "Homesty signing key, made on $(date -u +%Y-%m-%d)."
+            echo
+            echo "SHA-256 of the certificate (public, safe to share): $fingerprint"
+            echo
+            echo "1. Keep homesty-release.keystore and your password offline, in two places."
+            echo "   Without them no new version of the app can ever be published."
+            echo "2. GitHub → Settings → Secrets and variables → Actions → New repository secret"
+            echo "   Name:  ANDROID_KEYSTORE_BASE64"
+            echo "   Value: the whole text of ANDROID_KEYSTORE_BASE64.txt"
+            echo "3. Delete the workflow run that made this file, so the download is gone."
+          } > key/README.txt
+          echo "SHA-256 of the certificate (public): $fingerprint"
+        env:
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homesty-signing-key
+          path: key/
+          retention-days: 1
+          if-no-files-found: error

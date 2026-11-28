@@ -1,6 +1,6 @@
 {
   "title": "Cloud plan",
-  "intro": "Cloud is optional. It keeps a copy of your data online, lets several phones work together, backs up every day and can read booking e-mails for you. Without it the app keeps working fully on this phone.",
+  "intro": "Cloud is optional. It keeps a copy of your data online, lets several phones work together and backs up every day. Without it the app keeps working fully on this phone.",
   "not_configured": "This version of the app has no Cloud connection. Everything works on this phone only.",
   "email": "Your e-mail address",
   "send_code": "Send me a code",
@@ -58,5 +58,6 @@
   "join_check": "Check again",
   "join_go": "Join this guesthouse",
   "join_loading": "Downloading your data…",
-  "needs_plan": "Your guesthouse is now linked to your account. Choose the Cloud plan below; after that your data is saved in the Cloud and shared with your other devices."
+  "needs_plan": "Your guesthouse is now linked to your account. Choose the Cloud plan below; after that your data is saved in the Cloud and shared with your other devices.",
+  "needs_plan_plain": "Your guesthouse is now linked to your account. Once the account has an active Cloud plan, your data is saved in the Cloud and shared with your other devices."
 }

@@ -5,7 +5,7 @@ import { Linking, View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery, useT } from '@/lib/app';
 import { type ImportDraftRow, addMember, cloudInfo, deleteMyCloudData, ensureInboundAddress, fetchImportDrafts, resolveImportDraft } from '@/lib/cloud';
-import { type Session, cloudConfig, cloudConfigured, extra, getSession, licenceState, refreshLicence, requestCode, runSync, signOut, verifyCode } from '@/lib/cloudSession';
+import { type Session, cloudConfig, cloudConfigured, extra, getSession, importConfigured, playBuild, licenceState, refreshLicence, requestCode, runSync, signOut, verifyCode } from '@/lib/cloudSession';
 import { connectProperty } from '@/lib/join';
 import { Banner, Btn, Card, Chips, Divider, Empty, Field, Info, Line, ListItem, money, Screen, Section, Txt } from '@/ui';
 import { notify, promptText } from '@/ui/dialogs';
@@ -88,7 +88,7 @@ export default function CloudScreen() {
   const connect = () =>
     run(async () => {
       // Without an active plan the guesthouse is linked to the account, and that is all for now.
-      if ((await connectProperty(ctx)) === 'needs_plan') return setMessage(t('cloud.needs_plan'));
+      if ((await connectProperty(ctx)) === 'needs_plan') return setMessage(t(playBuild ? 'cloud.needs_plan_plain' : 'cloud.needs_plan'));
       await sync();
     });
 
@@ -193,7 +193,7 @@ export default function CloudScreen() {
             <Line label={t('cloud.plan')} value={t(`cloud.plan_${licence?.plan ?? 'free'}`)} />
             <Txt variant="small">{stateText}</Txt>
             {region && region !== 'unset' ? <Txt variant="small">{t('cloud.region', { region })}</Txt> : null}
-            <Btn small kind="secondary" label={t('cloud.subscribe')} onPress={() => void Linking.openURL(`${extra.siteUrl}/${lang}/account`)} />
+            {playBuild ? null : <Btn small kind="secondary" label={t('cloud.subscribe')} onPress={() => void Linking.openURL(`${extra.siteUrl}/${lang}/account`)} />}
             <Btn small kind="ghost" label={t('cloud.sign_out')} onPress={() => void run(async () => (await signOut(), await load()))} />
           </Card>
 
@@ -214,6 +214,7 @@ export default function CloudScreen() {
 
           {syncOn ? (
             <>
+              {importConfigured ? (
               <Section title={t('cloud.import_title')}>
                 <Card>
                   <Info text={t('cloud.import_hint')} />
@@ -240,6 +241,7 @@ export default function CloudScreen() {
                   })}
                 </Card>
               </Section>
+              ) : null}
 
               <Section title={t('cloud.staff_title')}>
                 <Card>

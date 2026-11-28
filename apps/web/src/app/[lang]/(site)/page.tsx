@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: LangParams }): Prom
  * Told to search engines in their own format: who is behind the site and which logo belongs to it
  * (shown next to search results), the site's name, and that it is a free Android app.
  */
-function searchData(description: string): string {
+function searchData(description: string, faq: Array<{ q: string; a: string }>): string {
   const logo = `${SITE_URL}/brand/homesty-icon-512.png`;
   const data = {
     '@context': 'https://schema.org',
@@ -41,6 +41,7 @@ function searchData(description: string): string {
         offers: { '@type': 'Offer', price: '0', priceCurrency: site.prices.currency },
         publisher: { '@id': `${SITE_URL}/#organization` },
       },
+      { '@type': 'FAQPage', mainEntity: faq.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.a } })) },
     ],
   };
   return JSON.stringify(data).replace(/</g, '\\u003c');
@@ -74,6 +75,8 @@ export default async function Home({ params }: { params: LangParams }) {
     [h.step2_title, h.step2_text],
     [h.step3_title, h.step3_text],
   ];
+  // The prices in the answers come from the same place as the price block.
+  const faq = h.faq.map((item) => ({ q: item.q, a: item.a.replace('{{monthly}}', amount(site.prices.cloudMonthly)).replace('{{yearly}}', amount(site.prices.cloudYearly)) }));
   const shots: Array<[string, string]> = [
     ['today', h.shot_today],
     ['extras', h.shot_extras],
@@ -85,7 +88,7 @@ export default async function Home({ params }: { params: LangParams }) {
   ];
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: searchData(d.meta.description) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: searchData(d.meta.description, faq) }} />
       <section className="hero">
         <div className="wrap hero-in">
           <div className="hero-text">
@@ -219,7 +222,7 @@ export default async function Home({ params }: { params: LangParams }) {
         <div className="wrap narrow">
           <h2 data-reveal>{h.faq_title}</h2>
           <div className="faq">
-            {h.faq.map((item) => (
+            {faq.map((item) => (
               <details key={item.q} data-reveal>
                 <summary>{item.q}</summary>
                 <p>{item.a}</p>
