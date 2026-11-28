@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Logo } from '@/components/Logo';
 import { Motion } from '@/components/Motion';
 import { SiteHeader } from '@/components/SiteHeader';
-import { site } from '@/config';
+import { demoUrl, site } from '@/config';
 import { type LangParams, pageContext } from '@/lib/page';
 import { marketsIn } from '@/markets';
 import { TOPICS, seoPage, seoPath, seoTexts } from '@/seo';
@@ -35,6 +35,9 @@ export default async function SiteLayout({ children, params }: { children: React
           </div>
           {guides.length > 0 ? (
             <nav aria-label={seoTexts(lang).ui.more_title} data-testid="footer-guides">
+              <a href={demoUrl(lang)} data-testid="footer-demo">
+                {d.nav.demo}
+              </a>
               {guides.map(([href, label]) => (
                 <Link key={href} href={href}>
                   {label}

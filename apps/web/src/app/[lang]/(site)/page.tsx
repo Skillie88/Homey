@@ -107,17 +107,6 @@ export default async function Home({ params }: { params: LangParams }) {
               ))}
             </ul>
             {download('hero-download', true)}
-            <p className="reassure">
-              {h.cta_note}
-              {available ? (
-                <>
-                  {' · '}
-                  <a href={demoHref} data-testid="hero-demo">
-                    {h.cta_demo_or}
-                  </a>
-                </>
-              ) : null}
-            </p>
           </div>
           <div className="phone" aria-hidden="true">
             {/* A real screen of the app in the visitor's language (apps/mobile/e2e/screens.cjs). */}
@@ -135,6 +124,7 @@ export default async function Home({ params }: { params: LangParams }) {
             {/* Names of the booking platforms whose bookings, commission and payouts the app keeps track of. */}
             <img src="/partners/booking.png" alt="Booking.com" width={418} height={77} className="booking" loading="lazy" decoding="async" />
             <img src="/partners/airbnb.png" alt="Airbnb" width={447} height={147} className="airbnb" loading="lazy" decoding="async" />
+            <img src="/partners/agoda.png" alt="Agoda" width={431} height={220} className="agoda" loading="lazy" decoding="async" />
           </div>
           <p className="reassure center" data-reveal>
             {h.works_text}

@@ -97,7 +97,6 @@ export function SeoArticle({ market, lang, page, d, available }: { market: Marke
               ))}
             </ul>
             {cta('seo-cta')}
-            <p className="reassure">{d.home.cta_note}</p>
           </div>
           <div className="phone" aria-hidden="true">
             <img src={`/screens/${lang}/${PAGE_SHOT[page]}.webp`} alt="" width={390} height={760} decoding="async" fetchPriority="high" />

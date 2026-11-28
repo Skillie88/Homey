@@ -542,6 +542,9 @@ ul.checks li::before {
 .works-logos .airbnb {
   height: 38px;
 }
+.works-logos .agoda {
+  height: 44px;
+}
 .trio {
   display: grid;
   gap: 12px;
