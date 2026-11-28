@@ -1541,6 +1541,11 @@ table.simple td {
     opacity: 1;
     transform: none;
   }
+  /* Safety net: while the script that reveals blocks is not running (still loading, or failed),
+     every block shows by itself after a moment. Nothing stays hidden for want of a script. */
+  .js:not(.motion) [data-reveal]:not(.in) {
+    animation: reveal-anyway 0.45s 2.5s var(--ease) forwards;
+  }
   .js [data-reveal]:nth-child(2) {
     transition-delay: 0.1s;
   }
@@ -1552,6 +1557,12 @@ table.simple td {
   }
   .js [data-reveal]:nth-child(5) {
     transition-delay: 0.4s;
+  }
+}
+@keyframes reveal-anyway {
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
