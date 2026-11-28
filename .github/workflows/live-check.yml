@@ -77,7 +77,8 @@ jobs:
           curl -sS --max-time 30 "$SITE/en" | grep -o '<meta property="og:image" content="[^"]*"\|<link rel="canonical" href="[^"]*"\|"logo":"[^"]*"' | head -4
           echo "--- sign in with Google: what Supabase reports, and whether the sign-in page offers it"
           curl -sS --max-time 20 "https://iegmrtehbnppelbuomsy.supabase.co/auth/v1/settings" -H "apikey: sb_publishable_hc2SiuXUFF41SMWzu2W_mg_b5nsSj4r" | jq -c '{google: .external.google, email: .external.email, disable_signup, mailer_autoconfirm}' || echo "no answer from Supabase"
-          if curl -sS --max-time 30 "$SITE/en/login" | grep -q 'data-testid="google-signin"'; then echo "sign-in page: Google button shown"; else echo "::warning::sign-in page: no Google button"; fi
+          # The button itself is drawn in the browser; the page carries the decision as data.
+          if curl -sS --max-time 30 "$SITE/en/login" | grep -Eq 'google\\?":true'; then echo "sign-in page: offers Google"; else echo "::warning::sign-in page: does not offer Google (it follows Supabase within five minutes)"; fi
           echo "--- payments and licences: are the settings in place? (answers without signing in)"
           say() { # name, status received, status that means "configured"
             if [ "$2" = "$3" ]; then echo "$1: configured ($2)"; elif [ "$2" = "503" ]; then echo "::warning::$1: a setting is missing in Vercel (503)"; else echo "::warning::$1: unexpected answer $2"; fi
