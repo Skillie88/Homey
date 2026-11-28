@@ -189,5 +189,20 @@
     "legal": "Legal",
     "checksums": "Checksums (SHA-256)",
     "trademarks": "Booking.com and Airbnb are trademarks of their owners. Homey is not affiliated with them."
+  },
+  "consent": {
+    "title": "Allow access?",
+    "wants": "{{app}} wants to use your Homey account.",
+    "as": "Signed in as {{email}}",
+    "scopes_title": "It will be able to:",
+    "scope_openid": "Confirm who you are",
+    "scope_email": "See your e-mail address",
+    "scope_profile": "See your name",
+    "scope_phone": "See your phone number",
+    "scope_data": "Read and change your Homey data as you",
+    "allow": "Allow",
+    "deny": "Deny",
+    "invalid": "This link is not valid or has expired.",
+    "back": "Afterwards you go back to {{site}}."
   }
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import type { Dict } from '@/i18n';
+import { nextPath } from '@/lib/next-path';
 import { type PublicCloudConfig, useCloudSession } from '@/lib/supabase-browser';
 
 interface Props {
@@ -18,8 +19,11 @@ export function LoginClient({ lang, t, cloud }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
 
+  // Where to go once signed in: the dashboard, or the page of this site that sent the visitor here (?next=/…).
+  const destination = () => nextPath(new URLSearchParams(window.location.search).get('next')) ?? `/${lang}/dashboard`;
+
   useEffect(() => {
-    if (session) window.location.replace(`/${lang}/dashboard`);
+    if (session) window.location.replace(destination());
   }, [session, lang]);
 
   if (!cloud) return <div className="notice">{t.not_configured}</div>;
@@ -28,7 +32,7 @@ export function LoginClient({ lang, t, cloud }: Props) {
   const sendLink = async () => {
     if (!client || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMessage({ tone: 'danger', text: t.error });
     setBusy(true);
-    const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}/${lang}/dashboard` } });
+    const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}${destination()}` } });
     setBusy(false);
     setMessage(error ? { tone: 'danger', text: t.error } : { tone: 'ok', text: t.link_sent });
   };

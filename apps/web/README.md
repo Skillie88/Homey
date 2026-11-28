@@ -33,8 +33,11 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
    `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
    `invoice.payment_failed`; copy its signing secret to `STRIPE_WEBHOOK_SECRET`. Enable the Customer
    Portal in Stripe (Settings → Billing → Customer portal).
-6. Supabase: Auth → URL configuration → add `https://<your-domain>/**` to the redirect allow-list
-   (magic-link sign-in returns to `/<lang>/account`).
+6. Supabase: Auth → URL configuration → Site URL = `https://<your-domain>` and add
+   `https://<your-domain>/**` to the redirect allow-list (two stars: the sign-in link returns to
+   `/<lang>/dashboard`, and one star does not match a path with a slash in it). Only if other
+   applications should sign people in with their Homey account: Auth → OAuth Server → Authorization
+   path = `/oauth/consent` (the consent screen is `src/app/[lang]/(site)/oauth/consent`).
 7. Licence key: generate once (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`),
    store as `LICENCE_SIGNING_KEY`, then read the public key from `/api/licence/public-key` and compile it
    into the app. Back the private key up offline: changing it invalidates every token in the field.
@@ -44,6 +47,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 | Route | What |
 |---|---|
 | `/{en,si,ta}` … | Pages. `/login` etc. without a language redirect to the visitor's language (cookie, then `Accept-Language`, then English). |
+| `/oauth/consent?authorization_id=…` | Consent screen of the Supabase OAuth 2.1 server: sign in if needed, show the asking application, allow or deny. |
 | `GET /api/download[?abi=…]` | Redirects straight to the newest published APK (32-bit file when the phone does not say). |
 | `GET /api/checksums` | SHA-256 of each file of the newest release, plain text. |
 | `GET /api/update?versionCode=N` | `{latestVersionCode, latestVersion, mandatory, notes:{en,si,ta}, apks:[{abi,url,sha256,size}]}`. CDN-cached. |
