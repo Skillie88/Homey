@@ -70,8 +70,20 @@ export function SceneArt({ scene, title }: { scene: Scene; title: string }) {
   );
 }
 
-/** A photo when the owner uploaded one, the drawn stand-in otherwise. */
-export function SitePicture({ picture }: { picture: Picture }) {
-  if (picture.kind === 'photo') return <img src={picture.src} alt={picture.alt} loading="lazy" decoding="async" />;
+/** A photo or its drawn stand-in. Photos load lazily, except the big one at the top (`eager`), which the guest sees first. */
+export function SitePicture({ picture, eager }: { picture: Picture; eager?: boolean }) {
+  if (picture.kind === 'photo') {
+    return (
+      <img
+        src={picture.src}
+        alt={picture.alt}
+        width={picture.width}
+        height={picture.height}
+        loading={eager ? 'eager' : 'lazy'}
+        fetchPriority={eager ? 'high' : undefined}
+        decoding="async"
+      />
+    );
+  }
   return <SceneArt scene={picture.scene} title={picture.alt} />;
 }

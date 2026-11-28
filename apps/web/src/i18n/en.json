@@ -218,6 +218,16 @@
     "book": "Book direct on WhatsApp",
     "made_with": "Made with",
     "ask_stay": "Hello {{name}}, do you have a room free? My dates: ",
-    "ask_room": "Hello {{name}}, is the {{room}} free? My dates: "
+    "ask_room": "Hello {{name}}, is the {{room}} free? My dates: ",
+    "about": "About us",
+    "photos": "Photos",
+    "contact": "Contact",
+    "whatsapp": "WhatsApp",
+    "call": "Call",
+    "email": "E-mail",
+    "book_call": "Call to book",
+    "book_email": "E-mail to book",
+    "email_subject": "Room at {{name}}",
+    "photo_alt": "{{name}}, photo {{n}}"
   }
 }

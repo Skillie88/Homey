@@ -9,6 +9,7 @@ export const palmRest: GuesthouseSite = {
   tagline: 'A quiet family guesthouse, five minutes from the beach.',
   points: ['Four rooms around a garden', 'Home-cooked rice and curry', 'Airport pickup on request'],
   hero: { kind: 'scene', scene: 'coast', alt: 'Palm trees and the sea at sunset' },
+  photos: [],
   rooms: [
     { name: 'Garden room', sleeps: 2, priceMinor: 900_000, currency: 'LKR', points: ['Double bed', 'Fan', 'Own bathroom'], picture: { kind: 'scene', scene: 'garden', alt: 'Garden room' } },
     { name: 'Sea view', sleeps: 2, priceMinor: 3_500, currency: 'USD', points: ['Balcony', 'Air conditioning', 'Own bathroom'], picture: { kind: 'scene', scene: 'sea', alt: 'Sea view room' } },
@@ -28,7 +29,7 @@ export const palmRest: GuesthouseSite = {
 
 const SITES: Record<string, GuesthouseSite> = { [palmRest.slug]: palmRest };
 
-/** The page for an address, or null. For now only the example; later looked up for Cloud properties. */
-export function getSite(slug: string): GuesthouseSite | null {
+/** The made-up example at this address, or null (published guesthouses: published.ts). */
+export function getExample(slug: string): GuesthouseSite | null {
   return SITES[slug.toLowerCase()] ?? null;
 }

@@ -1065,6 +1065,256 @@ ol.timeline li > span:last-child {
   }
 }
 
+/* Parts every design has. */
+.gs {
+  --gs-accent: var(--primary);
+  --gs-book: #128c4b;
+}
+.gs-hero--plain .gs-hero-text {
+  position: static;
+  padding: 56px 20px 28px;
+  background: linear-gradient(150deg, var(--primary-dark), var(--primary));
+}
+.gs-about p {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+.gs-gallery {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 84%;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  margin: 0 -16px;
+  padding: 0 16px 6px;
+  scrollbar-width: thin;
+}
+.gs-gallery figure {
+  margin: 0;
+  scroll-snap-align: center;
+  border-radius: 16px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: var(--border);
+}
+.gs-gallery img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gs-room--plain .gs-room-body {
+  padding: 16px;
+}
+.gs-contact {
+  display: grid;
+  gap: 10px;
+}
+.gs-way {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.05rem;
+}
+.gs-way > span:first-child {
+  font-size: 1.5rem;
+}
+.gs-way > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.gs-way small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.gs-way--whatsapp {
+  border-color: #128c4b55;
+  background: #128c4b0f;
+}
+.gs-bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40vw;
+}
+.gs-bar .btn.gs-book--call,
+.gs-bar .btn.gs-book--email {
+  background: var(--gs-accent);
+  box-shadow: none;
+}
+
+/* Design "garden": cream and terracotta, a serif face, the name first and the photo below it. */
+.gs--garden {
+  --gs-accent: #a8471f;
+  --card: #fbf6ec;
+  --border: #e9dfcc;
+  --muted: #6d5f4b;
+  background: #fbf6ec;
+  color: #2e2418;
+}
+.gs--garden h1,
+.gs--garden h2,
+.gs--garden h3,
+.gs--garden .gs-price {
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', 'Homesty Sinhala', 'Homesty Tamil', serif;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.gs--garden .gs-hero {
+  display: flex;
+  flex-direction: column-reverse;
+  color: inherit;
+}
+.gs--garden .gs-hero-text,
+.gs--garden .gs-hero--plain .gs-hero-text {
+  position: static;
+  padding: 40px 20px 22px;
+  background: none;
+  text-align: center;
+}
+.gs--garden .gs-hero h1 {
+  font-size: clamp(2.3rem, 11vw, 3.6rem);
+  line-height: 1.05;
+  margin: 6px 0 10px;
+}
+.gs--garden .gs-place {
+  color: var(--gs-accent);
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.gs--garden .gs-tagline {
+  font-style: italic;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+.gs--garden .gs-hero-art {
+  height: min(52vh, 380px);
+  margin: 0 14px;
+  border-radius: 28px 28px 120px 28px;
+  box-shadow: 0 18px 40px rgba(80, 50, 20, 0.18);
+}
+.gs--garden .gs-main h2 {
+  text-align: center;
+  font-size: 1.6rem;
+}
+.gs--garden .gs-main h2::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin: 10px auto 0;
+  border-radius: 3px;
+  background: var(--gs-accent);
+}
+.gs--garden .gs-room,
+.gs--garden .gs-way,
+.gs--garden .gs-extras,
+.gs--garden .gs-facts {
+  background: #fffdf8;
+  box-shadow: none;
+}
+.gs--garden .gs-gallery figure {
+  border-radius: 22px 22px 22px 60px;
+}
+.gs--garden .gs-bar {
+  background: rgba(251, 246, 236, 0.96);
+}
+
+/* Design "evening": dark, gold, bold capitals; a framed photo with the place on it, the name below. */
+.gs--evening {
+  --gs-accent: #e3a83b;
+  --card: #15151f;
+  --border: #2d2d3d;
+  --muted: #a7a6b8;
+  background: #15151f;
+  color: #f3f1ea;
+}
+.gs--evening h1,
+.gs--evening h2 {
+  font-family: 'Avenir Next Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, 'Homesty Sinhala', 'Homesty Tamil', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.gs--evening .gs-hero {
+  padding: 14px 14px 0;
+}
+.gs--evening .gs-hero-art {
+  height: min(56vh, 400px);
+  border-radius: 20px;
+  border: 1px solid #ffffff22;
+}
+.gs--evening .gs-hero-text,
+.gs--evening .gs-hero--plain .gs-hero-text {
+  position: static;
+  padding: 22px 6px 8px;
+  background: none;
+}
+.gs--evening .gs-hero h1 {
+  font-size: clamp(2.4rem, 13vw, 4rem);
+  line-height: 0.95;
+  margin: 0 0 12px;
+}
+.gs--evening .gs-hero h1::after {
+  content: '';
+  display: block;
+  width: 64px;
+  height: 4px;
+  margin-top: 14px;
+  background: var(--gs-accent);
+}
+.gs--evening .gs-place {
+  position: absolute;
+  top: 28px;
+  left: 28px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(21, 21, 31, 0.78);
+  color: var(--gs-accent);
+  font-size: 0.9rem;
+}
+.gs--evening .gs-hero--plain .gs-place {
+  position: static;
+  display: inline-block;
+  margin-bottom: 14px;
+}
+.gs--evening .gs-tagline {
+  color: var(--muted);
+}
+.gs--evening .gs-main h2 {
+  color: var(--gs-accent);
+  font-size: 1.25rem;
+}
+.gs--evening .gs-room,
+.gs--evening .gs-way,
+.gs--evening .gs-extras,
+.gs--evening .gs-facts {
+  background: #1d1d2a;
+  box-shadow: none;
+}
+.gs--evening .btn.ghost {
+  color: #f3f1ea;
+  border-color: #ffffff33;
+}
+.gs--evening .gs-way--whatsapp {
+  background: #128c4b22;
+}
+.gs--evening .gs-bar {
+  background: rgba(21, 21, 31, 0.94);
+}
+.gs--evening .gs-made {
+  color: var(--muted);
+}
+
 /* ---------- Footer ---------- */
 .footer {
   border-top: 1px solid var(--border);

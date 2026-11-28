@@ -82,7 +82,8 @@ function secured(request: NextRequest): { headers: Headers; csp: string } {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'nonce-${nonce}'`,
-    "img-src 'self' data:",
+    // Photos of a guesthouse's own website come from Supabase Storage (bucket "site-photos"), same origin as the API.
+    `img-src 'self' data:${supabase ? ` ${supabase}` : ''}`,
     "font-src 'self'",
     `connect-src 'self'${supabase ? ` ${supabase}` : ''}`,
     "object-src 'none'",
