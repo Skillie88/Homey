@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { Share } from 'react-native';
 
 /** Write bytes to the cache folder and open the Android share sheet (WhatsApp, Drive, e-mail …). */
 export async function shareBytes(bytes: Uint8Array, filename: string, mimeType: string): Promise<void> {
@@ -36,5 +37,18 @@ export async function pickFileBytes(): Promise<{ name: string; bytes: Uint8Array
     return { name: picked.result.name, bytes: await picked.result.bytes() };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Hand a link to the owner: the Android share sheet, which offers "Copy" next to WhatsApp, e-mail …
+ * (the app has no clipboard module of its own). Resolves to what happened, for the message after it.
+ */
+export async function shareLink(url: string): Promise<'shared' | 'copied' | 'failed'> {
+  try {
+    await Share.share({ message: url });
+    return 'shared';
+  } catch {
+    return 'failed';
   }
 }

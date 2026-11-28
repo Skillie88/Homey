@@ -188,6 +188,16 @@ export const deleteMyCloudData = (cfg: CloudConfig, propertyId: string) =>
 
 // ------------------------------------------------------------------------ iCal
 
+/**
+ * The room's calendar link (iCal export) that the owner pastes into Booking.com, Airbnb and Agoda.
+ * The server keeps one secret token per room (ensure_calendar_link, 0007_calendar_links.sql); the
+ * website serves the feed at <siteUrl>/ical/<token>.ics from what this guesthouse has synced.
+ */
+export async function ensureCalendarLink(cfg: CloudConfig, propertyId: string, roomId: string, siteUrl: string): Promise<string> {
+  const token = await rpc<string>(cfg, 'ensure_calendar_link', { p_property_id: propertyId, p_room_id: roomId });
+  return `${siteUrl.replace(/\/+$/, '')}/ical/${token}.ics`;
+}
+
 /** Download a channel calendar. iCal links are public, unauthenticated URLs chosen by the owner. */
 export async function fetchIcal(url: string, opts: { timeoutMs?: number; fetch?: typeof fetch } = {}): Promise<string> {
   if (!/^https:\/\//i.test(url)) throw new CloudError('invalid_url', 'The calendar link must start with https://', 0);

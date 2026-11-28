@@ -38,3 +38,18 @@ export function pickFileBytes(): Promise<{ name: string; bytes: Uint8Array } | n
     input.click();
   });
 }
+
+/** In the browser the link goes straight to the clipboard; where that is not allowed, the browser's share sheet. */
+export async function shareLink(url: string): Promise<'shared' | 'copied' | 'failed'> {
+  try {
+    await navigator.clipboard.writeText(url);
+    return 'copied';
+  } catch {
+    try {
+      await navigator.share({ url });
+      return 'shared';
+    } catch {
+      return 'failed';
+    }
+  }
+}

@@ -35,6 +35,8 @@ export const cloudConfigured = !!extra.supabaseUrl && !!extra.supabaseAnonKey;
  * a payment page outside it, so this build shows the plan and its status, and no way to buy.
  */
 export const playBuild = extra.store === 'play';
+/** The website's address. The browser build is served by the website itself, so there it is the page's own origin. */
+export const siteUrl = (): string => extra.siteUrl || (Platform.OS === 'web' ? (globalThis.location?.origin ?? '') : '');
 /** Reading bookings from forwarded e-mails exists only where an address for them has been set up. */
 export const importConfigured = !!extra.inboundDomain;
 /** The browser build with an account behind it: the visitor signs in on the website and works in their own guesthouse. */
