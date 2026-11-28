@@ -3,6 +3,7 @@ import {
   type IcalFeedRow,
   type ImportDraft,
   type PulledRow,
+  type SiteDesign,
   type SyncRow,
   type SyncTransport,
   listIcalFeeds,
@@ -52,7 +53,12 @@ export class SubscriptionLapsedError extends CloudError {
   }
 }
 
-async function request<T>(cfg: CloudConfig, path: string, init: { method: 'GET' | 'POST'; body?: unknown }): Promise<T> {
+/** `body` is sent as JSON; `bytes` as they are, with their own content type (Storage uploads). */
+async function request<T>(
+  cfg: CloudConfig,
+  path: string,
+  init: { method: 'GET' | 'POST' | 'DELETE'; body?: unknown; bytes?: { data: Uint8Array; type: string }; headers?: Record<string, string> },
+): Promise<T> {
   const doFetch = cfg.fetch ?? fetch;
   const token = typeof cfg.accessToken === 'function' ? await cfg.accessToken() : cfg.accessToken;
   const controller = new AbortController();
@@ -61,8 +67,8 @@ async function request<T>(cfg: CloudConfig, path: string, init: { method: 'GET' 
   try {
     res = await doFetch(`${cfg.url.replace(/\/+$/, '')}${path}`, {
       method: init.method,
-      headers: { apikey: cfg.anonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers: { apikey: cfg.anonKey, Authorization: `Bearer ${token}`, 'Content-Type': init.bytes?.type ?? 'application/json', Accept: 'application/json', ...init.headers },
+      body: init.bytes ? (init.bytes.data as BodyInit) : init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: controller.signal,
     });
   } catch (e) {
@@ -186,6 +192,73 @@ export const exportMyData = (cfg: CloudConfig, propertyId: string) => rpc<{ form
  */
 export const deleteMyCloudData = (cfg: CloudConfig, propertyId: string) =>
   request<{ request_id: string; rows_deleted: number; files_deleted: number }>(cfg, '/functions/v1/delete-my-data', { method: 'POST', body: { property_id: propertyId } });
+
+// ------------------------------------------------------------------ My website
+
+/** A photo on the guesthouse's website: where it is in the bucket "site-photos", and its size in pixels. */
+export interface SitePhoto {
+  path: string;
+  w: number;
+  h: number;
+}
+
+/** What the owner fills in. The server checks every field (save_my_site, 0008_sites.sql). */
+export interface SiteContent {
+  name: string;
+  place: string;
+  tagline: string;
+  about: string;
+  /** International form without "+" (see whatsappNumber in @homey/core), or empty. */
+  whatsapp: string;
+  phone: string;
+  email: string;
+  show_prices: boolean;
+  photos: SitePhoto[];
+  /** A Google Maps link, or empty. */
+  map: string;
+}
+
+export interface MySite {
+  property_id: string;
+  /** The address, given on the first publish and kept from then on; null before that. */
+  slug: string | null;
+  design: SiteDesign;
+  published: boolean;
+  content: Partial<SiteContent>;
+  updated_at: string;
+  /** False while the plan is not active: the page is not shown then. */
+  plan_active: boolean;
+}
+
+/** The property's website, or null when none was saved yet. */
+export const getMySite = (cfg: CloudConfig, propertyId: string) => rpc<MySite | null>(cfg, 'get_my_site', { p_property_id: propertyId });
+
+/** Save it; `publish` true puts it online (needs an active plan), false takes it offline. */
+export const saveMySite = (cfg: CloudConfig, input: { propertyId: string; design: SiteDesign; content: SiteContent; publish: boolean; slugCandidates: string[] }) =>
+  rpc<MySite>(cfg, 'save_my_site', {
+    p_property_id: input.propertyId,
+    p_design: input.design,
+    p_content: input.content,
+    p_publish: input.publish,
+    p_slug_candidates: input.slugCandidates,
+  });
+
+/** Where anyone can see a photo of the website. */
+export const sitePhotoUrl = (cfg: Pick<CloudConfig, 'url'>, path: string) => `${cfg.url.replace(/\/+$/, '')}/storage/v1/object/public/site-photos/${path}`;
+
+/** Upload one JPEG to <property_id>/<name>.jpg. The bucket refuses anything over 1.5 MB. */
+export async function uploadSitePhoto(cfg: CloudConfig, path: string, jpeg: Uint8Array): Promise<void> {
+  await request(cfg, `/storage/v1/object/site-photos/${path}`, {
+    method: 'POST',
+    bytes: { data: jpeg, type: 'image/jpeg' },
+    headers: { 'x-upsert': 'false', 'cache-control': 'max-age=31536000' },
+  });
+}
+
+/** Remove photos that are no longer on the website. */
+export async function deleteSitePhotos(cfg: CloudConfig, paths: string[]): Promise<void> {
+  if (paths.length > 0) await request(cfg, '/storage/v1/object/site-photos', { method: 'DELETE', body: { prefixes: paths } });
+}
 
 // ------------------------------------------------------------------------ iCal
 

@@ -112,6 +112,14 @@ The app's own offline licence check (30 days) is separate; this is the server-si
   and the backup files; keeps a `deletion_requests` row as evidence and the Stripe subscription row
   as a billing record. The phone keeps its local data.
 * **Export** (`export_my_data`): the whole property as one JSON document, for portability.
+* **My website** (migration `0008_sites.sql`, screen `/website`, page `/<lang>/stay/<slug>`): table `sites`
+  (server only) holds the design, what the owner typed and the photo paths; `save_my_site` (owner or
+  manager) checks every field, gives the address on the first publish (first free one of the app's
+  `slugCandidates`, never a reserved one, kept from then on) and needs an active plan to publish;
+  the website reads `site_page` / `published_sites` with the secret key and shows nothing while the plan
+  is not active. Photos are JPEGs of at most 1.5 MB in the public bucket `site-photos/<property>/`
+  (in the browser resized to 1600 px; on the phone compressed and stripped of Exif, not resized:
+  the image picker of SDK 58 cannot). "Delete my data" removes the row (trigger) and the photos (edge function).
 
 ### Calendar links (iCal export)
 

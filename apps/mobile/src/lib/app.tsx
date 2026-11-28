@@ -241,6 +241,7 @@ const PERMISSIONS: Record<string, Role[]> = {
   bookings: ['owner', 'manager'],
   checkout: ['owner', 'manager'],
   extras: ['owner', 'manager', 'staff'],
+  website: ['owner', 'manager'],
 };
 
 export function can(role: Role, what: keyof typeof PERMISSIONS | string): boolean {

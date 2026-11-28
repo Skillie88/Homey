@@ -64,6 +64,7 @@ export const privacy: LegalDocument = {
         'Staff accounts: name, role and sign-in e-mail address.',
         'Technical details of each phone or browser that is connected: a name for the device and a random identifier.',
         'Booking import, where it is offered: confirmations or screenshots the owner forwards. Their text is sent to a language-model provider only to read the booking details from it. The result is a draft that the owner must check and confirm.',
+        'The guesthouse\'s own website, if the owner makes one ("My website"): the texts, contact details and photos the owner adds. Once the owner publishes it, the website, its photos and the names of the rooms (and their prices, if the owner shows them) are public: anyone can see them, and search engines may list them. Photos are stored without the location data the camera added. Taking the website offline hides it; deleting the Cloud records also deletes the website and its photos.',
       ],
     },
     {

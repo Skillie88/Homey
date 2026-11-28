@@ -25,6 +25,7 @@ export default function MoreScreen() {
   const owner = useCan('settings');
   const profit = useCan('profit');
   const manage = useCan('bookings');
+  const website = useCan('website');
   const user = useUser();
   const property = useQuery((ctx) => getProperty(ctx));
   const backupDue = useBackupDue();
@@ -44,6 +45,7 @@ export default function MoreScreen() {
         { id: 'rates', glyph: '💱', label: t('settings.menu_rates'), href: '/rates' },
         ...(profit ? [{ id: 'forecast', glyph: '🔮', label: t('dash.forecast_title'), href: '/forecast' }] : []),
         ...(profit ? [{ id: 'accountant', glyph: '📒', label: t('dash.accountant_view'), href: '/accountant' }] : []),
+        ...(website ? [{ id: 'website', glyph: '🌐', label: t('cloud.site_title'), href: '/website' }] : []),
       ]
     : [];
   const setup: Item[] = [
