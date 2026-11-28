@@ -1,19 +1,39 @@
 name: Release APK
 
-# Push a tag like v0.1.0 to build the signed APKs and publish them with their SHA-256 checksums.
+# Push a tag like v0.1.0 (equal to VERSION in apps/mobile/app.config.ts) and this workflow
+#   1. builds the APKs, signed with your key,
+#   2. publishes them with their SHA-256 checksums as a GitHub release,
+#   3. writes them into apps/web/releases.json on main, which switches on the download button
+#      on the website and offers the update inside the app.
+#
 # Required repository secrets (Settings → Secrets and variables → Actions):
-#   ANDROID_KEYSTORE_BASE64   the upload keystore, base64 encoded (keep the original offline, in two places)
-#   ANDROID_KEYSTORE_PASSWORD
-#   ANDROID_KEY_ALIAS
-#   ANDROID_KEY_PASSWORD
-# The same key must be the one registered for the package under Android developer verification.
+#   ANDROID_KEYSTORE_BASE64    the signing keystore, base64 encoded (keep the original offline, in two places)
+#   ANDROID_KEYSTORE_PASSWORD  its password
+# Optional: ANDROID_KEY_ALIAS (default "homey"), ANDROID_KEY_PASSWORD (default: the keystore password).
+# The same key must sign every later version, and is the one to register for the package under
+# Android developer verification and to hand to Google Play when the app goes there.
+#
+# "Run workflow" by hand is a rehearsal: same build with a throw-away key, nothing is published.
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Addresses compiled into the app. They are public by nature (every phone and browser sees them).
+  # Override with repository variables when the site moves to its own domain.
+  EXPO_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://homey-blush-beta.vercel.app' }}
+  EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://iegmrtehbnppelbuomsy.supabase.co' }}
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_hc2SiuXUFF41SMWzu2W_mg_b5nsSj4r' }}
+  REAL: ${{ github.event_name == 'push' }}
 
 jobs:
   release:
@@ -21,6 +41,21 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Check the tag and the signing key before anything is built
+        run: |
+          version=$(sed -nE "s/^const VERSION = '([^']+)';/\1/p" apps/mobile/app.config.ts)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ "$REAL" = "true" ]; then
+            echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then echo "::error::Tag $GITHUB_REF_NAME does not match the app version $version in apps/mobile/app.config.ts"; exit 1; fi
+            if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then echo "::error::Repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD are not set"; exit 1; fi
+          else
+            echo "TAG=v$version" >> "$GITHUB_ENV"
+            echo "Rehearsal: throw-away signing key, nothing will be published."
+          fi
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -32,38 +67,52 @@ jobs:
       - run: npm ci
       - name: Tests must pass before anything is signed
         run: npm test -w @homey/core
+      - name: Fetch the public key that checks Cloud licences
+        run: |
+          key=$(curl -fsS --retry 3 "$EXPO_PUBLIC_SITE_URL/api/licence/public-key" | jq -r '.publicKeyHex // empty') || true
+          if ! echo "$key" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "::error::$EXPO_PUBLIC_SITE_URL/api/licence/public-key gave no key. Set LICENCE_SIGNING_KEY in Vercel and redeploy."
+            exit 1
+          fi
+          echo "EXPO_PUBLIC_LICENCE_PUBLIC_KEY=$key" >> "$GITHUB_ENV"
       - name: Generate the Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install
         env:
           CI: '1'
-      - name: Restore the signing key
-        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+      - name: Put the signing key in place
+        run: |
+          if [ "$REAL" = "true" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -alias homey -keyalg RSA -keysize 2048 -validity 1 -storepass rehearsal-only -dname "CN=Homey rehearsal"
+          fi
+          keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null || { echo "::error::The keystore does not open with ANDROID_KEYSTORE_PASSWORD, or has no key named $KEY_ALIAS"; exit 1; }
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || 'rehearsal-only' }}
+          KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || 'homey' }}
       - uses: gradle/actions/setup-gradle@v4
       - name: Build signed release APKs
         working-directory: apps/mobile/android
         run: >-
           ./gradlew assembleRelease --no-daemon
           -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore"
-          -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD"
-          -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS"
-          -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+          -Pandroid.injected.signing.store.password="$STORE_PASSWORD"
+          -Pandroid.injected.signing.key.alias="$KEY_ALIAS"
+          -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
         env:
           NODE_ENV: production
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || 'rehearsal-only' }}
+          KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || 'homey' }}
+          KEY_PASSWORD: ${{ github.event_name == 'push' && (secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) || 'rehearsal-only' }}
       - name: Name files, write checksums, enforce the 30 MB limit
-        id: files
         run: |
           out=release-files
           mkdir -p "$out"
-          version="${GITHUB_REF_NAME#v}"
           for f in apps/mobile/android/app/build/outputs/apk/release/*.apk; do
             abi=$(basename "$f" | sed -E 's/^app-(.*)-release\.apk$/\1/')
-            cp "$f" "$out/homey-$version-$abi.apk"
+            cp "$f" "$out/homey-$VERSION-$abi.apk"
           done
           cd "$out"
           sha256sum *.apk > SHA256SUMS
@@ -71,12 +120,30 @@ jobs:
           for f in *.apk; do
             if [ "$(stat -c %s "$f")" -gt $((30 * 1024 * 1024)) ]; then echo "::error::$f is larger than 30 MB"; exit 1; fi
           done
-          keytool -printcert -jarfile "$(ls *.apk | head -1)" | grep -E 'SHA256' > SIGNING-CERTIFICATE.txt || true
+          cert=$(keytool -printcert -jarfile "$(ls *.apk | head -1)" | grep -E 'SHA256:' | head -1)
+          if [ -z "$cert" ]; then echo "::error::The APK is not signed"; exit 1; fi
+          echo "$cert" > SIGNING-CERTIFICATE.txt
+          echo "CERT=$cert" >> "$GITHUB_ENV"
+      - name: Remove the signing key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - name: Rehearsal ends here (shows what would be published)
+        if: env.REAL != 'true'
+        run: node apps/web/scripts/publish-release.mjs --dir release-files --tag "$TAG" --repo "$GITHUB_REPOSITORY" --dry
       - name: Publish GitHub release
+        if: env.REAL == 'true'
         uses: softprops/action-gh-release@v2
         with:
           files: release-files/*
           generate_release_notes: true
-      - name: Remove the signing key from the runner
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - name: Switch on the download on the website
+        if: env.REAL == 'true'
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          node apps/web/scripts/publish-release.mjs --dir release-files --tag "$TAG" --repo "$GITHUB_REPOSITORY" --cert "$CERT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web/releases.json
+          git commit -m "Publish $TAG on the website"
+          git push origin main

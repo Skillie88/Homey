@@ -5,20 +5,25 @@
 * `ci.yml` (every pull request): builds the release APKs for `arm64-v8a` and `armeabi-v7a`, fails if
   either is over **30 MB**, uploads them with `SHA256SUMS` as a test artifact (signed with the debug
   key – not for distribution).
-* `release.yml` (tag `v*`): runs the ledger tests, builds the APKs **signed with your upload key**,
-  writes `SHA256SUMS` and the signing-certificate fingerprint, and publishes a GitHub release.
-  Secrets needed: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-  `ANDROID_KEY_PASSWORD`.
+* `release.yml` (tag `v*`, equal to `VERSION` in `apps/mobile/app.config.ts`): runs the ledger tests,
+  builds the APKs **signed with your key**, publishes them with `SHA256SUMS` and the
+  signing-certificate fingerprint as a GitHub release, and writes them into `apps/web/releases.json`
+  on `main`. That last step switches on the download button (`GET /api/download`), the checksum list
+  (`GET /api/checksums`) and the in-app update (`GET /api/update`).
+  Secrets needed: `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`.
+* "Run workflow" on `release.yml` is a rehearsal: the same build with a throw-away key, nothing published.
 
-After a release, copy the file URLs, sizes and SHA-256 values into `apps/web/releases.json`; the
-download button (`GET /api/download`), `GET /api/checksums` and `GET /api/update` read that file.
+For a later version: raise `VERSION` and `VERSION_CODE` in `apps/mobile/app.config.ts`, describe the
+change in `apps/mobile/release-notes.json` (three languages), then tag.
 
 ## Signing key (do this once, carefully)
 
 ```
-keytool -genkeypair -v -keystore homey-upload.keystore -alias homey -keyalg RSA -keysize 4096 -validity 10000
-keytool -list -v -keystore homey-upload.keystore -alias homey   # note the SHA-256 fingerprint
+keytool -genkeypair -keystore homey-upload.keystore -alias homey -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Homey"
+base64 < homey-upload.keystore | tr -d '\n'      # → secret ANDROID_KEYSTORE_BASE64
 ```
+
+The password you type at the first command is the secret `ANDROID_KEYSTORE_PASSWORD`.
 
 Keep the keystore and its passwords offline in two separate places. **If the key is lost, the app
 can never be updated again** (Android refuses an update signed with another key) and the package
