@@ -1,27 +1,27 @@
 /* One small stylesheet, no framework: the whole site has to load fast on a slow mobile connection. */
 @font-face {
-  font-family: 'Homey Sinhala';
+  font-family: 'Homesty Sinhala';
   font-weight: 400;
   font-display: swap;
   src: local('Noto Sans Sinhala'), url('/fonts/NotoSansSinhala_400Regular.ttf') format('truetype');
   unicode-range: U+0D80-0DFF, U+200C-200D;
 }
 @font-face {
-  font-family: 'Homey Sinhala';
+  font-family: 'Homesty Sinhala';
   font-weight: 700;
   font-display: swap;
   src: local('Noto Sans Sinhala Bold'), url('/fonts/NotoSansSinhala_700Bold.ttf') format('truetype');
   unicode-range: U+0D80-0DFF, U+200C-200D;
 }
 @font-face {
-  font-family: 'Homey Tamil';
+  font-family: 'Homesty Tamil';
   font-weight: 400;
   font-display: swap;
   src: local('Noto Sans Tamil'), url('/fonts/NotoSansTamil_400Regular.ttf') format('truetype');
   unicode-range: U+0B80-0BFF, U+200C-200D;
 }
 @font-face {
-  font-family: 'Homey Tamil';
+  font-family: 'Homesty Tamil';
   font-weight: 700;
   font-display: swap;
   src: local('Noto Sans Tamil Bold'), url('/fonts/NotoSansTamil_700Bold.ttf') format('truetype');
@@ -62,7 +62,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Homey Sinhala', 'Homey Tamil', sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Homesty Sinhala', 'Homesty Tamil', sans-serif;
   font-size: 16px;
   line-height: 1.55;
   -webkit-tap-highlight-color: transparent;

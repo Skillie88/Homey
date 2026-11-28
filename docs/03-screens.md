@@ -84,7 +84,7 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
 * **Demo** (`/demo-app?example=1&lang=…`; `/<lang>/demo` redirects there): the app itself, full screen,
   built for the browser (`apps/web/scripts/build-demo.mjs`, committed in `apps/web/public/demo-app`),
   opened in an example guesthouse of eleven weeks (`packages/core/src/demo.ts`, built with the
-  ordinary events). The Homey mark in the top left corner leads back to the website; under More the
+  ordinary events). The Homesty mark in the top left corner leads back to the website; under More the
   visitor can start again or start empty and go through the set-up. Everything stays in that browser.
 * **A guesthouse's own page** (`/<lang>/stay/<name>`, later `<name>.<SITES_DOMAIN>`): one format so far
   ("coast"): big picture with name and place, three points, rooms with their price, extras, a few

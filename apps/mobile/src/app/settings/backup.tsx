@@ -31,7 +31,7 @@ export default function BackupSettings() {
         try {
           const now = ctx.now();
           const bytes = exportBackup(ctx.db, { passphrase: password, random, now });
-          await shareBytes(bytes, `homey-backup-${ctx.today()}.hbk`, 'application/octet-stream');
+          await shareBytes(bytes, `homesty-backup-${ctx.today()}.hbk`, 'application/octet-stream');
           markBackupDone(ctx.db, now);
           setPassword('');
           setRepeat('');

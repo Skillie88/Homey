@@ -14,13 +14,21 @@ permissions:
   contents: read
 
 env:
-  SITE: ${{ vars.SITE_URL || 'https://homey-blush-beta.vercel.app' }}
+  # The site's own domain; while that does not answer yet, the address Vercel gave the project.
+  SITE: ${{ vars.SITE_URL || 'https://homesty.app' }}
+  FALLBACK: https://homey-blush-beta.vercel.app
 
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Find the site
+        run: |
+          if curl -fsS --max-time 20 "$SITE/api/version" > /dev/null; then echo "Checking $SITE"; else
+            echo "::warning::$SITE does not answer yet (domain not connected?). Checking $FALLBACK instead."
+            echo "SITE=$FALLBACK" >> "$GITHUB_ENV"
+          fi
       - name: Wait until the site serves this commit
         if: github.event_name == 'push'
         run: |
@@ -49,6 +57,7 @@ jobs:
           check /demo-app 200 '/demo-app/_expo/'
           check /en/login 200
           check /en/stay/palm-rest 200 'Palm Rest'
+          echo "own address: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://palm-rest.homesty.app/ || echo no-answer) for https://palm-rest.homesty.app/"
           check /screens/si/dashboard.webp 200
           check /api/update?versionCode=0 200 'latestVersionCode'
           check /api/checksums 200

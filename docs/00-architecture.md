@@ -1,6 +1,6 @@
-# Homey – architecture and stack decisions
+# Homesty – architecture and stack decisions
 
-> Working name **Homey** (taken from the repository). The display name, Android `applicationId`
+> Working name **Homesty** (taken from the repository). The display name, Android `applicationId`
 > and website domain live in one place each (`apps/mobile/app.config.ts`, `apps/web/src/config.ts`).
 > The `applicationId` and signing key become permanent the moment the first public APK ships
 > (they are what gets registered under Android developer verification), so fix them before launch.

@@ -32,7 +32,7 @@ export default function AboutScreen() {
     <Screen>
       <Stack.Screen options={{ title: t('settings.about_title') }} />
       <Card>
-        <Txt variant="h2">Homey</Txt>
+        <Txt variant="h2">Homesty</Txt>
         <Line label={t('settings.version_label')} value={versionName} />
         <Line label={t('settings.build_label')} value={String(versionCode)} />
       </Card>

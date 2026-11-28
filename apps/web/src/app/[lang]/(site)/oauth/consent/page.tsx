@@ -5,7 +5,7 @@ import { publicCloudConfig } from '@/lib/public-config';
 
 /**
  * Consent screen of the Supabase OAuth 2.1 server (Authentication → OAuth Server → Authorization
- * path = /oauth/consent). Only used when another application lets people sign in with their Homey
+ * path = /oauth/consent). Only used when another application lets people sign in with their Homesty
  * account; Supabase sends them here with ?authorization_id=….
  */
 export default async function Consent({ params, searchParams }: { params: LangParams; searchParams: Promise<{ authorization_id?: string | string[] }> }) {

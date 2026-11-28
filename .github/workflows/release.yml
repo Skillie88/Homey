@@ -30,7 +30,7 @@ concurrency:
 env:
   # Addresses compiled into the app. They are public by nature (every phone and browser sees them).
   # Override with repository variables when the site moves to its own domain.
-  EXPO_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://homey-blush-beta.vercel.app' }}
+  EXPO_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://homesty.app' }}
   EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://iegmrtehbnppelbuomsy.supabase.co' }}
   EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_hc2SiuXUFF41SMWzu2W_mg_b5nsSj4r' }}
   REAL: ${{ github.event_name == 'push' }}
@@ -85,7 +85,7 @@ jobs:
           if [ "$REAL" = "true" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           else
-            keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -alias homey -keyalg RSA -keysize 2048 -validity 1 -storepass rehearsal-only -dname "CN=Homey rehearsal"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -alias homey -keyalg RSA -keysize 2048 -validity 1 -storepass rehearsal-only -dname "CN=Homesty rehearsal"
           fi
           expected=$(keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | sed -nE 's/.*SHA-256\): *//p' | tr -d ':' | tr 'A-F' 'a-f')
           if ! echo "$expected" | grep -Eq '^[0-9a-f]{64}$'; then echo "::error::The keystore does not open with ANDROID_KEYSTORE_PASSWORD, or has no key named $KEY_ALIAS"; exit 1; fi
@@ -114,7 +114,7 @@ jobs:
           mkdir -p "$out"
           for f in apps/mobile/android/app/build/outputs/apk/release/*.apk; do
             abi=$(basename "$f" | sed -E 's/^app-(.*)-release\.apk$/\1/')
-            cp "$f" "$out/homey-$VERSION-$abi.apk"
+            cp "$f" "$out/homesty-$VERSION-$abi.apk"
           done
           cd "$out"
           sha256sum *.apk > SHA256SUMS

@@ -75,13 +75,13 @@ export default function AccountantScreen() {
       void notify(errorMessage(e, t));
     }
   };
-  const exportJournal = () => run(() => shareText(journalCsv(journal(ctxExport, { from, to, limit: 100_000 }), nameOf, eventLabel), `homey-journal-${month}.csv`, 'text/csv'));
-  const exportTrial = () => run(() => shareText(trialBalanceCsv(tb, nameOf), `homey-trial-balance-${asOf}.csv`, 'text/csv'));
+  const exportJournal = () => run(() => shareText(journalCsv(journal(ctxExport, { from, to, limit: 100_000 }), nameOf, eventLabel), `homesty-journal-${month}.csv`, 'text/csv'));
+  const exportTrial = () => run(() => shareText(trialBalanceCsv(tb, nameOf), `homesty-trial-balance-${asOf}.csv`, 'text/csv'));
   const exportXlsx = () =>
     run(() =>
       shareBytes(
         toXlsx(accountantSheets({ entries: journal(ctxExport, { from, to, limit: 100_000 }), trial: tb, pnl: profitAndLoss(ctxExport, from, to), nameOf, eventLabel })),
-        `homey-accounts-${month}.xlsx`,
+        `homesty-accounts-${month}.xlsx`,
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       ),
     );
@@ -100,7 +100,7 @@ export default function AccountantScreen() {
         nameOf,
         t,
       });
-      return shareHtmlAsPdf(html, `homey-report-${month}.pdf`);
+      return shareHtmlAsPdf(html, `homesty-report-${month}.pdf`);
     });
 
   const balanceRows = (rows: TrialBalanceRow[], sign: 1 | -1) =>

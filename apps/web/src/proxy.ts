@@ -28,16 +28,17 @@ function origin(url: string | undefined): string | null {
  * 2. Content-Security-Policy with a fresh nonce per request: no 'unsafe-inline' for scripts or styles.
  * 3. A guesthouse's own address (<name>.<SITES_DOMAIN>) shows that guesthouse's page.
  */
-/**
- * A guesthouse's own address: <name>.<SITES_DOMAIN> (for example palm-rest.homey.lk). Null on the
- * main site, and always while SITES_DOMAIN is not set.
- */
+/** Where guesthouses get their own address: <name>.homesty.app. Another domain can be set with SITES_DOMAIN. */
+const SITES_DOMAIN = (process.env.SITES_DOMAIN ?? 'homesty.app').toLowerCase();
+/** Names under that domain that are the website itself, never a guesthouse (keep in step with RESERVED_SLUGS in packages/core/src/sites.ts). */
+const OWN_NAMES = new Set(['www', 'app', 'api', 'admin', 'demo', 'demo-app', 'stay', 'login', 'account', 'dashboard', 'legal', 'help', 'support', 'mail', 'homesty', 'en', 'si', 'ta']);
+
+/** The guesthouse whose own address was asked for (palm-rest.homesty.app → palm-rest), or null on the main site. */
 function guesthouse(request: NextRequest): string | null {
-  const domain = process.env.SITES_DOMAIN?.toLowerCase();
   const host = (request.headers.get('host') ?? '').toLowerCase().split(':')[0];
-  if (!domain || !host.endsWith(`.${domain}`)) return null;
-  const name = host.slice(0, -domain.length - 1);
-  return /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/.test(name) && name !== 'www' ? name : null;
+  if (!host.endsWith(`.${SITES_DOMAIN}`)) return null;
+  const name = host.slice(0, -SITES_DOMAIN.length - 1);
+  return /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/.test(name) && !OWN_NAMES.has(name) ? name : null;
 }
 
 export function proxy(request: NextRequest) {

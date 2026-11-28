@@ -3,10 +3,10 @@
  * The same display name and Android package are set in apps/mobile/app.config.ts.
  */
 export const site = {
-  name: 'Homey',
-  androidPackage: 'lk.homey.app',
+  name: 'Homesty',
+  androidPackage: 'app.homesty',
   /** Placeholder until a support address exists. */
-  supportEmail: 'support@homey.example',
+  supportEmail: 'support@homesty.app',
   /** Legal entity that operates the Cloud plan. Placeholder: fill in before launch. */
   operator: '[Operator legal name, address]',
   minAndroid: '8.0',

@@ -19,8 +19,8 @@ change in `apps/mobile/release-notes.json` (three languages), then tag.
 ## Signing key (do this once, carefully)
 
 ```
-keytool -genkeypair -keystore homey-upload.keystore -alias homey -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Homey"
-base64 < homey-upload.keystore | tr -d '\n'      # → secret ANDROID_KEYSTORE_BASE64
+keytool -genkeypair -keystore homesty-upload.keystore -alias homey -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Homesty"
+base64 < homesty-upload.keystore | tr -d '\n'      # → secret ANDROID_KEYSTORE_BASE64
 ```
 
 The password you type at the first command is the secret `ANDROID_KEYSTORE_PASSWORD`.
@@ -72,7 +72,7 @@ Steps (only you can do them – they need your account):
      website verified in Google Search Console, organisation documents.
    * The free *limited distribution* account (50 devices, "no commercial intent") is not suitable.
 2. Decide the final package name (`ANDROID_PACKAGE` in `apps/mobile/app.config.ts`, currently the
-   placeholder `lk.homey.app`) **before** registering – it cannot be changed afterwards.
+   placeholder `app.homesty`) **before** registering – it cannot be changed afterwards.
 3. Register the package: enter the name, add the SHA-256 fingerprint of the upload key, and prove
    ownership by uploading an APK signed with that key that contains the console's snippet in its
    `assets/` folder. Put the snippet file in `apps/mobile/assets/` and tell me the file name; it is

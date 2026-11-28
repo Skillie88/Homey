@@ -1,6 +1,6 @@
 # @homey/web
 
-The Homey website: marketing pages, APK download with SHA-256 checksums, the in-app update manifest,
+The Homesty website: marketing pages, APK download with SHA-256 checksums, the in-app update manifest,
 Stripe subscriptions, offline-verifiable licence tokens, legal pages, the account page (export and
 delete Cloud data) and a read-only web dashboard. Next.js App Router, no UI framework, one stylesheet.
 
@@ -27,7 +27,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 4. Environment variables: everything in `.env.example`. `SUPABASE_SECRET_KEY`,
    `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `LICENCE_SIGNING_KEY` are secrets: set them for
    Production (and Preview only with test-mode values), never with a `NEXT_PUBLIC_` prefix.
-5. Stripe: create one product "Homey Cloud" with a monthly and a yearly recurring price and put the two
+5. Stripe: create one product "Homesty Cloud" with a monthly and a yearly recurring price and put the two
    price ids in `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY`. Add a webhook endpoint
    `https://<your-domain>/api/stripe/webhook` for the events `checkout.session.completed`,
    `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
@@ -36,7 +36,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 6. Supabase: Auth → URL configuration → Site URL = `https://<your-domain>` and add
    `https://<your-domain>/**` to the redirect allow-list (two stars: the sign-in link returns to
    `/<lang>/dashboard`, and one star does not match a path with a slash in it). Only if other
-   applications should sign people in with their Homey account: Auth → OAuth Server → Authorization
+   applications should sign people in with their Homesty account: Auth → OAuth Server → Authorization
    path = `/oauth/consent` (the consent screen is `src/app/[lang]/(site)/oauth/consent`).
 7. Licence key: generate once (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`),
    store as `LICENCE_SIGNING_KEY`, then read the public key from `/api/licence/public-key` and compile it
@@ -49,7 +49,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 | `/{en,si,ta}` … | Pages. `/login` etc. without a language redirect to the visitor's language (cookie, then `Accept-Language`, then English). |
 | `/oauth/consent?authorization_id=…` | Consent screen of the Supabase OAuth 2.1 server: sign in if needed, show the asking application, allow or deny. |
 | `/{en,si,ta}/demo`, `/demo-app` | The browser demo: a page with the app in a frame, and the app itself (built by `npm run build:demo` and committed in `public/demo-app`; run it again whenever the app or the ledger changes — CI fails when it is out of date). `/demo-app?example=1&lang=si` opens with the example guesthouse. |
-| `/{en,si,ta}/stay/<name>` | A guesthouse's own page (format "coast"). Only the example `palm-rest` exists. With `SITES_DOMAIN=homey.lk` set and a wildcard domain on Vercel, `palm-rest.homey.lk` shows the same page. |
+| `/{en,si,ta}/stay/<name>` | A guesthouse's own page (format "coast"). Only the example `palm-rest` exists. With `SITES_DOMAIN=homesty.app` set and a wildcard domain on Vercel, `palm-rest.homesty.app` shows the same page. |
 | `GET /api/rates?since=YYYY-MM-DD` | `{rates:[{date,currency,rateE6}]}`: LKR per USD and EUR for every day since. Public. `GET /api/cron/rates` (Vercel Cron, daily) stores today and fills holes of the last 120 days. Needs migration `0006_rates.sql`. |
 | `GET /api/download[?abi=…]` | Redirects straight to the newest published APK (32-bit file when the phone does not say). |
 | `GET /api/checksums` | SHA-256 of each file of the newest release, plain text. |
@@ -79,8 +79,8 @@ signing the APKs (format documented in `src/lib/releases.ts`):
   "minSupportedVersionCode": 1,
   "notes": { "en": "…", "si": "…", "ta": "…" },
   "apks": [
-    { "abi": "arm64-v8a", "url": "https://github.com/<owner>/<repo>/releases/download/v0.2.0/homey-0.2.0-arm64-v8a.apk", "sha256": "<64 hex>", "size": 21345678 },
-    { "abi": "armeabi-v7a", "url": "https://…/homey-0.2.0-armeabi-v7a.apk", "sha256": "<64 hex>", "size": 19876543 }
+    { "abi": "arm64-v8a", "url": "https://github.com/<owner>/<repo>/releases/download/v0.2.0/homesty-0.2.0-arm64-v8a.apk", "sha256": "<64 hex>", "size": 21345678 },
+    { "abi": "armeabi-v7a", "url": "https://…/homesty-0.2.0-armeabi-v7a.apk", "sha256": "<64 hex>", "size": 19876543 }
   ]
 }
 ```

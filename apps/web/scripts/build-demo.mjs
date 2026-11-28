@@ -54,7 +54,8 @@ if (!existsSync(expo)) {
   console.error('build-demo: Expo is not installed here. Run `npm install` in the repository root first.');
   process.exit(1);
 }
-execFileSync(process.execPath, [expo, 'export', '--platform', 'web', '--output-dir', 'dist-demo'], {
+// --clear: the app's name and addresses are compiled in, and a cached bundle would keep old ones.
+execFileSync(process.execPath, [expo, 'export', '--platform', 'web', '--output-dir', 'dist-demo', '--clear'], {
   cwd: mobile,
   stdio: 'inherit',
   // The demo lives under /demo-app and has no Cloud behind it: everything stays in the visitor's browser.

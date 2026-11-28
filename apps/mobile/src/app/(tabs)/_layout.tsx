@@ -22,10 +22,10 @@ export default function TabsLayout() {
         headerTintColor: colors.white,
         headerTitleStyle: { fontFamily: fontFor(lang, true), fontWeight: '700' },
         headerRight: () => <LangButton light />,
-        // Browser demo: the Homey mark in the top left corner leads back to the website.
+        // Browser demo: the Homesty mark in the top left corner leads back to the website.
         headerLeft: isDemo
           ? () => (
-              <Pressable testID="demo-home" accessibilityRole="link" accessibilityLabel="Homey" onPress={() => demoHome(lang)} hitSlop={8} style={{ marginLeft: 12 }}>
+              <Pressable testID="demo-home" accessibilityRole="link" accessibilityLabel="Homesty" onPress={() => demoHome(lang)} hitSlop={8} style={{ marginLeft: 12 }}>
                 <Image source={require('../../../assets/favicon.png')} style={{ width: 30, height: 30, borderRadius: 8 }} />
               </Pressable>
             )

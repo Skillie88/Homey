@@ -1,7 +1,7 @@
 import { sha1 } from '@noble/hashes/legacy.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 
-/** Namespace for all deterministic Homey ids (a random v4 UUID, fixed forever). */
+/** Namespace for all deterministic Homesty ids (a random v4 UUID, fixed forever). */
 const NAMESPACE = '7b1f3c52-9a64-4d0e-8f27-5c1d2e3a4b60';
 
 function hexToBytes(hex: string): Uint8Array {

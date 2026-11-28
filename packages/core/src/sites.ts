@@ -6,7 +6,7 @@
  */
 
 /** Addresses that belong to the site itself and can never be a guesthouse. */
-export const RESERVED_SLUGS = ['www', 'app', 'api', 'admin', 'demo', 'demo-app', 'stay', 'login', 'account', 'dashboard', 'legal', 'help', 'support', 'mail', 'homey', 'en', 'si', 'ta'];
+export const RESERVED_SLUGS = ['www', 'app', 'api', 'admin', 'demo', 'demo-app', 'stay', 'login', 'account', 'dashboard', 'legal', 'help', 'support', 'mail', 'homesty', 'en', 'si', 'ta'];
 
 /** Lower-case latin letters, digits and single hyphens; accents are dropped, other scripts leave nothing. */
 export function slugify(text: string): string {

@@ -32,7 +32,7 @@ const ABIS = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'universal'];
 const apks = readdirSync(args.dir)
   .filter((f) => f.endsWith('.apk'))
   .map((file) => {
-    const abi = ABIS.find((a) => file === `homey-${version}-${a}.apk`);
+    const abi = ABIS.find((a) => file === `homesty-${version}-${a}.apk`);
     if (!abi) fail(`unexpected file name ${file}`);
     const path = join(args.dir, file);
     return { abi, url: `https://github.com/${args.repo}/releases/download/${args.tag}/${file}`, sha256: createHash('sha256').update(readFileSync(path)).digest('hex'), size: statSync(path).size };

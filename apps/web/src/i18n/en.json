@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Homey – simple bookkeeping for guesthouses and homestays in Sri Lanka",
+    "title": "Homesty – simple bookkeeping for guesthouses and homestays in Sri Lanka",
     "description": "An Android app that shows what you earned, what you actually received and what is left after costs. Works without internet. English, Sinhala and Tamil."
   },
   "nav": {
@@ -12,7 +12,7 @@
     "skip": "Skip to content",
     "signin": "Sign in",
     "signout": "Sign out",
-    "open_app": "My Homey",
+    "open_app": "My Homesty",
     "language": "Language",
     "main": "Main menu",
     "demo": "Demo"
@@ -66,18 +66,18 @@
     ],
     "end_title": "Start today",
     "end_text": "Free. Three minutes to set up.",
-    "prompt_title": "Homey for Android",
+    "prompt_title": "Homesty for Android",
     "prompt_text": "Free · works offline",
     "steps_title": "Download started",
     "steps": [
       "Open the file",
       "Tap Install",
-      "Open Homey"
+      "Open Homesty"
     ],
     "close": "Close",
     "works_title": "Works with",
     "works_text": "Bookings, commission and payouts in one place",
-    "with_title": "With Homey, you",
+    "with_title": "With Homesty, you",
     "w1_title": "Know your profit",
     "w1_text": "Per month, per guest and per extra.",
     "w2_title": "Get every rupee paid",
@@ -86,7 +86,7 @@
     "w3_text": "A forecast for the next months, and tips to earn more.",
     "cta_demo": "Try it in your browser",
     "cta_demo_or": "or try it in your browser first",
-    "prompt_demo_title": "Try Homey now",
+    "prompt_demo_title": "Try Homesty now",
     "prompt_demo_text": "In your browser, with an example guesthouse",
     "prompt_demo_btn": "Open demo",
     "shot_profit": "Profit per guest",
@@ -193,18 +193,18 @@
     "contact": "Contact",
     "legal": "Legal",
     "checksums": "Checksums (SHA-256)",
-    "trademarks": "Booking.com and Airbnb are trademarks of their owners. Homey is not affiliated with them."
+    "trademarks": "Booking.com and Airbnb are trademarks of their owners. Homesty is not affiliated with them."
   },
   "consent": {
     "title": "Allow access?",
-    "wants": "{{app}} wants to use your Homey account.",
+    "wants": "{{app}} wants to use your Homesty account.",
     "as": "Signed in as {{email}}",
     "scopes_title": "It will be able to:",
     "scope_openid": "Confirm who you are",
     "scope_email": "See your e-mail address",
     "scope_profile": "See your name",
     "scope_phone": "See your phone number",
-    "scope_data": "Read and change your Homey data as you",
+    "scope_data": "Read and change your Homesty data as you",
     "allow": "Allow",
     "deny": "Deny",
     "invalid": "This link is not valid or has expired.",
