@@ -63,7 +63,7 @@ async function removeSitePhotos(propertyId: string): Promise<{ deleted: number; 
   let expected = 0;
   // At most 8 photos are on a page, plus any the owner added and removed again; the bound is a safety net.
   for (let round = 0; round < 20; round++) {
-    const list = await fetch(`${base}/list/site-photos`, { method: 'POST', headers, body: JSON.stringify({ prefix: `${propertyId}/`, limit: 100, offset: 0 }) });
+    const list = await fetch(`${base}/list/site-photos`, { method: 'POST', headers, body: JSON.stringify({ prefix: propertyId, limit: 100, offset: 0 }) });
     if (!list.ok) {
       console.error('delete-my-data: site photos not listed, status', list.status);
       await list.body?.cancel();
