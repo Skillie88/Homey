@@ -139,7 +139,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
   beforeAll(() => {
     psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; create schema public;');
-    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql']) {
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql']) {
       psql('', { file: resolve(SUPABASE, f) });
     }
     psql(
@@ -287,6 +287,18 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     ]);
     expect(staffPush).toEqual({ accepted: 0, skipped: 2 });
 
+    // ---- Calendar links (iCal export): one secret token per room, the same on every call.
+    const link = asUser(owner, `select public.ensure_calendar_link(${lit(P)}, ${lit(a.rooms.lkr)})`);
+    expect(link).toMatch(/^[0-9a-f]{64}$/);
+    expect(asUser(manager, `select public.ensure_calendar_link(${lit(P)}, ${lit(a.rooms.lkr)})`)).toBe(link);
+    expect(asUser(owner, `select public.ensure_calendar_link(${lit(P)}, ${lit(a.rooms.usd)})`)).not.toBe(link);
+    expect(() => asUser(stranger, `select public.ensure_calendar_link(${lit(P)}, ${lit(a.rooms.lkr)})`)).toThrow(/not_a_member/);
+    expect(() => asUser(staff, `select public.ensure_calendar_link(${lit(P)}, ${lit(a.rooms.lkr)})`)).toThrow(/not_allowed/);
+    expect(() => asUser(owner, `select public.ensure_calendar_link(${lit(P)}, 'room-of-nobody')`)).toThrow(/room_not_found/);
+    expect(() => psql(`set role anon;\nselect public.ensure_calendar_link(${lit(P)}, ${lit(a.rooms.lkr)})`)).toThrow(/permission denied/);
+    expect(() => asUser(owner, 'select token from public.calendar_links')).toThrow(/permission denied/);
+    expect(asService(`select room_id from public.calendar_links where token = ${lit(link)}`)).toBe(a.rooms.lkr);
+
     // ---- Tenant isolation.
     await expect(new PgTransport(stranger).pull(P, 'x', 0, 10)).rejects.toThrow(/not_a_member/);
     await expect(new PgTransport(stranger).push(P, 'x', [])).rejects.toThrow(/not_a_member/);
@@ -351,6 +363,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(deleted.storage_paths).toEqual([`backups/${P}/2026-12-02.json.gz`]);
     expect(Object.values(serverCounts(P)).every((n) => n === 0)).toBe(true);
     expect(psql(`select count(*) from public.property_members where property_id = ${lit(P)}`)).toBe('0');
+    expect(psql(`select count(*) from public.calendar_links where property_id = ${lit(P)}`)).toBe('0');
     expect(asUser(owner, 'select count(*) from public.deletion_requests where completed_at is not null')).toBe('1');
     // The other property is untouched, and append-only is back in force after the purge.
     expect(serverCounts(P2)).toEqual(counts(other.db));
