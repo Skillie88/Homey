@@ -90,6 +90,8 @@ jobs:
         run: |
           ls -la
           sha256sum *.apk | tee SHA256SUMS
+          # What the file for all phones carries per processor type (it should be the two phone types only).
+          unzip -lv app-universal-release.apk | awk '$8 ~ /^lib\// { split($8, a, "/"); s[a[2]] += $3 } END { for (k in s) printf "  native code for %s: %.1f MB\n", k, s[k] / 1048576 }'
           for f in *.apk; do
             size=$(stat -c %s "$f")
             echo "$f: $((size / 1024 / 1024)) MB"

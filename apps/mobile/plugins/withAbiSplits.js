@@ -30,6 +30,13 @@ module.exports = function withAbiSplits(config, { abis = ['arm64-v8a', 'armeabi-
         '            universalApk true',
         '        }',
         '    }',
+        '    // Libraries that come ready-made bring code for PC processors along. No phone runs it, and',
+        '    // in the file for all phones it would cost about 13 MB.',
+        '    packaging {',
+        '        jniLibs {',
+        "            excludes += ['**/x86/**', '**/x86_64/**']",
+        '        }',
+        '    }',
       ].join('\n');
       cfg.modResults.contents = cfg.modResults.contents.replace(/^android\s*\{/m, (m) => `${m}\n${block}`);
     }
