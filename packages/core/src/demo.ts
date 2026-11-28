@@ -5,7 +5,7 @@ import { addGuest, checkIn, checkOut, createBooking } from './events/bookings';
 import { addRecurringExpense, confirmDraft, ensureRecurringDrafts, listExpenses, recordExpense } from './events/expenses';
 import { addExtra, getFolio } from './events/folio';
 import { takePayment } from './events/payments';
-import { addRoom, createProperty, openSession, seedExtras, setOpeningCash, setRate } from './events/setup';
+import { addRoom, createProperty, getProperty, listRooms, openSession, seedExtras, setOpeningCash, setRate, updateProperty, updateRoom } from './events/setup';
 import { markBackupDone } from './appstate';
 import { DICTS, type Lang } from './i18n';
 import { issueReceipt } from './receipts';
@@ -55,6 +55,21 @@ function generator(seed: number): () => number {
 }
 
 const weekday = (date: string): number => new Date(`${date}T00:00:00Z`).getUTCDay();
+
+/**
+ * The visitor came to the demo from the website in another language: the example follows. The
+ * property's own language (receipts) changes, and the example rooms that still carry their
+ * example name get that name in the new language. Anything the visitor renamed is left alone.
+ */
+export function relabelDemo(ctx: Ctx, lang: Lang): void {
+  ctx.db.tx(() => {
+    if (getProperty(ctx).default_language !== lang) updateProperty(ctx, { default_language: lang });
+    for (const room of listRooms(ctx)) {
+      const example = ROOMS.find((r) => Object.values(r.name).includes(room.name));
+      if (example && example.name[lang] !== room.name) updateRoom(ctx, room.id, { name: example.name[lang] });
+    }
+  });
+}
 
 export interface DemoOptions {
   language?: Lang;

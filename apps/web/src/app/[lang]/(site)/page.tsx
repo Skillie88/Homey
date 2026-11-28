@@ -38,8 +38,8 @@ export default async function Home({ params }: { params: LangParams }) {
     ['extras', h.shot_extras],
     ['checkout', h.shot_checkout],
     ['receipt', h.shot_receipt],
-    ['dashboard', h.shot_dashboard],
     ['profit', h.shot_profit],
+    ['dashboard', h.shot_dashboard],
     ['forecast', h.shot_forecast],
   ];
   return (
@@ -70,7 +70,7 @@ export default async function Home({ params }: { params: LangParams }) {
           </div>
           <div className="phone" aria-hidden="true">
             {/* A real screen of the app in the visitor's language (apps/mobile/e2e/screens.cjs). */}
-            <img src={`/screens/${lang}/dashboard.webp`} alt="" width={390} height={760} decoding="async" fetchPriority="high" />
+            <img src={`/screens/${lang}/profit.webp`} alt="" width={390} height={760} decoding="async" fetchPriority="high" />
           </div>
         </div>
       </section>

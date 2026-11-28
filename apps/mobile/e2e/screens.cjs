@@ -73,10 +73,14 @@ const id = (t) => `[data-testid="${t}"]`;
     await home();
     await click('tab-dashboard');
     await wait('dash-earned');
-    await shot('dashboard');
-    // Profit per extra: the same dashboard, split another way.
-    await click('dash-by-extra');
+    // The dashboard as it opens: profit per guest.
     await shot('profit');
+    // The month in numbers: the detail screen behind it.
+    await click('open-month');
+    await wait('dash-money');
+    await shot('dashboard');
+    await home();
+    await click('tab-dashboard');
     await click('open-forecast');
     await page.locator('[data-testid^="forecast-"]').first().waitFor({ state: 'visible', timeout: 30_000 });
     await shot('forecast');

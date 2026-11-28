@@ -11,6 +11,7 @@ import {
   getUiLanguage,
   openSession,
   purgeSensitive,
+  relabelDemo,
   restoreSyncState,
   seedDemo,
   setUiLanguage,
@@ -23,7 +24,7 @@ import { pollIcalFeeds } from '@/lib/cloud';
 import { runSync } from '@/lib/cloudSession';
 import { syncRates } from '@/lib/rates';
 import { openDatabase, random } from '@/platform/database';
-import { demoRequest } from '@/platform/demo';
+import { demoLanguage, demoRequest } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
 import { notify } from '@/ui/dialogs';
 
@@ -72,6 +73,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const language = demo.language ?? getUiLanguage(database);
         session = seedDemo(database, host, { language });
         setUiLanguage(database, language);
+      }
+      // Opened from the website in another language: the demo follows it.
+      const asked = session ? demoLanguage() : null;
+      if (session && asked && asked !== getUiLanguage(database)) {
+        setUiLanguage(database, asked);
+        relabelDemo(session, asked);
       }
       setLangState(getUiLanguage(database));
       setCtx(session);

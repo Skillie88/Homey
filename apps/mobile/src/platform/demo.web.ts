@@ -21,6 +21,25 @@ export function demoRequest(): { language: Lang | null } | null {
   }
 }
 
+/**
+ * The language the website asked for (?lang=si), when the visitor arrives from it. A reload of the
+ * same address does not count: by then the visitor may have picked another language in the app.
+ */
+let languageTaken = false;
+export function demoLanguage(): Lang | null {
+  // Once per page view: afterwards the language button in the app decides.
+  if (languageTaken) return null;
+  languageTaken = true;
+  try {
+    const lang = new URLSearchParams(globalThis.location?.search ?? '').get('lang');
+    if (!LANGS.includes(lang as Lang)) return null;
+    const how = (globalThis.performance?.getEntriesByType?.('navigation')[0] as { type?: string } | undefined)?.type;
+    return how === 'reload' ? null : (lang as Lang);
+  } catch {
+    return null;
+  }
+}
+
 /** Back to the website's home page, in the language the app is showing. */
 export function demoHome(lang: Lang): void {
   globalThis.location?.assign(`/${lang}`);

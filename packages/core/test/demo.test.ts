@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dashboard, forecast, listBookings, opportunities, seedDemo, todayOverview } from '../src';
+import { dashboard, forecast, getProperty, listBookings, listRooms, opportunities, relabelDemo, seedDemo, todayOverview, updateRoom } from '../src';
 import { nodeRandom, openNodeDb } from '../src/drivers/node';
 import { expectBalanced } from './helpers';
 
@@ -30,6 +30,19 @@ describe('example guesthouse for the demo', () => {
     // The browser keeps the database in localStorage: it has to stay well under the limit.
     const bytes = db.scalar<number>('PRAGMA page_count', [], 0) * db.scalar<number>('PRAGMA page_size', [], 0);
     expect(bytes).toBeLessThan(2_500_000);
+  });
+
+  it('follows the language of the website, without touching what the visitor renamed', () => {
+    const ctx = seedDemo(openNodeDb(), { random: nodeRandom, clock: () => new Date('2026-11-28T06:00:00Z') });
+    const [first, second] = listRooms(ctx);
+    expect(first.name).toBe('Garden room');
+    updateRoom(ctx, second.id, { name: 'Blue room' });
+    relabelDemo(ctx, 'si');
+    expect(getProperty(ctx).default_language).toBe('si');
+    expect(listRooms(ctx).map((r) => r.name).slice(0, 2)).toEqual(['උද්‍යාන කාමරය', 'Blue room']);
+    relabelDemo(ctx, 'ta');
+    expect(listRooms(ctx)[0].name).toBe('தோட்ட அறை');
+    expectBalanced(ctx);
   });
 
   it('looks the same every time', () => {
