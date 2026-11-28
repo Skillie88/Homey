@@ -83,7 +83,9 @@
       "Open Homey"
     ],
     "soon_text": "Almost ready. Please check back soon.",
-    "close": "Close"
+    "close": "Close",
+    "works_title": "Works with",
+    "works_text": "Bookings, commission and payouts in one place"
   },
   "pricing": {
     "title": "Prices",
@@ -185,6 +187,7 @@
     "tagline": "Bookkeeping for guesthouses and homestays in Sri Lanka.",
     "contact": "Contact",
     "legal": "Legal",
-    "checksums": "Checksums (SHA-256)"
+    "checksums": "Checksums (SHA-256)",
+    "trademarks": "Booking.com and Airbnb are trademarks of their owners. Homey is not affiliated with them."
   }
 }

@@ -31,6 +31,7 @@ export default async function SiteLayout({ children, params }: { children: React
             <Link href={`/${lang}/legal/dpa`}>{d.legal.dpa}</Link>
             <a href="/api/checksums">{d.footer.checksums}</a>
           </nav>
+          <p className="fine">{d.footer.trademarks}</p>
         </div>
       </footer>
       <Motion />

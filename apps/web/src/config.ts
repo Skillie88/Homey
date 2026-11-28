@@ -18,8 +18,8 @@ export const site = {
    */
   prices: {
     currency: 'LKR',
-    cloudMonthly: 2900,
-    cloudYearly: 29000,
+    cloudMonthly: 600,
+    cloudYearly: 6000,
   },
   /** Sub-processors named in the privacy notice and the DPA template. */
   subProcessors: [

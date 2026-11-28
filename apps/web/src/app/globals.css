@@ -503,6 +503,43 @@ ul.checks li::before {
   letter-spacing: 0;
   font-size: clamp(1.3rem, 5vw, 1.8rem);
 }
+.works {
+  padding-top: 32px;
+  text-align: center;
+}
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lang-si .eyebrow,
+.lang-ta .eyebrow {
+  letter-spacing: 0;
+}
+.works-logos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px 30px;
+  padding: 16px 26px;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.works-logos img {
+  display: block;
+  width: auto;
+}
+.works-logos .booking {
+  height: 24px;
+}
+.works-logos .airbnb {
+  height: 38px;
+}
 .trio {
   display: grid;
   gap: 12px;
@@ -851,6 +888,12 @@ ol.timeline li > span:last-child {
   display: grid;
   gap: 2px;
   align-content: start;
+}
+.footer .fine {
+  flex-basis: 100%;
+  max-width: none;
+  margin: 0;
+  font-size: 0.8rem;
 }
 .footer nav a {
   min-height: 36px;

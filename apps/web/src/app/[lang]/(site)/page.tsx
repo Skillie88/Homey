@@ -61,6 +61,22 @@ export default async function Home({ params }: { params: LangParams }) {
         </div>
       </section>
 
+      <section className="band works">
+        <div className="wrap">
+          <p className="eyebrow" data-reveal>
+            {h.works_title}
+          </p>
+          <div className="works-logos" data-reveal>
+            {/* Names of the booking platforms whose bookings, commission and payouts the app keeps track of. */}
+            <img src="/partners/booking.png" alt="Booking.com" width={418} height={77} className="booking" loading="lazy" decoding="async" />
+            <img src="/partners/airbnb.png" alt="Airbnb" width={447} height={147} className="airbnb" loading="lazy" decoding="async" />
+          </div>
+          <p className="reassure center" data-reveal>
+            {h.works_text}
+          </p>
+        </div>
+      </section>
+
       <section className="band">
         <div className="wrap">
           <h2 data-reveal>{h.numbers_title}</h2>
