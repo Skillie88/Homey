@@ -7,7 +7,7 @@ export function LegalDoc({ doc, d, lang, template, children }: { doc: LegalDocum
     <article className="legal wrap narrow">
       <h1 lang="en">{doc.title}</h1>
       <p className="muted small" lang="en">
-        Draft of {doc.updated}
+        {template ? 'Draft of' : 'Last updated:'} {new Date(`${doc.updated}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}
       </p>
       {template ? (
         <div className="notice danger" data-testid="template-notice">

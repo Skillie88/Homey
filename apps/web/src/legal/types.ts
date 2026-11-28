@@ -6,7 +6,7 @@ export interface LegalSection {
 
 export interface LegalDocument {
   title: string;
-  /** Date of this draft. */
+  /** Date of this version (YYYY-MM-DD). */
   updated: string;
   intro?: string[];
   sections: LegalSection[];

@@ -57,6 +57,8 @@ jobs:
           check /app 200 '/app/_expo/'
           check /demo-app 307
           check /en/login 200
+          check /en/legal/privacy 200 'Google API Services User Data Policy'
+          check /en/legal/terms 200 'Terms of use'
           check /en/stay/palm-rest 200 'Palm Rest'
           echo "without www: $(curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}' --max-time 20 https://homesty.app/ || echo no-answer)"
           echo "own address: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://palm-rest.homesty.app/ || echo no-answer) for https://palm-rest.homesty.app/"

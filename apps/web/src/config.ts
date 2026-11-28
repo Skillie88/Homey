@@ -7,8 +7,10 @@ export const site = {
   androidPackage: 'app.homesty',
   /** Placeholder until a support address exists. */
   supportEmail: 'support@homesty.app',
-  /** Legal entity that operates the Cloud plan. Placeholder: fill in before launch. */
-  operator: '[Operator legal name, address]',
+  /** The name the legal pages use for whoever provides the service. */
+  operator: 'Homesty',
+  /** Legal name, registration and address of the operator, shown on the legal pages once filled in. */
+  operatorDetails: '',
   minAndroid: '8.0',
   languages: ['en', 'si', 'ta'] as const,
   defaultLanguage: 'en' as const,
@@ -23,9 +25,11 @@ export const site = {
   },
   /** Sub-processors named in the privacy notice and the DPA template. */
   subProcessors: [
-    { name: 'Supabase', purpose: 'Database, sign-in and file storage for the Cloud plan', location: 'Region chosen for the project (e.g. Singapore or Mumbai)' },
-    { name: 'Vercel', purpose: 'Hosting of this website and its API', location: 'Global edge network; functions in the configured region' },
+    { name: 'Supabase', purpose: 'Database, sign-in and file storage for the Cloud plan', location: 'Mumbai, India (AWS ap-south-1)' },
+    { name: 'Vercel', purpose: 'Hosting of this website and its API', location: 'Functions in Mumbai, India; pages through a global network' },
     { name: 'Stripe', purpose: 'Subscription billing (owner billing details only, no guest data)', location: 'USA / EU' },
+    { name: 'Resend', purpose: 'Delivery of sign-in and service e-mails (e-mail address of the account only)', location: 'USA' },
+    { name: 'Google (only if the user signs in with Google)', purpose: 'Confirming who signs in', location: 'USA / global' },
     { name: 'LLM provider (only if the owner uses e-mail or screenshot import)', purpose: 'Extracting booking details from forwarded confirmations', location: 'As named in the current sub-processor list' },
   ],
 } as const;

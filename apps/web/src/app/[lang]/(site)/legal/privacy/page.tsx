@@ -1,11 +1,19 @@
+import type { Metadata } from 'next';
+
 import { LegalDoc } from '@/components/LegalDoc';
+import { site } from '@/config';
 import { privacy } from '@/legal/privacy';
 import { type LangParams, pageContext } from '@/lib/page';
+
+export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
+  const { lang } = await params;
+  return { title: `${privacy.title} – ${site.name}`, description: privacy.intro?.[0], alternates: { canonical: `/${lang}/legal/privacy` } };
+}
 
 export default async function Privacy({ params }: { params: LangParams }) {
   const { lang, d } = await pageContext(params);
   return (
-    <LegalDoc doc={privacy} d={d} lang={lang} template>
+    <LegalDoc doc={privacy} d={d} lang={lang}>
       <div className="card">
         <h2>{d.legal.summary_title}</h2>
         <ul className="ticks">

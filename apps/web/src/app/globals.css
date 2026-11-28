@@ -1422,6 +1422,9 @@ input[type='text']:focus {
 .legal h2 {
   font-size: 1.15rem;
 }
+.legal .card {
+  margin-bottom: 22px;
+}
 .legal li {
   margin-bottom: 6px;
 }
