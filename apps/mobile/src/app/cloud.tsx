@@ -1,11 +1,12 @@
-import { type LicenceCheck, addUser, enableSync, getProperty, isSyncEnabled, pendingCount, syncConflicts } from '@homey/core';
+import { type LicenceCheck, addUser, getProperty, isSyncEnabled, pendingCount, syncConflicts } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { type ImportDraftRow, addMember, claimProperty, cloudInfo, deleteMyCloudData, ensureInboundAddress, fetchImportDrafts, registerDevice, resolveImportDraft } from '@/lib/cloud';
+import { type ImportDraftRow, addMember, cloudInfo, deleteMyCloudData, ensureInboundAddress, fetchImportDrafts, resolveImportDraft } from '@/lib/cloud';
 import { type Session, cloudConfig, cloudConfigured, extra, getSession, licenceState, refreshLicence, requestCode, runSync, signOut, verifyCode } from '@/lib/cloudSession';
+import { connectProperty } from '@/lib/join';
 import { Banner, Btn, Card, Chips, Divider, Empty, Field, Info, Line, ListItem, money, Screen, Section, Txt } from '@/ui';
 import { notify, promptText } from '@/ui/dialogs';
 
@@ -85,10 +86,8 @@ export default function CloudScreen() {
 
   const connect = () =>
     run(async () => {
-      const cfg = cloudConfig();
-      await claimProperty(cfg, ctx.propertyId);
-      await registerDevice(cfg, { propertyId: ctx.propertyId, deviceId: ctx.deviceId, deviceName: property.name, preferredSeries: series });
-      enableSync(ctx.db);
+      // Without an active plan the guesthouse is linked to the account, and that is all for now.
+      if ((await connectProperty(ctx)) === 'needs_plan') return setMessage(t('cloud.needs_plan'));
       await sync();
     });
 

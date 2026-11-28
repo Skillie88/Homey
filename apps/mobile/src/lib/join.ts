@@ -1,6 +1,6 @@
 import { type Ctx, type Db, DomainError, acknowledgeNotice, enableSync, ensureDeviceId, getProperty, joinProperty, openSession, pullNew } from '@homey/core';
 
-import { claimProperty, createSupabaseTransport, registerDevice } from '@/lib/cloud';
+import { SubscriptionLapsedError, claimProperty, createSupabaseTransport, registerDevice } from '@/lib/cloud';
 import { type Membership, cloudConfig, fetchMemberships } from '@/lib/cloudSession';
 
 type Host = Parameters<typeof openSession>[1];
@@ -43,13 +43,22 @@ export async function joinFromAccount(db: Db, host: Host): Promise<Ctx | null> {
 }
 
 /**
- * A guesthouse set up in this browser (or on this phone) is attached to the signed-in account, so
- * other devices of the same account can open it. Data travels once the Cloud plan is active.
+ * Attach the guesthouse on this device to the signed-in account and, once the Cloud plan is
+ * active, switch synchronisation on. Safe to call again and again:
+ *  - 'needs_plan': the guesthouse now belongs to the account (it shows on the account page, where
+ *    the plan is chosen), but the server takes no data yet.
+ *  - 'connected':  this device is registered and its data will be uploaded with the next sync.
  */
-export async function connectProperty(ctx: Ctx): Promise<void> {
+export async function connectProperty(ctx: Ctx): Promise<'connected' | 'needs_plan'> {
   const cfg = cloudConfig();
   await claimProperty(cfg, ctx.propertyId);
   const series = ctx.db.scalar<string>('SELECT series FROM devices WHERE id = ?', [ctx.deviceId], 'A');
-  await registerDevice(cfg, { propertyId: ctx.propertyId, deviceId: ctx.deviceId, deviceName: getProperty(ctx).name, preferredSeries: series });
+  try {
+    await registerDevice(cfg, { propertyId: ctx.propertyId, deviceId: ctx.deviceId, deviceName: getProperty(ctx).name, preferredSeries: series });
+  } catch (e) {
+    if (e instanceof SubscriptionLapsedError) return 'needs_plan';
+    throw e;
+  }
   enableSync(ctx.db);
+  return 'connected';
 }

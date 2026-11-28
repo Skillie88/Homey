@@ -12,6 +12,7 @@ import {
   openSession,
   purgeSensitive,
   relabelDemo,
+  isSyncEnabled,
   restoreSyncState,
   seedDemo,
   setUiLanguage,
@@ -22,7 +23,7 @@ import { AppState } from 'react-native';
 import { type Vars, tr } from '@/i18n';
 import { pollIcalFeeds } from '@/lib/cloud';
 import { getSession, runSync, webAccount } from '@/lib/cloudSession';
-import { joinFromAccount } from '@/lib/join';
+import { connectProperty, joinFromAccount } from '@/lib/join';
 import { syncRates } from '@/lib/rates';
 import { openDatabase, random } from '@/platform/database';
 import { demoLanguage, demoRequest, goToSignIn, isDemo } from '@/platform/demo';
@@ -129,10 +130,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // minutes. `runSync` does nothing unless Cloud is set up, and never throws.
   useEffect(() => {
     if (status !== 'ready' || !ctx) return;
-    const sync = () => void runSync(ctx);
-    const first = setTimeout(sync, 3_000);
-    const timer = setInterval(sync, 5 * 60 * 1000);
-    const sub = AppState.addEventListener('change', (state) => state === 'active' && sync());
+    const sync = async () => {
+      // In the browser the visitor is signed in already: as soon as the plan is active, this
+      // device registers itself and starts to sync, without a visit to the Cloud screen.
+      if (webAccount && !isSyncEnabled(ctx.db)) await connectProperty(ctx).catch(() => undefined);
+      await runSync(ctx);
+    };
+    const first = setTimeout(() => void sync(), 3_000);
+    const timer = setInterval(() => void sync(), 5 * 60 * 1000);
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && void sync());
     return () => {
       clearTimeout(first);
       clearInterval(timer);

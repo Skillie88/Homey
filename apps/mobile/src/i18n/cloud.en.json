@@ -57,5 +57,6 @@
   "join_none": "No guesthouse is linked to {{email}} yet. Ask the owner to add this e-mail under Cloud → Staff, then try again.",
   "join_check": "Check again",
   "join_go": "Join this guesthouse",
-  "join_loading": "Downloading your data…"
+  "join_loading": "Downloading your data…",
+  "needs_plan": "Your guesthouse is now linked to your account. Choose the Cloud plan below; after that your data is saved in the Cloud and shared with your other devices."
 }
