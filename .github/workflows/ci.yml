@@ -82,16 +82,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build release APKs (one per CPU type)
         working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        run: |
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p "$RUNNER_TEMP/apks"
+          cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/apks/"
+          # The same build once more for the file that installs on every phone (both processor types in one).
+          ./gradlew assembleRelease -PhomestyAllPhones=true --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apks/app-universal-release.apk"
         env:
           NODE_ENV: production
       - name: Checksums and size limit (30 MB)
-        working-directory: apps/mobile/android/app/build/outputs/apk/release
+        working-directory: ${{ runner.temp }}/apks
         run: |
           ls -la
           sha256sum *.apk | tee SHA256SUMS
           # What the file for all phones carries per processor type (it should be the two phone types only).
           unzip -lv app-universal-release.apk | awk '$8 ~ /^lib\// { split($8, a, "/"); s[a[2]] += $3 } END { for (k in s) printf "  native code for %s: %.1f MB\n", k, s[k] / 1048576 }'
+          if unzip -l app-universal-release.apk | grep -q ' lib/x86'; then echo "::error::The file for all phones still carries code for PC processors (x86)"; exit 1; fi
+          for abi in arm64-v8a armeabi-v7a; do
+            if ! unzip -l app-universal-release.apk | grep -q " lib/$abi/"; then echo "::error::The file for all phones has no code for $abi"; exit 1; fi
+          done
           for f in *.apk; do
             size=$(stat -c %s "$f")
             echo "$f: $((size / 1024 / 1024)) MB"
@@ -101,6 +111,6 @@ jobs:
         with:
           name: homey-apk-unsigned-for-testing
           path: |
-            apps/mobile/android/app/build/outputs/apk/release/*.apk
-            apps/mobile/android/app/build/outputs/apk/release/SHA256SUMS
+            ${{ runner.temp }}/apks/*.apk
+            ${{ runner.temp }}/apks/SHA256SUMS
           retention-days: 14
