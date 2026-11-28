@@ -75,6 +75,79 @@ export function parseIcal(text: string, opts: { tzOffsetMin?: number } = {}): Ic
   return blocks.sort((a, b) => a.start.localeCompare(b.start) || a.uid.localeCompare(b.uid));
 }
 
+// ------------------------------------------------------------------ export
+
+/** One taken range of a room for the outgoing feed. Dates only: nothing about the guest. */
+export interface TakenRange {
+  /** Stable id (booking or block id), so a platform sees the same event on every read. */
+  id: string;
+  /** First taken night, YYYY-MM-DD. */
+  start: string;
+  /** Departure date (exclusive), YYYY-MM-DD. */
+  end: string;
+}
+
+const enc = new TextEncoder();
+
+/** RFC 5545 §3.1: lines longer than 75 octets continue on the next line after one space. Never splits a UTF-8 character. */
+function fold(line: string): string {
+  if (enc.encode(line).length <= 75) return line;
+  const parts: string[] = [];
+  let current = '';
+  let size = 0;
+  for (const ch of line) {
+    const n = enc.encode(ch).length;
+    // The first line holds 75 octets; continuation lines 74 plus the leading space.
+    if (size + n > (parts.length === 0 ? 75 : 74)) {
+      parts.push(current);
+      current = '';
+      size = 0;
+    }
+    current += ch;
+    size += n;
+  }
+  parts.push(current);
+  return parts.join('\r\n ');
+}
+
+const escapeText = (v: string) => v.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\n|\r/g, '\\n');
+const icalDate = (d: string) => d.replace(/-/g, '');
+
+/**
+ * The room's outgoing calendar (iCal export) that Booking.com, Airbnb and Agoda read to block the
+ * nights already taken. One all-day event per range with an exclusive end date, as the platforms
+ * expect; every event says only "Not available". Invalid or empty ranges are left out, a repeated
+ * id is written once, and an empty list gives a valid calendar without events.
+ */
+export function calendarFeed(ranges: TakenRange[], opts: { name: string; now: string }): string {
+  const stamp = `${opts.now.slice(0, 19).replace(/[-:]/g, '')}Z`;
+  const byId = new Map<string, TakenRange>();
+  for (const r of ranges) if (isDate(r.start) && isDate(r.end) && r.end > r.start && !byId.has(r.id)) byId.set(r.id, r);
+  const events = [...byId.values()].sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id));
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Homesty//Calendar link//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escapeText(opts.name)}`,
+  ];
+  for (const r of events) {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${escapeText(r.id)}@homesty`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${icalDate(r.start)}`,
+      `DTEND;VALUE=DATE:${icalDate(r.end)}`,
+      'SUMMARY:Not available',
+      'TRANSP:OPAQUE',
+      'END:VEVENT',
+    );
+  }
+  lines.push('END:VCALENDAR');
+  return `${lines.map(fold).join('\r\n')}\r\n`;
+}
+
 export interface BookingSpan {
   id: string;
   room_id: string;
