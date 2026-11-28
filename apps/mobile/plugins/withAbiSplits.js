@@ -1,4 +1,4 @@
-const { withAppBuildGradle } = require('expo/config-plugins');
+const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
 
 /**
  * One APK per CPU type, so that an update inside the app stays small: the app knows its own phone
@@ -8,6 +8,15 @@ const { withAppBuildGradle } = require('expo/config-plugins');
  * installs everywhere. It must stay under 30 MB like the others.
  */
 module.exports = function withAbiSplits(config, { abis = ['arm64-v8a', 'armeabi-v7a'] } = {}) {
+  // Build the code for these CPU types only. Without this the file for all phones also carries
+  // the code for PC processors (x86), which no phone needs and which pushes it over the size limit.
+  config = withGradleProperties(config, (cfg) => {
+    const value = abis.join(',');
+    const existing = cfg.modResults.find((p) => p.type === 'property' && p.key === 'reactNativeArchitectures');
+    if (existing) existing.value = value;
+    else cfg.modResults.push({ type: 'property', key: 'reactNativeArchitectures', value });
+    return cfg;
+  });
   return withAppBuildGradle(config, (cfg) => {
     if (cfg.modResults.language !== 'groovy') throw new Error('withAbiSplits expects a Groovy app/build.gradle');
     if (!cfg.modResults.contents.includes('// @homey abi-splits')) {
