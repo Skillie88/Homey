@@ -121,5 +121,9 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
   language on the website (`/si/…`), the demo and the app after sign-in are opened with it
   (`/app?…&lang=si`), the set-up screens start in it, and the app's links back to the website
   (sign-in, account, home) use the language the app is showing.
+* **The visitor's country** comes with every request from the hosting platform (it is not stored).
+  The general pages show the offer of that country when Homesty is offered there, otherwise of the
+  first country; a visitor from elsewhere also sees the monthly price in euros or dollars as an
+  indication. The language follows the address, then the language of the visitor's browser.
 * Before a second country goes live the app itself must handle it: its money as home currency,
   its language in the app and on the screens shown on the pages.

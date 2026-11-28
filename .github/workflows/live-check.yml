@@ -96,6 +96,8 @@ jobs:
           say "checkout, yearly (STRIPE_PRICE_YEARLY)" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST -H 'content-type: application/json' -d '{"propertyId":"00000000-0000-4000-8000-000000000000","interval":"yearly"}' "$SITE/api/stripe/checkout")" 401
           say "webhook (STRIPE_WEBHOOK_SECRET)" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST -d '{}' "$SITE/api/stripe/webhook")" 400
           say "licence (LICENCE_SIGNING_KEY, Supabase secret key)" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$SITE/api/licence?property=00000000-0000-4000-8000-000000000000")" 401
+          echo "--- prices for a visitor from another country (this check runs from outside Sri Lanka)"
+          curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="price-about">[^<]*' || echo "::warning::no price in the visitor's own money on the home page"
           echo "--- home page"
           curl -sS --max-time 30 "$SITE/en" | grep -o '<h1>[^<]*<span[^>]*>[^<]*</span>' | head -1
           curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="hero-download"[^>]*>[^<]*' | head -1

@@ -5,6 +5,8 @@ import { DownloadButton, DownloadPrompt } from '@/components/Download';
 import { SITE_URL, demoUrl, isLang, site } from '@/config';
 import { type LangParams, pageContext } from '@/lib/page';
 import { published } from '@/lib/releases';
+import { approximately, visitorMarket } from '@/lib/visitor';
+import { amount as money } from '@/markets';
 
 /** The home page in each language is its own page for search engines; English is the one to fall back on. */
 export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
@@ -47,7 +49,6 @@ function searchData(description: string, faq: Array<{ q: string; a: string }>): 
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-const amount = (n: number) => `${site.prices.currency} ${n.toLocaleString('en-LK')}`;
 
 /**
  * The home page is for people who do not have the app yet. Phone first, few words:
@@ -55,6 +56,11 @@ const amount = (n: number) => `${site.prices.currency} ${n.toLocaleString('en-LK
  */
 export default async function Home({ params }: { params: LangParams }) {
   const { lang, d } = await pageContext(params);
+  // Prices in the money of the visitor's country when Homesty is offered there, otherwise of the
+  // first country, with an indication in euros or dollars for a visitor from somewhere else.
+  const { market, country, abroad } = await visitorMarket();
+  const amount = (n: number) => money(market, n);
+  const about = abroad ? await approximately(market, market.prices.cloudMonthly, country) : null;
   const h = d.home;
   const p = d.pricing;
   const available = published().length > 0;
@@ -76,7 +82,7 @@ export default async function Home({ params }: { params: LangParams }) {
     [h.step3_title, h.step3_text],
   ];
   // The prices in the answers come from the same place as the price block.
-  const faq = h.faq.map((item) => ({ q: item.q, a: item.a.replace('{{monthly}}', amount(site.prices.cloudMonthly)).replace('{{yearly}}', amount(site.prices.cloudYearly)) }));
+  const faq = h.faq.map((item) => ({ q: item.q, a: item.a.replace('{{monthly}}', amount(market.prices.cloudMonthly)).replace('{{yearly}}', amount(market.prices.cloudYearly)) }));
   const shots: Array<[string, string]> = [
     ['today', h.shot_today],
     ['extras', h.shot_extras],
@@ -185,7 +191,7 @@ export default async function Home({ params }: { params: LangParams }) {
           <div className="plans">
             <div className="plan" data-reveal data-testid="plan-free">
               <h3>{p.free_name}</h3>
-              <p className="price">{p.free_price}</p>
+              <p className="price">{amount(0)}</p>
               <ul className="checks">
                 {p.free_items.map((item) => (
                   <li key={item}>{item}</li>
@@ -197,11 +203,16 @@ export default async function Home({ params }: { params: LangParams }) {
               <span className="badge">{p.popular}</span>
               <h3>{p.cloud_name}</h3>
               <p className="price">
-                {amount(site.prices.cloudMonthly)} <small>{p.per_month}</small>
+                {amount(market.prices.cloudMonthly)} <small>{p.per_month}</small>
               </p>
               <p className="price-alt">
-                {p.or} {amount(site.prices.cloudYearly)} {p.per_year}
+                {p.or} {amount(market.prices.cloudYearly)} {p.per_year}
               </p>
+              {about ? (
+                <p className="price-alt" data-testid="price-about">
+                  {p.approx.replace('{{amount}}', about).replace('{{currency}}', market.currency)}
+                </p>
+              ) : null}
               <ul className="checks">
                 {p.cloud_items.map((item) => (
                   <li key={item}>{item}</li>

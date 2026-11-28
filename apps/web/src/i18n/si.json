@@ -126,7 +126,8 @@
     "start_cloud": "Cloud ආරම්භ කරන්න",
     "lapse": "ඕනෑම වේලාවක නවත්වන්න. ඔබේ දත්ත ඔබ සතුයි.",
     "subscribe_monthly": "මාසිකව දායක වන්න",
-    "subscribe_yearly": "වාර්ෂිකව දායක වන්න"
+    "subscribe_yearly": "වාර්ෂිකව දායක වන්න",
+    "approx": "මසකට ආසන්න වශයෙන් {{amount}} · {{currency}} වලින් අය කෙරේ"
   },
   "legal": {
     "privacy": "පෞද්ගලිකත්වය",

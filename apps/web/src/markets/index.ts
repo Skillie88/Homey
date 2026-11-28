@@ -19,6 +19,11 @@ export function marketBySlug(slug: string): Market | null {
   return MARKETS.find((m) => m.slug === slug) ?? null;
 }
 
+/** The country with this two-letter code, when Homesty is offered there. */
+export function marketForCountry(code: string): Market | null {
+  return MARKETS.find((m) => m.code === code.toUpperCase()) ?? null;
+}
+
 /** The markets that have pages in this language. */
 export function marketsIn(lang: Lang): Market[] {
   return MARKETS.filter((m) => m.languages.includes(lang));

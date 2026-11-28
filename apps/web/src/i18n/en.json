@@ -126,7 +126,8 @@
     "start_cloud": "Start Cloud",
     "lapse": "Stop any time. Your data stays yours.",
     "subscribe_monthly": "Subscribe monthly",
-    "subscribe_yearly": "Subscribe yearly"
+    "subscribe_yearly": "Subscribe yearly",
+    "approx": "About {{amount}} a month · charged in {{currency}}"
   },
   "legal": {
     "privacy": "Privacy",
