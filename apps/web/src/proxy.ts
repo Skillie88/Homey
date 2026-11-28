@@ -67,6 +67,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Pages only: not the API, Next internals or static files.
-  matcher: ['/((?!api/|_next/|fonts/|favicon.ico|robots.txt|sitemap.xml|.*\\.[a-zA-Z0-9]+$).*)'],
+  // Pages only: not the API, Next internals, static files or the demo app (its own little site under /demo-app).
+  matcher: ['/((?!api/|_next/|fonts/|demo-app|favicon.ico|robots.txt|sitemap.xml|.*\\.[a-zA-Z0-9]+$).*)'],
 };

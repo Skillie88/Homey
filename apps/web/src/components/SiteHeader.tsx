@@ -12,7 +12,7 @@ import { Logo } from './Logo';
 
 /**
  * Menu of the public site, for visitors who have not downloaded or signed up yet.
- * Order: logo (home) · How it works · Prices · Questions · language · Log in.
+ * Order: logo (home) · How it works · Prices · Questions · Demo · language · Sign in.
  * On a phone only the logo, the language fold-out and the Log in button are shown.
  */
 export function SiteHeader({ lang, labels, cloud }: { lang: Lang; labels: Dict['nav']; cloud: PublicCloudConfig | null }) {
@@ -36,6 +36,9 @@ export function SiteHeader({ lang, labels, cloud }: { lang: Lang; labels: Dict['
               {label}
             </Link>
           ))}
+          <Link href={`/${lang}/demo`} data-testid="nav-demo">
+            {labels.demo}
+          </Link>
         </nav>
         <LangMenu lang={lang} rest={rest} label={labels.language} />
         <Link className="btn small" href={session ? `/${lang}/dashboard` : `/${lang}/login`} data-testid="nav-signin">

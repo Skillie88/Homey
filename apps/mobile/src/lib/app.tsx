@@ -12,6 +12,7 @@ import {
   openSession,
   purgeSensitive,
   restoreSyncState,
+  seedDemo,
   setUiLanguage,
 } from '@homey/core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -21,6 +22,7 @@ import { type Vars, tr } from '@/i18n';
 import { pollIcalFeeds } from '@/lib/cloud';
 import { runSync } from '@/lib/cloudSession';
 import { openDatabase, random } from '@/platform/database';
+import { demoRequest } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
 import { notify } from '@/ui/dialogs';
 
@@ -62,8 +64,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dbRef.current = database;
       restoreSyncState(database);
       setDb(database);
+      let session = openSession(database, host);
+      // Browser demo: an empty browser asked for the example guesthouse gets it, in the language asked for.
+      const demo = session ? null : demoRequest();
+      if (demo) {
+        const language = demo.language ?? getUiLanguage(database);
+        session = seedDemo(database, host, { language });
+        setUiLanguage(database, language);
+      }
       setLangState(getUiLanguage(database));
-      const session = openSession(database, host);
       setCtx(session);
       if (!session) return setStatus('onboarding');
       if (!unlocked && (await hasPin())) return setStatus('locked');

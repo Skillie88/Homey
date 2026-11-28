@@ -33,6 +33,7 @@ node scripts/check-i18n.mjs                # EN / SI / TA have the same keys and
 
 npx expo export --platform web --output-dir dist
 node e2e/serve.cjs dist 8787 & node e2e/booking-flow.cjs http://localhost:8787   # UI flow test
+node e2e/screens.cjs http://localhost:8787 ../web/public/screens                  # website screenshots, 3 languages
 
 cd ../web && npm run dev                   # website
 ```

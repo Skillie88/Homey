@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "build:demo": "node scripts/build-demo.mjs",
+    "prebuild": "node scripts/build-demo.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

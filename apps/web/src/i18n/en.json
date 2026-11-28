@@ -14,28 +14,20 @@
     "signout": "Sign out",
     "open_app": "My Homey",
     "language": "Language",
-    "main": "Main menu"
+    "main": "Main menu",
+    "demo": "Demo"
   },
   "home": {
     "hero_a": "Know what your guesthouse",
     "hero_b": "really earns",
     "hero_points": [
-      "Profit per guest and per extra",
-      "Works without internet",
-      "English · සිංහල · தமிழ்",
-      "Rupees, dollars and euros"
+      "Specially developed for homestays with 1–15 rooms in Sri Lanka",
+      "See what every guest and every extra earns you",
+      "Works without internet, in your own language"
     ],
     "cta_download": "Download for Android",
     "cta_short": "Download",
     "cta_note": "Free · Android 8+ · no account needed",
-    "cta_soon": "Coming soon",
-    "numbers_title": "Three numbers. Every month.",
-    "earned_title": "Earned",
-    "earned_text": "Counted by night stayed",
-    "received_title": "Received",
-    "received_text": "Cash, card and bank",
-    "left_title": "Left",
-    "left_text": "After all your costs",
     "how_title": "How it works",
     "step1_title": "Download",
     "step1_text": "Free. Ready in 3 minutes.",
@@ -82,10 +74,23 @@
       "Tap Install",
       "Open Homey"
     ],
-    "soon_text": "Almost ready. Please check back soon.",
     "close": "Close",
     "works_title": "Works with",
-    "works_text": "Bookings, commission and payouts in one place"
+    "works_text": "Bookings, commission and payouts in one place",
+    "with_title": "With Homey, you",
+    "w1_title": "Know your profit",
+    "w1_text": "Per month, per guest and per extra.",
+    "w2_title": "Get every rupee paid",
+    "w2_text": "Nothing forgotten on the bill. Rupees, dollars and euros.",
+    "w3_title": "See what is coming",
+    "w3_text": "A forecast for the next months, and tips to earn more.",
+    "cta_demo": "Try it in your browser",
+    "cta_demo_or": "or try it in your browser first",
+    "prompt_demo_title": "Try Homey now",
+    "prompt_demo_text": "In your browser, with an example guesthouse",
+    "prompt_demo_btn": "Open demo",
+    "shot_profit": "Profit per guest",
+    "shot_forecast": "Forecast and tips"
   },
   "pricing": {
     "title": "Prices",
@@ -204,5 +209,18 @@
     "deny": "Deny",
     "invalid": "This link is not valid or has expired.",
     "back": "Afterwards you go back to {{site}}."
+  },
+  "demo": {
+    "title": "Try Homey in your browser",
+    "points": [
+      "The real app, with an example guesthouse",
+      "Everything works: bookings, extras, checkout, costs",
+      "Stays in this browser. Nothing is sent."
+    ],
+    "restart": "Start again with the example",
+    "empty": "Start with an empty guesthouse",
+    "full": "Open full screen",
+    "frame": "Homey demo",
+    "loading_hint": "The first time takes a few seconds."
   }
 }

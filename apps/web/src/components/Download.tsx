@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import type { Dict } from '@/i18n';
@@ -7,7 +8,6 @@ import type { Dict } from '@/i18n';
 import { LogoMark } from './Logo';
 
 const STARTED = 'homey:download-started';
-const SOON = 'homey:download-soon';
 
 /** 32-bit phones need the other file. Chrome on Android tells us; when it does not, the server picks a safe default. */
 async function downloadUrl(): Promise<string> {
@@ -24,14 +24,16 @@ async function downloadUrl(): Promise<string> {
 
 interface ButtonProps {
   label: string;
-  soonLabel: string;
+  /** Shown instead while no release is published: the button then opens the browser demo. */
+  demoLabel: string;
+  demoHref: string;
   available: boolean;
   className?: string;
   testId?: string;
 }
 
-/** One tap = the file starts downloading. No page in between. */
-export function DownloadButton({ label, soonLabel, available, className = 'btn big', testId }: ButtonProps) {
+/** One tap = the file starts downloading. No page in between. Until there is a file: straight to the demo. */
+export function DownloadButton({ label, demoLabel, demoHref, available, className = 'btn big', testId }: ButtonProps) {
   const [href, setHref] = useState('/api/download');
   useEffect(() => {
     if (available) void downloadUrl().then(setHref);
@@ -39,9 +41,9 @@ export function DownloadButton({ label, soonLabel, available, className = 'btn b
 
   if (!available) {
     return (
-      <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(SOON))} data-testid={testId}>
-        {soonLabel}
-      </button>
+      <Link className={className} href={demoHref} data-testid={testId}>
+        {demoLabel}
+      </Link>
     );
   }
   return (
@@ -57,9 +59,10 @@ export function DownloadButton({ label, soonLabel, available, className = 'btn b
 /**
  * The download offer as a small notification that slides in: after a moment, or as soon as the
  * big button in the hero has scrolled away. After the tap it shows the three things left to do.
+ * While no release is published it offers the browser demo instead.
  */
-export function DownloadPrompt({ t, available }: { t: Dict['home']; available: boolean }) {
-  const [mode, setMode] = useState<'hidden' | 'offer' | 'steps' | 'soon'>('hidden');
+export function DownloadPrompt({ t, available, demoHref }: { t: Dict['home']; available: boolean; demoHref: string }) {
+  const [mode, setMode] = useState<'hidden' | 'offer' | 'steps'>('hidden');
   const dismissed = useRef(false);
 
   useEffect(() => {
@@ -76,14 +79,11 @@ export function DownloadPrompt({ t, available }: { t: Dict['home']; available: b
     const io = hero && 'IntersectionObserver' in window ? new IntersectionObserver(([e]) => !e.isIntersecting && offer()) : null;
     if (hero) io?.observe(hero);
     const started = () => setMode('steps');
-    const soon = () => setMode('soon');
     window.addEventListener(STARTED, started);
-    window.addEventListener(SOON, soon);
     return () => {
       window.clearTimeout(timer);
       io?.disconnect();
       window.removeEventListener(STARTED, started);
-      window.removeEventListener(SOON, soon);
     };
   }, []);
 
@@ -114,14 +114,12 @@ export function DownloadPrompt({ t, available }: { t: Dict['home']; available: b
           </>
         ) : (
           <>
-            <strong>{t.prompt_title}</strong>
-            <span>{mode === 'soon' ? t.soon_text : t.prompt_text}</span>
+            <strong>{available ? t.prompt_title : t.prompt_demo_title}</strong>
+            <span>{available ? t.prompt_text : t.prompt_demo_text}</span>
           </>
         )}
       </div>
-      {mode === 'offer' || mode === 'hidden' ? (
-        <DownloadButton label={t.cta_short} soonLabel={t.cta_soon} available={available} className="btn small" testId="prompt-download" />
-      ) : null}
+      {mode !== 'steps' ? <DownloadButton label={t.cta_short} demoLabel={t.prompt_demo_btn} demoHref={demoHref} available={available} className="btn small" testId="prompt-download" /> : null}
       <button type="button" className="prompt-close" onClick={close} aria-label={t.close}>
         ×
       </button>

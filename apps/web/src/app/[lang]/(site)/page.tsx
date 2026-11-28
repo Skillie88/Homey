@@ -9,22 +9,23 @@ const amount = (n: number) => `${site.prices.currency} ${n.toLocaleString('en-LK
 
 /**
  * The home page is for people who do not have the app yet. Phone first, few words:
- * hero → three numbers → three steps → screens → prices → questions → closing call.
+ * hero → works with → what you get → three steps → screens → prices → questions → closing call.
  */
 export default async function Home({ params }: { params: LangParams }) {
   const { lang, d } = await pageContext(params);
   const h = d.home;
   const p = d.pricing;
   const available = published().length > 0;
+  const demoHref = `/${lang}/demo`;
   const download = (testId: string, hero = false) => (
     <span className="cta" data-hero-cta={hero ? '' : undefined}>
-      <DownloadButton label={h.cta_download} soonLabel={h.cta_soon} available={available} testId={testId} />
+      <DownloadButton label={h.cta_download} demoLabel={h.cta_demo} demoHref={demoHref} available={available} testId={testId} />
     </span>
   );
-  const numbers: Array<[string, string, string]> = [
-    ['earned', h.earned_title, h.earned_text],
-    ['received', h.received_title, h.received_text],
-    ['left', h.left_title, h.left_text],
+  const promises: Array<[string, string, string]> = [
+    ['earned', h.w1_title, h.w1_text],
+    ['received', h.w2_title, h.w2_text],
+    ['left', h.w3_title, h.w3_text],
   ];
   const steps: Array<[string, string]> = [
     [h.step1_title, h.step1_text],
@@ -37,6 +38,8 @@ export default async function Home({ params }: { params: LangParams }) {
     ['checkout', h.shot_checkout],
     ['receipt', h.shot_receipt],
     ['dashboard', h.shot_dashboard],
+    ['profit', h.shot_profit],
+    ['forecast', h.shot_forecast],
   ];
   return (
     <>
@@ -52,11 +55,21 @@ export default async function Home({ params }: { params: LangParams }) {
               ))}
             </ul>
             {download('hero-download', true)}
-            <p className="reassure">{h.cta_note}</p>
+            <p className="reassure">
+              {h.cta_note}
+              {available ? (
+                <>
+                  {' · '}
+                  <Link href={demoHref} data-testid="hero-demo">
+                    {h.cta_demo_or}
+                  </Link>
+                </>
+              ) : null}
+            </p>
           </div>
           <div className="phone" aria-hidden="true">
-            {/* A real screen of the app, captured from the same code that runs on the phone. */}
-            <img src="/screens/dashboard.png" alt="" width={390} height={760} decoding="async" fetchPriority="high" />
+            {/* A real screen of the app in the visitor's language (apps/mobile/e2e/screens.cjs). */}
+            <img src={`/screens/${lang}/dashboard.webp`} alt="" width={390} height={760} decoding="async" fetchPriority="high" />
           </div>
         </div>
       </section>
@@ -79,9 +92,9 @@ export default async function Home({ params }: { params: LangParams }) {
 
       <section className="band">
         <div className="wrap">
-          <h2 data-reveal>{h.numbers_title}</h2>
+          <h2 data-reveal>{h.with_title}</h2>
           <div className="trio">
-            {numbers.map(([key, title, text]) => (
+            {promises.map(([key, title, text]) => (
               <div className={`pill ${key}`} key={key} data-reveal>
                 <strong>{title}</strong>
                 <span>{text}</span>
@@ -113,7 +126,7 @@ export default async function Home({ params }: { params: LangParams }) {
         <div className="shots" data-reveal>
           {shots.map(([name, caption]) => (
             <figure className="shot" key={name}>
-              <img src={`/screens/${name}.png`} alt={caption} width={390} height={760} loading="lazy" decoding="async" />
+              <img src={`/screens/${lang}/${name}.webp`} alt={caption} width={390} height={760} loading="lazy" decoding="async" />
               <figcaption>{caption}</figcaption>
             </figure>
           ))}
@@ -132,7 +145,7 @@ export default async function Home({ params }: { params: LangParams }) {
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-              <DownloadButton label={h.cta_short} soonLabel={h.cta_soon} available={available} className="btn ghost wide" testId="plan-download" />
+              <DownloadButton label={h.cta_short} demoLabel={h.cta_demo} demoHref={demoHref} available={available} className="btn ghost wide" testId="plan-download" />
             </div>
             <div className="plan best" data-reveal data-testid="plan-cloud">
               <span className="badge">{p.popular}</span>
@@ -183,7 +196,7 @@ export default async function Home({ params }: { params: LangParams }) {
         </div>
       </section>
 
-      <DownloadPrompt t={h} available={available} />
+      <DownloadPrompt t={h} available={available} demoHref={demoHref} />
     </>
   );
 }
