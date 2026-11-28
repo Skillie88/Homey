@@ -30,7 +30,7 @@ concurrency:
 env:
   # Addresses compiled into the app. They are public by nature (every phone and browser sees them).
   # Override with repository variables when the site moves to its own domain.
-  EXPO_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://homesty.app' }}
+  EXPO_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://www.homesty.app' }}
   EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://iegmrtehbnppelbuomsy.supabase.co' }}
   EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_hc2SiuXUFF41SMWzu2W_mg_b5nsSj4r' }}
   REAL: ${{ github.event_name == 'push' }}

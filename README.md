@@ -4,7 +4,7 @@ Offline-first Android app that answers one question for the owner: **what did I 
 did I actually receive, and what is left after fixed and variable costs?** – per month, per guest and
 per extra. Double-entry underneath, plain language on top. English, Sinhala, Tamil.
 
-> The product is called **Homesty** and lives at `homesty.app`; guesthouses get `<name>.homesty.app`.
+> The product is called **Homesty** and lives at `www.homesty.app`; guesthouses get `<name>.homesty.app`.
 > The repository, the packages (`@homey/*`) and a few internal identifiers still carry the first working
 > name; nothing a customer sees does. Name, Android package and site address are set in
 > `apps/mobile/app.config.ts` and `apps/web/src/config.ts`.

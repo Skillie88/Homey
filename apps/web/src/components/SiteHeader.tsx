@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 import { type Lang, demoUrl } from '@/config';
 import type { Dict } from '@/i18n';
@@ -19,6 +20,11 @@ export function SiteHeader({ lang, labels, cloud }: { lang: Lang; labels: Dict['
   const pathname = usePathname() ?? `/${lang}`;
   const rest = pathname.split('/').slice(2).join('/');
   const { session } = useCloudSession(cloud);
+  // Arrived here straight from the sign-in e-mail (the link carries the session): go on to the dashboard.
+  const [fromLink] = useState(() => typeof window !== 'undefined' && /[#&](access_token|code)=/.test(window.location.hash + window.location.search.replace('?', '&')));
+  useEffect(() => {
+    if (fromLink && session) window.location.replace(`/${lang}/dashboard`);
+  }, [fromLink, session, lang]);
   const links: Array<[string, string]> = [
     ['how', labels.how],
     ['prices', labels.pricing],

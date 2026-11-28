@@ -7,7 +7,7 @@ import type { ExpoConfig } from 'expo/config';
  */
 const APP_NAME = 'Homesty';
 const ANDROID_PACKAGE = 'app.homesty';
-const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://homesty.app';
+const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://www.homesty.app';
 const VERSION = '0.1.0';
 const VERSION_CODE = 1;
 
