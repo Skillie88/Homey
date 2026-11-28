@@ -108,7 +108,7 @@ export function SeoArticle({ market, lang, page, d, available }: { market: Marke
       <section className="band">
         <div className="wrap narrow">
           <h2>{texts.ui.facts_title}</h2>
-          <dl className="facts" data-testid="seo-facts">
+          <dl className="seo-facts" data-testid="seo-facts">
             {texts.facts(facts).map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>

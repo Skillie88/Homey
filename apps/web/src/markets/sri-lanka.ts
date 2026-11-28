@@ -37,7 +37,7 @@ export const sriLanka: Market = {
     ta: {
       country: 'இலங்கை',
       money: 'ரூபாய்',
-      foreign: 'டாலர் மற்றும் யூரோ',
+      foreign: 'டொலர் மற்றும் யூரோ',
       languages: 'ஆங்கிலம், சிங்களம் மற்றும் தமிழ்',
       local: taLocal,
     },

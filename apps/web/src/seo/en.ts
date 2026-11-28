@@ -226,7 +226,7 @@ export const en: SeoTexts = {
         {
           h: 'Profit per guest and per room',
           p: [
-            'For every stay the app adds the room nights and the extras, and takes off the commission of the booking platform and what the extras cost you. The result is the profit of that guest. The same figures can be turned per room: which room earns its place, and which one stands empty or is sold too cheaply.',
+            'For every stay the app adds the room nights and the extras, and takes off the commission of the booking platform, what the extras cost you, and that stay\'s share of the fixed costs of the month, divided by nights. The result is the profit of that guest. The same figures can be turned per room: which room earns its place, and which one stands empty or is sold too cheaply.',
           ],
         },
         {
@@ -253,7 +253,7 @@ export const en: SeoTexts = {
         },
       ],
       faq: [
-        { q: 'How is the profit per guest calculated?', a: 'Room nights plus extras, minus the commission of the booking platform, minus your estimated cost of the extras. Fixed costs such as wages and electricity are not divided over guests; they are taken off in the figure for the month.' },
+        { q: 'How is the profit per guest calculated?', a: 'Room nights plus extras, minus the commission of the booking platform, minus your estimated cost of the extras, minus the stay\'s share of the fixed costs of the month such as wages and electricity. Fixed costs are divided over the nights sold in that month.' },
         { q: 'Is the forecast a promise?', a: 'No. It is an estimate from your own past months and the bookings already in your calendar. It is shown next to the figure that is certain if no more bookings come in.' },
         { q: 'Can I choose my own period?', a: 'Yes: this month, last month, three months, the year, or any dates you choose.' },
         { q: `Which currency are the figures in?`, a: `In ${f.currency}. Payments in ${f.foreign} are converted at the exchange rate of the day of the payment, which is kept with the payment.` },
