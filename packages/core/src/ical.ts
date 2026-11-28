@@ -275,6 +275,21 @@ export function saveIcalBlocks(ctx: Ctx, channelId: string, roomId: string, bloc
   });
 }
 
+/**
+ * A booking was made for this room with exactly these dates: the calendar blocks that said the same
+ * are explained now, not only after the next hourly read (the same rule as `matchBlocks`).
+ */
+export function explainIcalBlocks(ctx: Ctx, booking: { id: string; roomId: string; checkIn: string; checkOut: string }): number {
+  return ctx.db.tx(() => {
+    const rows = ctx.db.all<{ id: string }>(
+      'SELECT id FROM ical_blocks WHERE property_id = ? AND room_id = ? AND start_date = ? AND end_date = ? AND archived = 0 AND matched_booking_id IS NULL',
+      [ctx.propertyId, booking.roomId, booking.checkIn, booking.checkOut],
+    );
+    for (const r of rows) ctx.db.update('ical_blocks', r.id, { matched_booking_id: booking.id, ...stamp(ctx) });
+    return rows.length;
+  });
+}
+
 export interface IcalBlockView extends IcalBlockRow {
   channel_name: string;
   room_name: string;

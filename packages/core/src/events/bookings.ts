@@ -1,6 +1,7 @@
 import { acct, ensurePlatformReceivable, platformReceivableKey } from '../accounts';
 import { type Ctx, DomainError, audit, stamp } from '../db';
 import { addDays, assertDate, diffDays, nightsOf } from '../dates';
+import { type BookingSpan, type IcalBlockRow, explainIcalBlocks, matchBlocks } from '../ical';
 import { stableId } from '../ids';
 import { cr, dr, post, reverse } from '../ledger';
 import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, isCurrency } from '../money';
@@ -289,8 +290,37 @@ export function createBooking(ctx: Ctx, input: BookingInput): string {
       ...stamp(ctx),
     });
     audit(ctx, 'create', 'booking', id, input);
+    explainIcalBlocks(ctx, { id, roomId: input.roomId, checkIn: input.checkIn, checkOut: input.checkOut });
   });
   return id;
+}
+
+/**
+ * One tap from a platform calendar night to a booking: that room, those dates, that platform as the
+ * channel (its commission and payment model) and the room's own rate, for a guest named after the
+ * platform. A calendar carries no name and no price, so both stay editable like any booking.
+ * Safe to call twice: when a booking with exactly these dates is already there it is returned, and
+ * when another booking overlaps these nights nothing is made (`stay_overlaps`).
+ */
+export function bookingFromBlock(ctx: Ctx, blockId: string, opts: { guestName?: string } = {}): string {
+  return ctx.db.tx(() => {
+    const block = ctx.db.get<IcalBlockRow & { channel_name: string }>(
+      'SELECT b.*, c.name AS channel_name FROM ical_blocks b JOIN channels c ON c.id = b.channel_id WHERE b.id = ? AND b.property_id = ? AND b.archived = 0',
+      [blockId, ctx.propertyId],
+    );
+    if (!block) throw new DomainError('block_not_found');
+    const spans = ctx.db.all<BookingSpan>('SELECT id, room_id, check_in, check_out, status FROM bookings WHERE property_id = ? AND room_id = ?', [ctx.propertyId, block.room_id]);
+    const match = matchBlocks([{ uid: block.uid, start: block.start_date, end: block.end_date, summary: block.summary }], spans, block.room_id);
+    const stay = { roomId: block.room_id, checkIn: block.start_date, checkOut: block.end_date };
+    if (match.matched.length > 0) {
+      const id = match.matched[0].bookingId;
+      explainIcalBlocks(ctx, { id, ...stay });
+      return id;
+    }
+    if (match.conflicts.length > 0) throw new DomainError('stay_overlaps', 'Another booking already has some of these nights');
+    const guestId = addGuest(ctx, { name: opts.guestName?.trim() || `${block.channel_name} guest` });
+    return createBooking(ctx, { guestId, channelId: block.channel_id, ...stay });
+  });
 }
 
 /** The most recent booking, used to prefill the form ("same as last booking"). */
