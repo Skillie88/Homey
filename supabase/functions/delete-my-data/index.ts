@@ -4,6 +4,8 @@
  * 1. Calls delete_my_data() with the owner's own login: the database checks that the caller is the
  *    owner, records the request, and removes every row of the property (see 0004_sync.sql).
  * 2. Removes the property's backup files from Storage with the service key.
+ * 3. Removes the photos of the property's website (bucket "site-photos", folder <property_id>/).
+ *    The website itself is already gone: a trigger on the deletion request deletes it (0008_sites.sql).
  *
  * The data on the owner's phone is not touched; the Stripe subscription is cancelled separately on
  * the website (billing records are kept as the law requires).
@@ -43,5 +45,41 @@ Deno.serve(async (req: Request): Promise<Response> => {
     else console.error('delete-my-data: backup files not removed, status', res.status);
     await res.body?.cancel();
   }
-  return json({ request_id: result.request_id, rows_deleted: result.rows_deleted, files_deleted: filesDeleted, files_expected: names.length });
+  const photos = await removeSitePhotos(propertyId);
+  return json({
+    request_id: result.request_id,
+    rows_deleted: result.rows_deleted,
+    files_deleted: filesDeleted + photos.deleted,
+    files_expected: names.length + photos.expected,
+  });
 });
+
+/** Every object in site-photos/<property_id>/, listed and removed in pages of 100 with the service key. */
+async function removeSitePhotos(propertyId: string): Promise<{ deleted: number; expected: number }> {
+  const key = env('SUPABASE_SERVICE_ROLE_KEY');
+  const base = `${env('SUPABASE_URL').replace(/\/+$/, '')}/storage/v1/object`;
+  const headers = { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' };
+  let deleted = 0;
+  let expected = 0;
+  // At most 8 photos are on a page, plus any the owner added and removed again; the bound is a safety net.
+  for (let round = 0; round < 20; round++) {
+    const list = await fetch(`${base}/list/site-photos`, { method: 'POST', headers, body: JSON.stringify({ prefix: `${propertyId}/`, limit: 100, offset: 0 }) });
+    if (!list.ok) {
+      console.error('delete-my-data: site photos not listed, status', list.status);
+      await list.body?.cancel();
+      expected++;
+      break;
+    }
+    const names = ((await list.json()) as Array<{ name: string; id: string | null }>).filter((o) => o.id !== null).map((o) => `${propertyId}/${o.name}`);
+    if (names.length === 0) break;
+    expected += names.length;
+    const res = await fetch(`${base}/site-photos`, { method: 'DELETE', headers, body: JSON.stringify({ prefixes: names }) });
+    await res.body?.cancel();
+    if (!res.ok) {
+      console.error('delete-my-data: site photos not removed, status', res.status);
+      break;
+    }
+    deleted += names.length;
+  }
+  return { deleted, expected };
+}

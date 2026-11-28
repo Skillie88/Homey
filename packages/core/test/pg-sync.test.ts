@@ -66,6 +66,7 @@ function asUser(userId: string, sql: string): string {
   return psql(`set request.jwt.claim.sub = ${lit(userId)};\nset role authenticated;\n${sql};`);
 }
 const asService = (sql: string) => psql(`set role service_role;\n${sql};`);
+const textArray = (items: string[]) => `array[${items.map(lit).join(', ')}]::text[]`;
 
 class PgTransport implements SyncTransport {
   /** Test hooks simulating a dropped connection. */
@@ -139,7 +140,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
   beforeAll(() => {
     psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; create schema public;');
-    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql']) {
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql']) {
       psql('', { file: resolve(SUPABASE, f) });
     }
     psql(
@@ -299,13 +300,68 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(() => asUser(owner, 'select token from public.calendar_links')).toThrow(/permission denied/);
     expect(asService(`select room_id from public.calendar_links where token = ${lit(link)}`)).toBe(a.rooms.lkr);
 
-    // ---- Tenant isolation.
-    await expect(new PgTransport(stranger).pull(P, 'x', 0, 10)).rejects.toThrow(/not_a_member/);
-    await expect(new PgTransport(stranger).push(P, 'x', [])).rejects.toThrow(/not_a_member/);
+    // ---- My website: owner or manager saves, any member reads, the page reads it with the secret key.
     const other = world('2026-12-01');
     const P2 = other.ctx.propertyId;
     asUser(stranger, `select public.claim_property(${lit(P2)})`);
     asService(`insert into public.subscriptions (property_id, plan, status) values (${lit(P2)}, 'cloud', 'trialing')`);
+    const saveSite = (who: string, property: string, content: object, publish: boolean, candidates: string[] = [], design = 'garden') =>
+      JSON.parse(asUser(who, `select public.save_my_site(${lit(property)}, ${lit(design)}, ${dollar(JSON.stringify(content))}::jsonb, ${publish}, ${textArray(candidates)})`));
+    const photo = (name: string, property = P) => ({ path: `${property}/${name}.jpg`, w: 1600, h: 1200 });
+    const site = { name: 'Palm Rest', place: 'Ella', tagline: 'Quiet rooms near the station.', about: 'Line one.\nLine two.', whatsapp: '94771234567', phone: '+94 77 123 4567', email: 'stay@example.test', show_prices: true, photos: [photo('aaaaaaaa-0001'), photo('aaaaaaaa-0002')], map: 'https://maps.app.goo.gl/abc123' };
+    expect(asUser(owner, `select public.get_my_site(${lit(P)})`)).toBe('');
+    expect(() => asUser(stranger, `select public.get_my_site(${lit(P)})`)).toThrow(/not_a_member/);
+    expect(() => saveSite(stranger, P, site, true, ['palm-rest-ella'])).toThrow(/not_a_member/);
+    expect(() => saveSite(staff, P, site, false)).toThrow(/not_allowed/);
+    expect(() => psql(`set role anon;\nselect public.save_my_site(${lit(P)}, 'coast', '{"name":"x"}'::jsonb, false, '{}')`)).toThrow(/permission denied/);
+    // Strict content: only known keys and shapes, at most 8 photos, all in the property's own folder.
+    for (const [bad, error] of [
+      [{ ...site, price_list: 'x' }, /invalid_content/],
+      [{ ...site, name: '  ' }, /invalid_name/],
+      [{ ...site, tagline: 'x'.repeat(141) }, /invalid_tagline/],
+      [{ ...site, whatsapp: '+94 77 123 4567' }, /invalid_whatsapp/],
+      [{ ...site, email: 'not an e-mail' }, /invalid_email/],
+      [{ ...site, phone: 'call me' }, /invalid_phone/],
+      [{ ...site, map: 'https://evil.example/maps' }, /invalid_map/],
+      [{ ...site, show_prices: 'yes' }, /invalid_show_prices/],
+      [{ ...site, photos: [photo('aaaaaaaa-0001', P2)] }, /invalid_photos/],
+      [{ ...site, photos: [{ path: `${P}/../${P2}/aaaaaaaa-0001.jpg`, w: 1, h: 1 }] }, /invalid_photos/],
+      [{ ...site, photos: [photo('aaaaaaaa-0001'), photo('aaaaaaaa-0001')] }, /invalid_photos/],
+      [{ ...site, photos: Array.from({ length: 9 }, (_, i) => photo(`aaaaaaaa-000${i}`)) }, /invalid_photos/],
+    ] as const) {
+      expect(() => saveSite(owner, P, bad, false), String(error)).toThrow(error);
+    }
+    expect(() => saveSite(owner, P, { ...site, whatsapp: '', phone: '', email: '' }, true, ['palm-rest-ella'])).toThrow(/needs_contact/);
+    expect(() => saveSite(owner, P, site, true, ['palm-rest-ella'], 'disco')).toThrow(/invalid_design/);
+    // A reserved or taken address is never given: another guesthouse already has palm-rest-ella.
+    expect(saveSite(stranger, P2, { name: 'Palm Rest', place: 'Ella', whatsapp: '94770000000' }, true, ['palm-rest-ella'])).toMatchObject({ slug: 'palm-rest-ella', published: true });
+    expect(() => saveSite(stranger, P2, { name: 'Other' }, true, ['x'])).toThrow(/needs_contact/);
+    const first = saveSite(owner, P, site, true, ['app', 'palm-rest', 'palm-rest-ella', 'palm-rest-ella-2', 'palm-rest-ella-3']);
+    expect(first).toMatchObject({ slug: 'palm-rest-ella-2', design: 'garden', published: true, plan_active: true, content: site });
+    // Saving again keeps the address, also for the manager and also after taking the page offline.
+    expect(saveSite(manager, P, { ...site, tagline: 'New line.' }, true, ['something-else'], 'evening')).toMatchObject({ slug: 'palm-rest-ella-2', design: 'evening' });
+    expect(saveSite(owner, P, site, false, ['something-else'])).toMatchObject({ slug: 'palm-rest-ella-2', published: false });
+    expect(asService(`select public.site_page('palm-rest-ella-2')`)).toBe('');
+    expect(saveSite(owner, P, site, true, [])).toMatchObject({ slug: 'palm-rest-ella-2', published: true });
+    expect(JSON.parse(asUser(staff, `select public.get_my_site(${lit(P)})`))).toMatchObject({ slug: 'palm-rest-ella-2' });
+    // The page: what the owner typed and the rooms that are not archived; prices only when switched on.
+    const page = JSON.parse(asService(`select public.site_page('Palm-Rest-Ella-2')`));
+    expect(page).toMatchObject({ slug: 'palm-rest-ella-2', design: 'garden', content: site });
+    expect(Object.keys(page).sort()).toEqual(['content', 'design', 'rooms', 'slug', 'updated_at']);
+    const liveRooms = a.db.all<{ name: string; base_rate_minor: number; currency: string }>('SELECT name, base_rate_minor, currency FROM rooms WHERE archived = 0 ORDER BY sort, name');
+    expect(page.rooms).toEqual(liveRooms.map((r) => ({ name: r.name, rate_minor: r.base_rate_minor, currency: r.currency })));
+    saveSite(owner, P, { ...site, show_prices: false }, true);
+    expect(JSON.parse(asService(`select public.site_page('palm-rest-ella-2')`)).rooms).toEqual(liveRooms.map((r) => ({ name: r.name })));
+    expect(asService('select string_agg(slug, \',\') from public.published_sites()')).toBe('palm-rest-ella,palm-rest-ella-2');
+    expect(asService(`select public.site_page('palm-rest')`)).toBe('');
+    expect(() => asUser(owner, `select public.site_page('palm-rest-ella-2')`)).toThrow(/permission denied/);
+    expect(() => psql(`set role anon;\nselect public.site_page('palm-rest-ella-2')`)).toThrow(/permission denied/);
+    expect(() => psql(`set role anon;\nselect * from public.published_sites()`)).toThrow(/permission denied/);
+    expect(() => asUser(owner, 'select * from public.sites')).toThrow(/permission denied/);
+
+    // ---- Tenant isolation.
+    await expect(new PgTransport(stranger).pull(P, 'x', 0, 10)).rejects.toThrow(/not_a_member/);
+    await expect(new PgTransport(stranger).push(P, 'x', [])).rejects.toThrow(/not_a_member/);
     const tx = new PgTransport(stranger);
     const roomOfP1 = a.db.get<Record<string, string | number | null>>('SELECT * FROM rooms WHERE id = ?', [a.rooms.lkr])!;
     const hijack = await tx.push(P2, 'x', [
@@ -345,6 +401,12 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(exported.tables.journal_lines).toHaveLength(ca.journal_lines);
     expect(exported.tables.journal_lines[0].server_seq).toBeUndefined();
     expect(() => asUser(manager, `select public.export_my_data(${lit(P)})`)).toThrow(/owner_only/);
+    // A lapsed plan: the website is not shown and cannot be published, but can always be taken offline.
+    expect(asService(`select public.site_page('palm-rest-ella-2')`)).toBe('');
+    expect(asService('select string_agg(slug, \',\') from public.published_sites()')).toBe('palm-rest-ella');
+    expect(() => saveSite(owner, P, site, true)).toThrow(/subscription_lapsed/);
+    expect(JSON.parse(asUser(owner, `select public.get_my_site(${lit(P)})`))).toMatchObject({ published: true, plan_active: false });
+    expect(saveSite(owner, P, site, false)).toMatchObject({ slug: 'palm-rest-ella-2', published: false });
     asService(`update public.subscriptions set status = 'active' where property_id = ${lit(P)}`);
     await syncOnce(a.ctx, ta);
     await syncOnce(b, tb);
@@ -364,6 +426,8 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(Object.values(serverCounts(P)).every((n) => n === 0)).toBe(true);
     expect(psql(`select count(*) from public.property_members where property_id = ${lit(P)}`)).toBe('0');
     expect(psql(`select count(*) from public.calendar_links where property_id = ${lit(P)}`)).toBe('0');
+    expect(psql(`select count(*) from public.sites where property_id = ${lit(P)}`)).toBe('0');
+    expect(psql(`select count(*) from public.sites where property_id = ${lit(P2)}`)).toBe('1');
     expect(asUser(owner, 'select count(*) from public.deletion_requests where completed_at is not null')).toBe('1');
     // The other property is untouched, and append-only is back in force after the purge.
     expect(serverCounts(P2)).toEqual(counts(other.db));
