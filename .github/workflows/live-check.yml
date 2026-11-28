@@ -1,0 +1,65 @@
+name: Live site check
+
+# Looks at the deployed website from the outside: the pages answer, the browser demo is there, and
+# the endpoints the app depends on (update check, checksums, licence key) respond.
+# Runs after every push to main, once Vercel serves that commit (a build that fails on Vercel shows
+# up here as "still the old version"), and by hand ("Run workflow"), for example after a release.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SITE: ${{ vars.SITE_URL || 'https://homey-blush-beta.vercel.app' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Wait until the site serves this commit
+        if: github.event_name == 'push'
+        run: |
+          for i in $(seq 1 45); do
+            live=$(curl -sS --max-time 20 "$SITE/api/version" | jq -r '.commit // empty' 2>/dev/null || true)
+            if [ "$live" = "$GITHUB_SHA" ]; then echo "Live after about $((i * 20)) seconds."; exit 0; fi
+            sleep 20
+          done
+          echo "::error::After 15 minutes the site still serves ${live:-an older version} instead of $GITHUB_SHA: the build on Vercel failed or has not finished."
+          exit 1
+      - name: Pages, demo and endpoints
+        run: |
+          fail=0
+          check() { # path, expected status, text that must be in the body (optional)
+            body=$(mktemp)
+            code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 "$SITE$1" || echo 000)
+            note=""
+            if [ -n "${3:-}" ] && ! grep -q -- "$3" "$body"; then note=" (missing: $3)"; fail=1; fi
+            if [ "$code" != "$2" ]; then note="$note (expected $2)"; fail=1; fi
+            echo "$code  $1$note"
+          }
+          check /en 200 'data-testid="hero-download"'
+          check /si 200 'lang="si"'
+          check /ta 200 'lang="ta"'
+          check /en/demo 200 'demo-frame'
+          check /demo-app 200 '/demo-app/_expo/'
+          check /en/login 200
+          check /screens/si/dashboard.webp 200
+          check /api/update?versionCode=0 200 'latestVersionCode'
+          check /api/checksums 200
+          check /api/licence/public-key 200 'publicKeyHex'
+          echo "--- home page"
+          curl -sS --max-time 30 "$SITE/en" | grep -o '<h1>[^<]*<span[^>]*>[^<]*</span>' | head -1
+          curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="hero-download"[^>]*>[^<]*' | head -1
+          curl -sS --max-time 30 "$SITE/en" | grep -o '<h2[^>]*>[^<]*</h2>' | head -8
+          echo "--- update manifest"
+          curl -sS --max-time 30 "$SITE/api/update?versionCode=0" | head -c 600; echo
+          echo "--- checksums"
+          curl -sS --max-time 30 "$SITE/api/checksums" | head -8
+          echo "--- download"
+          curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}\n' --max-time 30 "$SITE/api/download"
+          exit $fail
