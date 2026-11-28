@@ -3,6 +3,5 @@
   "framework": "nextjs",
   "regions": [
     "bom1"
-  ],
-  "buildCommand": "npm run build"
+  ]
 }

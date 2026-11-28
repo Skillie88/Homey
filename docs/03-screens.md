@@ -81,8 +81,8 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
   How it works · Prices · Questions · language fold-out · Sign in; on a phone only logo, language and
   Sign in. The download button starts the APK download directly (`/api/download`) and is also offered
   in a notification that slides in. No separate download or pricing pages (old links redirect).
-* **Demo** (`/<lang>/demo`): the app itself, built for the browser (`apps/web/scripts/build-demo.mjs`, served
-  under `/demo-app`), in a frame, opened with an example guesthouse of eleven weeks
+* **Demo** (`/<lang>/demo`): the app itself, built for the browser (`apps/web/scripts/build-demo.mjs`, committed in
+  `apps/web/public/demo-app`, served under `/demo-app`), in a frame, opened with an example guesthouse of eleven weeks
   (`packages/core/src/demo.ts`, built with the ordinary events). The visitor can start again or start
   empty and go through the set-up. Everything stays in that browser. While no release is published,
   the download buttons lead here.

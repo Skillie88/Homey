@@ -48,7 +48,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 |---|---|
 | `/{en,si,ta}` … | Pages. `/login` etc. without a language redirect to the visitor's language (cookie, then `Accept-Language`, then English). |
 | `/oauth/consent?authorization_id=…` | Consent screen of the Supabase OAuth 2.1 server: sign in if needed, show the asking application, allow or deny. |
-| `/{en,si,ta}/demo`, `/demo-app` | The browser demo: a page with the app in a frame, and the app itself (built by `npm run build:demo`, which also runs before every `npm run build`; `HOMEY_DEMO=skip` keeps an existing build). `/demo-app?example=1&lang=si` opens with the example guesthouse. |
+| `/{en,si,ta}/demo`, `/demo-app` | The browser demo: a page with the app in a frame, and the app itself (built by `npm run build:demo` and committed in `public/demo-app`; run it again whenever the app or the ledger changes — CI fails when it is out of date). `/demo-app?example=1&lang=si` opens with the example guesthouse. |
 | `GET /api/download[?abi=…]` | Redirects straight to the newest published APK (32-bit file when the phone does not say). |
 | `GET /api/checksums` | SHA-256 of each file of the newest release, plain text. |
 | `GET /api/update?versionCode=N` | `{latestVersionCode, latestVersion, mandatory, notes:{en,si,ta}, apks:[{abi,url,sha256,size}]}`. CDN-cached. |
