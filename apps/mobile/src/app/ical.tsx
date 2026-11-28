@@ -73,7 +73,10 @@ export default function IcalScreen() {
   const key = `${channel.id}|${room.id}`;
   const feed = feeds.find((f) => f.channel_id === channel.id && f.room_id === room.id);
   const value = drafts[key] ?? feed?.url ?? '';
-  const myLink = links[room.id];
+  // The room has one link; the copy given to a platform carries that platform's id, so that the
+  // nights that platform itself closed are left out of what it reads back (see the route).
+  const forPlatform = (link: string) => link.replace(/\.ics$/, `-${channel.id}.ics`);
+  const myLink = links[room.id] ? forPlatform(links[room.id]) : undefined;
 
   const save = () => {
     const url = drafts[key];
@@ -94,9 +97,9 @@ export default function IcalScreen() {
   const copyMine = async () => {
     setBusy(true);
     try {
-      const link = myLink ?? (await ensureCalendarLink(cloudConfig(), ctx.propertyId, room.id, siteUrl()));
-      setLinks((l) => ({ ...l, [room.id]: link }));
-      const done = await shareLink(link);
+      const roomLink = links[room.id] ?? (await ensureCalendarLink(cloudConfig(), ctx.propertyId, room.id, siteUrl()));
+      setLinks((l) => ({ ...l, [room.id]: roomLink }));
+      const done = await shareLink(forPlatform(roomLink));
       if (done === 'copied') await notify(t('booking.ical_copied', { channel: channel.name }));
       if (done === 'failed') await notify(t('booking.ical_copy_failed'));
     } catch (e) {

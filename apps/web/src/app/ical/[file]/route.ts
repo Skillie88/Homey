@@ -15,8 +15,12 @@ export const dynamic = 'force-dynamic';
  *   - nights blocked by another platform's calendar that no booking in the app explains yet.
  * Each one becomes "Not available" with its dates. No guest, price, channel or note ever leaves.
  * Unknown token, or no Supabase configured: 404.
+ *
+ * The link a platform gets ends in that platform's id (<token>-<channel id>.ics). Nights that
+ * platform's own calendar closed are then left out: read back, they would keep a night closed
+ * there after its guest cancelled, until the owner opens the app again.
  */
-const FILE = /^([0-9a-f]{32,128})\.ics$/;
+const FILE = /^([0-9a-f]{32,128})(?:-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?\.ics$/;
 
 const notFound = () => new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
 
@@ -25,6 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const env = cloudEnv();
   if (!match || !env) return notFound();
   const token = match[1];
+  const reader = match[2];
 
   try {
     const links = await service<Array<{ property_id: string; room_id: string }>>(env, `calendar_links?select=property_id,room_id&token=eq.${token}&limit=1`);
@@ -44,7 +49,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
       ),
       service<Array<{ id: string; start_date: string; end_date: string }>>(
         env,
-        `ical_blocks?select=id,start_date,end_date&property_id=eq.${p}&room_id=eq.${r}&archived=eq.0&matched_booking_id=is.null&end_date=gte.${today}&order=start_date&limit=5000`,
+        `ical_blocks?select=id,start_date,end_date&property_id=eq.${p}&room_id=eq.${r}&archived=eq.0&matched_booking_id=is.null&end_date=gte.${today}${reader ? `&channel_id=neq.${reader}` : ''}&order=start_date&limit=5000`,
       ),
     ]);
     const ranges: TakenRange[] = [
