@@ -124,9 +124,11 @@ jobs:
           done
           # Every file must carry a valid signature made with the key above, not a debug key.
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "Checking with $apksigner"
           for f in *.apk; do
-            cert=$("$apksigner" verify --print-certs "$f" | sed -nE 's/^Signer #1 certificate SHA-256 digest: *//p')
-            if [ "$cert" != "$EXPECTED_CERT" ]; then echo "::error::$f is not signed with the release key (found: ${cert:-no signature})"; exit 1; fi
+            report=$("$apksigner" verify --print-certs "$f" 2>&1) || { echo "$report"; echo "::error::$f does not carry a valid signature"; exit 1; }
+            cert=$(echo "$report" | grep -Eo 'certificate SHA-256 digest: [0-9a-f]{64}' | head -1 | grep -Eo '[0-9a-f]{64}' || true)
+            if [ "$cert" != "$EXPECTED_CERT" ]; then echo "$report"; echo "::error::$f is not signed with the release key (found: ${cert:-no certificate})"; exit 1; fi
           done
           echo "SHA-256 of the signing certificate: $EXPECTED_CERT" > SIGNING-CERTIFICATE.txt
           echo "CERT=$EXPECTED_CERT" >> "$GITHUB_ENV"

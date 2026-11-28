@@ -39,6 +39,7 @@ export default function MoreScreen() {
         { id: 'expenses', glyph: '🧾', label: t('settings.menu_costs'), href: '/expenses' },
         { id: 'inventory', glyph: '📦', label: t('settings.menu_stock'), href: '/inventory' },
         { id: 'rates', glyph: '💱', label: t('settings.menu_rates'), href: '/rates' },
+        ...(profit ? [{ id: 'forecast', glyph: '🔮', label: t('dash.forecast_title'), href: '/forecast' }] : []),
         ...(profit ? [{ id: 'accountant', glyph: '📒', label: t('dash.accountant_view'), href: '/accountant' }] : []),
       ]
     : [];

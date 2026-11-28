@@ -205,6 +205,7 @@ export default function DashboardScreen() {
 
       <View style={{ gap: space.sm }}>
         <Btn testID="open-profit" kind="secondary" label={t('dash.profit_per_guest')} onPress={() => router.push({ pathname: '/profit', params: { month } })} />
+        <Btn testID="open-forecast" kind="secondary" label={t('dash.forecast_title')} onPress={() => router.push('/forecast')} />
         <Btn testID="open-accountant" kind="ghost" label={t('dash.accountant_view')} onPress={() => router.push('/accountant')} />
       </View>
     </Screen>

@@ -20,10 +20,10 @@
     "hero_a": "Know what your guesthouse",
     "hero_b": "really earns",
     "hero_points": [
+      "Profit per guest and per extra",
       "Works without internet",
       "English · සිංහල · தமிழ்",
-      "Rupees, dollars and euros",
-      "Free on one phone"
+      "Rupees, dollars and euros"
     ],
     "cta_download": "Download for Android",
     "cta_short": "Download",
@@ -42,7 +42,7 @@
     "step2_title": "Tap what happens",
     "step2_text": "Booking, extra, payment, cost.",
     "step3_title": "See your month",
-    "step3_text": "Earned, received and left.",
+    "step3_text": "Profit per guest, per extra, and a forecast.",
     "screens_title": "See it",
     "shot_today": "Today at a glance",
     "shot_extras": "Extras in two taps",

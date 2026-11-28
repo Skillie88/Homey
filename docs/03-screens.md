@@ -49,6 +49,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 | D1 | **Dashboard** | 1 | O | Month selector + compare (previous month / same month last year). Cards: Earned vs Received · Outstanding (guests, each platform) · Costs fixed vs variable · Net profit · Occupancy, average rate, RevPAR · Extras revenue & margin · Channel mix after commission · Break-even nights · Cash on hand per currency |
 | D2 | Profit per booking | 1 | O | Revenue − commission − cost of extras − laundry = contribution; − fixed-cost share per night = profit |
 | D3 | Extras detail | 1 | O | Quantity, revenue, cost, margin per extra type |
+| D4 | Forecast and tips (`/forecast`) | 2 | O | This month and the next three: likely result, and the result if no more bookings come. Nights booked + nights the place usually fills (same month last year once the books go back that far); extras per night from history, a returning guest's own spending. Tips with their figures: extras to sell more, extras with a thin margin, commission vs direct, the quiet day of the week, free rooms in the next two weeks. Nothing is predicted before two weeks of history. |
 | A1 | Accountant view | 1 (journal, trial balance) / 2 (GL, P&L, balance sheet, exports) | O | Read-only; CSV/XLSX and monthly PDF in phase 2 |
 
 ## More / settings
