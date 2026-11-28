@@ -8,9 +8,9 @@ export const site = {
   /** Placeholder until a support address exists. */
   supportEmail: 'support@homesty.app',
   /** The name the legal pages use for whoever provides the service. */
-  operator: 'Homesty',
+  operator: 'Appje B.V.',
   /** Legal name, registration and address of the operator, shown on the legal pages once filled in. */
-  operatorDetails: '',
+  operatorDetails: 'a company established in the Netherlands',
   minAndroid: '8.0',
   languages: ['en', 'si', 'ta'] as const,
   defaultLanguage: 'en' as const,

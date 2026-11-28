@@ -124,7 +124,7 @@ export const terms: LegalDocument = {
       h: '14. Law and disputes',
       p: [
         'If something goes wrong, please write to us first; most things can be solved by e-mail.',
-        'These terms are governed by the law of the country in which we are established. Mandatory rules that protect you in the country where you live, including consumer protection rules, continue to apply, and you may bring a claim before the courts of that country where those rules allow it.',
+        'These terms are governed by the law of the Netherlands. Disputes that we cannot solve together are put before the competent court in the Netherlands. Mandatory rules that protect you in the country where you live, including consumer protection rules, continue to apply, and you may bring a claim before the courts of that country where those rules allow it.',
         'If a part of these terms turns out not to be valid, the rest stays in force.',
       ],
     },

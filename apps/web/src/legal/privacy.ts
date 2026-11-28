@@ -15,7 +15,7 @@ export const privacy: LegalDocument = {
     {
       h: '1. Who we are and how to reach us',
       p: [
-        `${site.name} is provided by ${operator} ("we", "us").`,
+        `${site.name} is provided by ${operator} ("we", "us"). Because we are established in the Netherlands, the General Data Protection Regulation of the European Union (GDPR) applies to how we handle personal data, next to the law of the country where you live.`,
         `Questions, requests and complaints about privacy: ${site.supportEmail}. We answer within 30 days.`,
       ],
     },
@@ -107,7 +107,7 @@ export const privacy: LegalDocument = {
     {
       h: '11. Transfers to other countries',
       p: [
-        'Because of the providers above, personal data may be handled outside the country you live in, including in India, the United States and the European Union. We rely on the providers\' contractual commitments (including standard contractual clauses where they apply) to keep the data protected to the standard of this policy. The data processing agreement describes this for Cloud records.',
+        'Because of the providers above, personal data may be handled outside the country you live in and outside the European Economic Area, including in India and the United States. For those transfers we rely on the standard contractual clauses of the European Commission in our agreements with the providers, or on an adequacy decision where one exists, so that the data stays protected to the standard of this policy. The data processing agreement describes this for Cloud records.',
       ],
     },
     {
@@ -131,7 +131,7 @@ export const privacy: LegalDocument = {
         'You can withdraw an agreement you gave, for example the connection with Google, at any time.',
         'Guests of a guesthouse: ask the guesthouse. We help the guesthouse to answer.',
         `To use these rights, write to ${site.supportEmail}. It costs nothing.`,
-        'You may complain to the data protection authority of your country; in Sri Lanka that is the Data Protection Authority established under the Personal Data Protection Act, No. 9 of 2022.',
+        'You may complain to a data protection authority: the Dutch Data Protection Authority (Autoriteit Persoonsgegevens), or the authority of the country where you live; in Sri Lanka that is the Data Protection Authority established under the Personal Data Protection Act, No. 9 of 2022.',
       ],
     },
     {

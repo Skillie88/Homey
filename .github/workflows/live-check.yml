@@ -75,6 +75,9 @@ jobs:
           check /api/rates 200 '"rates"'
           echo "--- what search engines and link previews read"
           curl -sS --max-time 30 "$SITE/en" | grep -o '<meta property="og:image" content="[^"]*"\|<link rel="canonical" href="[^"]*"\|"logo":"[^"]*"' | head -4
+          echo "--- sign in with Google: what Supabase reports, and whether the sign-in page offers it"
+          curl -sS --max-time 20 "https://iegmrtehbnppelbuomsy.supabase.co/auth/v1/settings" -H "apikey: sb_publishable_hc2SiuXUFF41SMWzu2W_mg_b5nsSj4r" | jq -c '{google: .external.google, email: .external.email, disable_signup, mailer_autoconfirm}' || echo "no answer from Supabase"
+          if curl -sS --max-time 30 "$SITE/en/login" | grep -q 'data-testid="google-signin"'; then echo "sign-in page: Google button shown"; else echo "::warning::sign-in page: no Google button"; fi
           echo "--- home page"
           curl -sS --max-time 30 "$SITE/en" | grep -o '<h1>[^<]*<span[^>]*>[^<]*</span>' | head -1
           curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="hero-download"[^>]*>[^<]*' | head -1
