@@ -3,6 +3,38 @@
   "signingCertSha256": "49810c39f8af58483d9f89f551f6a78aa58d961c60b6e02f86f4f52dccc2d033",
   "releases": [
     {
+      "versionCode": 2,
+      "version": "0.1.1",
+      "date": "2026-11-28",
+      "mandatory": false,
+      "minSupportedVersionCode": 1,
+      "notes": {
+        "en": "Installs on every Android phone.",
+        "si": "සෑම Android දුරකථනයකම ස්ථාපනය වේ.",
+        "ta": "எல்லா Android தொலைபேசிகளிலும் நிறுவலாம்."
+      },
+      "apks": [
+        {
+          "abi": "arm64-v8a",
+          "url": "https://github.com/Skillie88/Homey/releases/download/v0.1.1/homesty-0.1.1-arm64-v8a.apk",
+          "sha256": "83dfa8a608d678e07ea89617ae149b294b3c4ce808295ffb5a49c120135373d7",
+          "size": 18629881
+        },
+        {
+          "abi": "armeabi-v7a",
+          "url": "https://github.com/Skillie88/Homey/releases/download/v0.1.1/homesty-0.1.1-armeabi-v7a.apk",
+          "sha256": "e2ba998ea60f649544a1670396f784680f3609376522207d3687440b2322e967",
+          "size": 16885665
+        },
+        {
+          "abi": "universal",
+          "url": "https://github.com/Skillie88/Homey/releases/download/v0.1.1/homesty-0.1.1-universal.apk",
+          "sha256": "0b7044fe7ffd101dbea3da412db3f83acce347d9912195303a0cb9d41e6ccc57",
+          "size": 27675894
+        }
+      ]
+    },
+    {
       "versionCode": 1,
       "version": "0.1.0",
       "date": "2026-11-28",
