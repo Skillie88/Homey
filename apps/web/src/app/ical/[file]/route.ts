@@ -16,9 +16,10 @@ export const dynamic = 'force-dynamic';
  * Each one becomes "Not available" with its dates. No guest, price, channel or note ever leaves.
  * Unknown token, or no Supabase configured: 404.
  *
- * The link a platform gets ends in that platform's id (<token>-<channel id>.ics). Nights that
- * platform's own calendar closed are then left out: read back, they would keep a night closed
- * there after its guest cancelled, until the owner opens the app again.
+ * The link a platform gets ends in that platform's id (<token>-<channel id>.ics). What that
+ * platform already knows is then left out: its own bookings recorded in the app, and nights its
+ * own calendar closed. Read back, they would keep a night closed there after its guest cancelled,
+ * until the owner cancels in the app as well.
  */
 const FILE = /^([0-9a-f]{32,128})(?:-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?\.ics$/;
 
@@ -45,7 +46,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
     const [bookings, blocks] = await Promise.all([
       service<Array<{ id: string; check_in: string; check_out: string }>>(
         env,
-        `bookings?select=id,check_in,check_out&property_id=eq.${p}&room_id=eq.${r}&status=not.in.(cancelled,no_show)&check_out=gte.${today}&order=check_in&limit=5000`,
+        `bookings?select=id,check_in,check_out&property_id=eq.${p}&room_id=eq.${r}&status=not.in.(cancelled,no_show)&check_out=gte.${today}${reader ? `&channel_id=neq.${reader}` : ''}&order=check_in&limit=5000`,
       ),
       service<Array<{ id: string; start_date: string; end_date: string }>>(
         env,

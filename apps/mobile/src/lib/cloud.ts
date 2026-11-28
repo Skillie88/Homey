@@ -205,8 +205,13 @@ export async function fetchIcal(url: string, opts: { timeoutMs?: number; fetch?:
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
   try {
-    const res = await (opts.fetch ?? fetch)(url, { headers: { Accept: 'text/calendar, text/plain;q=0.8' }, signal: controller.signal });
-    if (!res.ok) throw new CloudError(`http_${res.status}`, `The calendar could not be loaded (${res.status})`, res.status);
+    // A page in a browser may not fetch the platforms' links itself: there the website fetches it (/api/ical).
+    const inBrowser = !opts.fetch && typeof document !== 'undefined';
+    const res = await (opts.fetch ?? fetch)(inBrowser ? `/api/ical?url=${encodeURIComponent(url)}` : url, { headers: { Accept: 'text/calendar, text/plain;q=0.8' }, signal: controller.signal });
+    if (!res.ok) {
+      const refused = inBrowser && res.status === 400;
+      throw new CloudError(refused ? 'calendar_host' : `http_${res.status}`, refused ? 'In the browser only calendar links from Booking.com, Airbnb and Agoda can be read' : `The calendar could not be loaded (${res.status})`, res.status);
+    }
     const text = await res.text();
     if (!/BEGIN:VCALENDAR/i.test(text)) throw new CloudError('not_a_calendar', 'This link is not a calendar', res.status);
     return text;

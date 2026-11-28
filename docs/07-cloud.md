@@ -126,8 +126,8 @@ platforms' calendars, is block 1 and needs no Cloud).
   deletes the property's links. A link cannot be changed yet; anyone who has it can see which nights
   the room is taken, nothing else.
 * **Per platform.** The copy of the link that the app hands to a platform ends in that platform's
-  channel id (`<token>-<channel id>.ics`). The nights that platform's own calendar closed are left out
-  of that copy: read back, they would keep a night closed there after its guest cancelled.
+  channel id (`<token>-<channel id>.ics`). That platform's own bookings and the nights its own calendar closed are
+  left out of that copy: read back, they would keep a night closed there after its guest cancelled.
 * **Contents.** Served by `apps/web/src/app/ical/[file]/route.ts` with the secret key, built by
   `calendarFeed` in `packages/core/src/ical.ts`. For that one room: bookings that are not cancelled or
   no-show with check-out today or later, plus platform-calendar blocks that are not archived and not

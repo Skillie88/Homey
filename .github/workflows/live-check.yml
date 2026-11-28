@@ -82,6 +82,8 @@ jobs:
           check /api/checksums 200
           check /api/licence/public-key 200 'publicKeyHex'
           check /ical/0000000000000000000000000000000000000000000000000000000000000000.ics 404
+          check '/api/ical?url=https%3A%2F%2Fexample.com%2Fa.ics' 400
+          check '/api/ical?url=https%3A%2F%2Fwww.homesty.app%2Fical%2F0000000000000000000000000000000000000000000000000000000000000000.ics' 404
           check /api/rates 200 '"rates"'
           echo "--- what search engines and link previews read"
           curl -sS --max-time 30 "$SITE/en" | grep -o '<meta property="og:image" content="[^"]*"\|<link rel="canonical" href="[^"]*"\|"logo":"[^"]*"' | head -4
