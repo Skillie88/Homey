@@ -103,3 +103,23 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
   browser: PIN and fingerprint, the Bluetooth printer, the self-update; the browser copy is not
   encrypted. Sign out is under More.
 * **Account** (`(app)/account`): plan, payment and deleting Cloud data, in an app frame.
+
+### Countries, topics and languages (search and answer engines)
+
+* **A country** is one file in `apps/web/src/markets/` (address, country code, languages, money,
+  prices, booking platforms, and a few paragraphs that are true for that country only) and one
+  line in `markets/index.ts`. Everything else follows: its pages, the sitemap, the language links
+  for search engines, the footer links and `/llms.txt`.
+* **A language** is one file in `apps/web/src/seo/` (next to the site's own `i18n/<lang>.json` and
+  the app's translations). The texts are written for any country; what differs comes in as facts.
+* **Pages per country**: its home page (`/<lang>/<country>`: "what is the best accounting app for
+  a small accommodation in …", answered with what to look for and how the app does it) and four
+  topics: bookkeeping, booking-platform commission, profit per guest, working offline. Each page:
+  the answer first, a block of plain facts, the explanation, questions, links to the other pages.
+  A page says what the app does not do as well. Every statement must be true of the app today.
+* **Language stays the same** from the first page to inside the app: the address carries the
+  language on the website (`/si/…`), the demo and the app after sign-in are opened with it
+  (`/app?…&lang=si`), the set-up screens start in it, and the app's links back to the website
+  (sign-in, account, home) use the language the app is showing.
+* Before a second country goes live the app itself must handle it: its money as home currency,
+  its language in the app and on the screens shown on the pages.

@@ -48,5 +48,10 @@ export function demoUrl(lang: Lang): string {
   return `/app?example=1&lang=${lang}`;
 }
 
-/** The app in the browser for a signed-in visitor: their own guesthouse, the same one as on the phone. */
-export const APP_URL = '/app?account=1';
+/**
+ * The app in the browser for a signed-in visitor: their own guesthouse, the same one as on the
+ * phone. It opens in the language the visitor was reading the website in.
+ */
+export function appUrl(lang: Lang): string {
+  return `/app?account=1&lang=${lang}`;
+}

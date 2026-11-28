@@ -3,7 +3,7 @@ import { Stack, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
+import { useAction, useApp, useCan, useCtx, useQuery, useT } from '@/lib/app';
 import { type ImportDraftRow, addMember, cloudInfo, deleteMyCloudData, ensureInboundAddress, fetchImportDrafts, resolveImportDraft } from '@/lib/cloud';
 import { type Session, cloudConfig, cloudConfigured, extra, getSession, licenceState, refreshLicence, requestCode, runSync, signOut, verifyCode } from '@/lib/cloudSession';
 import { connectProperty } from '@/lib/join';
@@ -14,6 +14,7 @@ type StaffRole = 'manager' | 'staff';
 
 export default function CloudScreen() {
   const t = useT();
+  const { lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
   const owner = useCan('settings');
@@ -192,7 +193,7 @@ export default function CloudScreen() {
             <Line label={t('cloud.plan')} value={t(`cloud.plan_${licence?.plan ?? 'free'}`)} />
             <Txt variant="small">{stateText}</Txt>
             {region && region !== 'unset' ? <Txt variant="small">{t('cloud.region', { region })}</Txt> : null}
-            <Btn small kind="secondary" label={t('cloud.subscribe')} onPress={() => void Linking.openURL(`${extra.siteUrl}/account`)} />
+            <Btn small kind="secondary" label={t('cloud.subscribe')} onPress={() => void Linking.openURL(`${extra.siteUrl}/${lang}/account`)} />
             <Btn small kind="ghost" label={t('cloud.sign_out')} onPress={() => void run(async () => (await signOut(), await load()))} />
           </Card>
 

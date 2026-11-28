@@ -31,6 +31,7 @@ function searchData(description: string): string {
       { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: site.name, url: SITE_URL, inLanguage: [...site.languages], publisher: { '@id': `${SITE_URL}/#organization` } },
       {
         '@type': 'SoftwareApplication',
+        '@id': `${SITE_URL}/#app`,
         name: site.name,
         description,
         operatingSystem: 'Android',

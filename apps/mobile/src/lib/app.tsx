@@ -85,11 +85,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       // Signed in, nothing in this browser yet: if the account has a guesthouse, open that one.
       if (!session && account) session = await joinFromAccount(database, host);
-      // Opened from the website in another language: the demo follows it.
-      const asked = session && isDemo ? demoLanguage() : null;
-      if (session && asked && asked !== getUiLanguage(database)) {
+      // Opened from the website in a language: the app goes on in that language, also in the
+      // set-up screens. In the demo the example guesthouse itself follows as well.
+      const asked = demoLanguage();
+      if (asked && asked !== getUiLanguage(database)) {
         setUiLanguage(database, asked);
-        relabelDemo(session, asked);
+        if (session && isDemo) relabelDemo(session, asked);
       }
       setLangState(getUiLanguage(database));
       setCtx(session);

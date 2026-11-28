@@ -60,6 +60,14 @@ jobs:
           check /en/legal/privacy 200 'Google API Services User Data Policy'
           check /en/legal/terms 200 'Terms of use'
           check /en/stay/palm-rest 200 'Palm Rest'
+          check /en/sri-lanka 200 'application/ld+json'
+          check /si/sri-lanka 200 'si-LK'
+          check /ta/sri-lanka/guesthouse-bookkeeping 200 'data-testid="seo-facts"'
+          check /en/sri-lanka/booking-com-airbnb-commission 200 'FAQPage'
+          check /en/sri-lanka/profit-per-guest 200
+          check /en/sri-lanka/offline-accounting-app 200
+          check /en/atlantis 404
+          check /llms.txt 200 'Sri Lanka'
           echo "without www: $(curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}' --max-time 20 https://homesty.app/ || echo no-answer)"
           echo "own address: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://palm-rest.homesty.app/ || echo no-answer) for https://palm-rest.homesty.app/"
           check /screens/si/dashboard.webp 200

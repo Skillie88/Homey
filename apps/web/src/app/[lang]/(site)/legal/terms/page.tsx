@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 
 import { LegalDoc } from '@/components/LegalDoc';
 import { site } from '@/config';
+import { shareMeta } from '@/lib/share';
 import { terms } from '@/legal/terms';
 import { type LangParams, pageContext } from '@/lib/page';
 
 export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: `${terms.title} – ${site.name}`, description: terms.intro?.[0], alternates: { canonical: `/${lang}/legal/terms` } };
+  const title = `${terms.title} – ${site.name}`;
+  return { title, description: terms.intro?.[0], alternates: { canonical: `/${lang}/legal/terms` }, ...shareMeta(title, terms.intro?.[0] ?? title) };
 }
 
 export default async function Terms({ params }: { params: LangParams }) {

@@ -1559,3 +1559,114 @@ table.simple td {
     scroll-behavior: auto;
   }
 }
+
+/* ---------- Country and topic pages (search and answer engines) ---------- */
+.seo-hero h1,
+.lang-si .seo-hero h1,
+.lang-ta .seo-hero h1 {
+  font-size: clamp(1.55rem, 5.4vw, 2.5rem);
+  letter-spacing: -0.015em;
+  line-height: 1.18;
+  margin-bottom: 14px;
+}
+.lang-si .seo-hero h1,
+.lang-ta .seo-hero h1 {
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+.seo-lead {
+  font-size: 1.06rem;
+  margin: 0 0 20px;
+  max-width: 38em;
+}
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 14px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.crumbs a {
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+.crumbs > * + *::before {
+  content: '›';
+  margin-right: 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.facts {
+  margin: 0;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  overflow: hidden;
+}
+.facts > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+}
+.facts > div + div {
+  border-top: 1px solid var(--border);
+}
+.facts dt {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+.facts dd {
+  margin: 0;
+}
+@media (min-width: 720px) {
+  .facts > div {
+    grid-template-columns: 11em 1fr;
+    gap: 16px;
+  }
+  .facts dt {
+    font-size: 0.92rem;
+  }
+}
+.prose > section + section {
+  margin-top: 30px;
+}
+.band .prose h2 {
+  text-align: left;
+  font-size: 1.3rem;
+  margin-bottom: 10px;
+}
+.prose p {
+  margin: 0 0 12px;
+}
+.prose ul {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 8px;
+}
+.seo-more {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+  display: grid;
+  gap: 8px;
+}
+.seo-more a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+.seo-more a::after {
+  content: '→';
+  color: var(--primary);
+}

@@ -77,7 +77,17 @@ export function demoRestart(withExample: boolean, lang: Lang): void {
   globalThis.location?.assign(`${BASE || '/'}?demo=1&reset=${Date.now()}${withExample ? `&example=1&lang=${lang}` : ''}`);
 }
 
-/** Not signed in (any more): the website's sign-in page brings the visitor back here afterwards. */
+/**
+ * Not signed in (any more): the website's sign-in page brings the visitor back here afterwards.
+ * It opens in the language the visitor came with; without one the website picks the language
+ * it remembers for this browser.
+ */
 export function goToSignIn(): void {
-  globalThis.location?.replace('/login');
+  let lang: string | null = null;
+  try {
+    lang = new URLSearchParams(globalThis.location?.search ?? '').get('lang');
+  } catch {
+    /* no address to read */
+  }
+  globalThis.location?.replace(LANGS.includes(lang as Lang) ? `/${lang}/login` : '/login');
 }
