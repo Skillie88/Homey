@@ -1,31 +1,30 @@
 {
   "packageName": "app.homesty",
-  "signingCertSha256": null,
+  "signingCertSha256": "49810c39f8af58483d9f89f551f6a78aa58d961c60b6e02f86f4f52dccc2d033",
   "releases": [
     {
-      "placeholder": true,
       "versionCode": 1,
       "version": "0.1.0",
-      "date": "2026-11-27",
+      "date": "2026-11-28",
       "mandatory": false,
       "minSupportedVersionCode": 1,
       "notes": {
-        "en": "First test build.",
-        "si": "පළමු පරීක්ෂණ සංස්කරණය.",
-        "ta": "முதல் சோதனைப் பதிப்பு."
+        "en": "First version.",
+        "si": "පළමු සංස්කරණය.",
+        "ta": "முதல் பதிப்பு."
       },
       "apks": [
         {
           "abi": "arm64-v8a",
-          "url": "https://example.invalid/homesty-0.1.0-arm64-v8a.apk",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size": 0
+          "url": "https://github.com/Skillie88/Homey/releases/download/v0.1.0/homesty-0.1.0-arm64-v8a.apk",
+          "sha256": "a9bb452303d92326ce0761df759a2c26a642ab611df37c953b30e19480ea81ff",
+          "size": 18610781
         },
         {
           "abi": "armeabi-v7a",
-          "url": "https://example.invalid/homesty-0.1.0-armeabi-v7a.apk",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size": 0
+          "url": "https://github.com/Skillie88/Homey/releases/download/v0.1.0/homesty-0.1.0-armeabi-v7a.apk",
+          "sha256": "fb491f809e8fa2ce175150c7689101252ea497c59479c3f224258f606f40b573",
+          "size": 16866565
         }
       ]
     }
