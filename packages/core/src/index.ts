@@ -18,6 +18,7 @@ export * from './receipts';
 export * from './reports';
 export * from './forecast';
 export * from './demo';
+export * from './sites';
 export * from './i18n';
 export * from './backup';
 export * from './sync';

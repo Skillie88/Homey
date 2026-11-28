@@ -49,6 +49,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 | `/{en,si,ta}` … | Pages. `/login` etc. without a language redirect to the visitor's language (cookie, then `Accept-Language`, then English). |
 | `/oauth/consent?authorization_id=…` | Consent screen of the Supabase OAuth 2.1 server: sign in if needed, show the asking application, allow or deny. |
 | `/{en,si,ta}/demo`, `/demo-app` | The browser demo: a page with the app in a frame, and the app itself (built by `npm run build:demo` and committed in `public/demo-app`; run it again whenever the app or the ledger changes — CI fails when it is out of date). `/demo-app?example=1&lang=si` opens with the example guesthouse. |
+| `/{en,si,ta}/stay/<name>` | A guesthouse's own page (format "coast"). Only the example `palm-rest` exists. With `SITES_DOMAIN=homey.lk` set and a wildcard domain on Vercel, `palm-rest.homey.lk` shows the same page. |
 | `GET /api/rates?since=YYYY-MM-DD` | `{rates:[{date,currency,rateE6}]}`: LKR per USD and EUR for every day since. Public. `GET /api/cron/rates` (Vercel Cron, daily) stores today and fills holes of the last 120 days. Needs migration `0006_rates.sql`. |
 | `GET /api/download[?abi=…]` | Redirects straight to the newest published APK (32-bit file when the phone does not say). |
 | `GET /api/checksums` | SHA-256 of each file of the newest release, plain text. |

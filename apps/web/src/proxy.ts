@@ -26,10 +26,35 @@ function origin(url: string | undefined): string | null {
 /**
  * 1. Language: /download → /en/download (cookie, then Accept-Language, then English).
  * 2. Content-Security-Policy with a fresh nonce per request: no 'unsafe-inline' for scripts or styles.
+ * 3. A guesthouse's own address (<name>.<SITES_DOMAIN>) shows that guesthouse's page.
  */
+/**
+ * A guesthouse's own address: <name>.<SITES_DOMAIN> (for example palm-rest.homey.lk). Null on the
+ * main site, and always while SITES_DOMAIN is not set.
+ */
+function guesthouse(request: NextRequest): string | null {
+  const domain = process.env.SITES_DOMAIN?.toLowerCase();
+  const host = (request.headers.get('host') ?? '').toLowerCase().split(':')[0];
+  if (!domain || !host.endsWith(`.${domain}`)) return null;
+  const name = host.slice(0, -domain.length - 1);
+  return /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/.test(name) && name !== 'www' ? name : null;
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const first = pathname.split('/')[1];
+
+  // On a guesthouse's own address every page is that guesthouse's page, in the visitor's language.
+  const own = guesthouse(request);
+  if (own) {
+    const lang = LANGS.includes(first) ? first : preferred(request);
+    const url = request.nextUrl.clone();
+    url.pathname = `/${lang}/stay/${own}`;
+    const { headers, csp } = secured(request);
+    const response = NextResponse.rewrite(url, { request: { headers } });
+    response.headers.set('Content-Security-Policy', csp);
+    return response;
+  }
 
   if (!LANGS.includes(first)) {
     const url = request.nextUrl.clone();
@@ -37,6 +62,18 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  const { headers, csp } = secured(request);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set('Content-Security-Policy', csp);
+  // Remember the language the visitor is reading in, so "/" brings them back to it.
+  if (request.cookies.get('lang')?.value !== first) {
+    response.cookies.set('lang', first, { maxAge: YEAR, sameSite: 'lax', path: '/' });
+  }
+  return response;
+}
+
+/** Request headers carrying a fresh nonce, and the Content-Security-Policy that goes with it. */
+function secured(request: NextRequest): { headers: Headers; csp: string } {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
   const supabase = origin(process.env.NEXT_PUBLIC_SUPABASE_URL);
@@ -53,17 +90,10 @@ export function proxy(request: NextRequest) {
     "frame-ancestors 'none'",
     ...(dev ? [] : ['upgrade-insecure-requests']),
   ].join('; ');
-
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);
   headers.set('Content-Security-Policy', csp);
-  const response = NextResponse.next({ request: { headers } });
-  response.headers.set('Content-Security-Policy', csp);
-  // Remember the language the visitor is reading in, so "/" brings them back to it.
-  if (request.cookies.get('lang')?.value !== first) {
-    response.cookies.set('lang', first, { maxAge: YEAR, sameSite: 'lax', path: '/' });
-  }
-  return response;
+  return { headers, csp };
 }
 
 export const config = {

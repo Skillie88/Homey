@@ -866,6 +866,200 @@ ol.timeline li > span:last-child {
   }
 }
 
+/* ---------- A guesthouse's own page (format "coast") ---------- */
+.gs {
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--card);
+  min-height: 100dvh;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+.gs-example {
+  margin: 0;
+  padding: 6px 16px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 0.85rem;
+  text-align: center;
+}
+.gs-hero {
+  position: relative;
+  color: #fff;
+}
+.gs-hero-art {
+  height: min(62vh, 440px);
+  overflow: hidden;
+}
+.gs-hero-art svg,
+.gs-hero-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gs-hero-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 80px 20px 22px;
+  background: linear-gradient(transparent, rgba(8, 40, 38, 0.82));
+}
+.gs-hero h1 {
+  font-size: clamp(2.2rem, 10vw, 3.4rem);
+  letter-spacing: -0.025em;
+  margin: 0 0 6px;
+}
+.gs-place {
+  margin: 0 0 4px;
+  font-weight: 700;
+  opacity: 0.95;
+}
+.gs-tagline {
+  margin: 0;
+  font-size: 1.05rem;
+  opacity: 0.95;
+}
+.gs-main {
+  padding: 22px 16px 8px;
+}
+.gs-main h2 {
+  margin: 30px 0 14px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.gs-rooms {
+  display: grid;
+  gap: 16px;
+}
+.gs-room {
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.gs-room-art {
+  height: 170px;
+  overflow: hidden;
+}
+.gs-room-art svg,
+.gs-room-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s var(--ease);
+}
+.gs-room:hover .gs-room-art svg,
+.gs-room:hover .gs-room-art img {
+  transform: scale(1.04);
+}
+.gs-room-body {
+  padding: 14px 16px 16px;
+}
+.gs-room-body h3 {
+  font-size: 1.2rem;
+  margin: 0 0 2px;
+}
+.gs-meta {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.gs-price {
+  margin: 0 0 12px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.gs-price small,
+.gs-bar small {
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.gs-extras,
+.gs-facts {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.gs-extras li,
+.gs-facts li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+}
+.gs-extras li + li,
+.gs-facts li + li {
+  border-top: 1px solid var(--border);
+}
+.gs-extras li span:nth-child(2) {
+  flex: 1;
+}
+.gs-foot {
+  padding: 26px 16px 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.gs-made {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.gs-made .logo {
+  font-size: 1.05rem;
+}
+.gs-bar {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border);
+}
+.gs-bar > div {
+  display: grid;
+  line-height: 1.25;
+}
+.gs-bar strong {
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+.gs-bar .btn {
+  background: #128c4b;
+  box-shadow: 0 8px 20px rgba(18, 140, 75, 0.3);
+}
+@media (min-width: 640px) {
+  .gs-rooms {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gs {
+    box-shadow: 0 0 60px rgba(20, 32, 30, 0.08);
+  }
+}
+
 /* ---------- Footer ---------- */
 .footer {
   border-top: 1px solid var(--border);
@@ -1233,6 +1427,11 @@ table.simple td {
     transform: scale(0.92);
   }
 }
+@keyframes zoom {
+  from {
+    transform: scale(1.12);
+  }
+}
 @keyframes float {
   50% {
     transform: translate3d(0, -10px, 0);
@@ -1244,8 +1443,19 @@ table.simple td {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-text > * {
+  .hero-text > *,
+  .gs-hero-text > * {
     animation: rise 0.6s var(--ease) both;
+  }
+  .gs-hero-text > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .gs-hero-text > :nth-child(3) {
+    animation-delay: 0.16s;
+  }
+  .gs-hero-art svg,
+  .gs-hero-art img {
+    animation: zoom 14s ease-out both;
   }
   .hero-text > :nth-child(2) {
     animation-delay: 0.08s;

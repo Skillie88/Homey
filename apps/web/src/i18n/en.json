@@ -209,5 +209,20 @@
     "deny": "Deny",
     "invalid": "This link is not valid or has expired.",
     "back": "Afterwards you go back to {{site}}."
+  },
+  "stay": {
+    "example": "Example page. This guesthouse is made up.",
+    "rooms": "Rooms",
+    "sleeps": "Sleeps {{n}}",
+    "per_night": "a night",
+    "ask": "Ask for this room",
+    "extras": "Extras",
+    "good_to_know": "Good to know",
+    "map": "Open in Google Maps",
+    "from": "From",
+    "book": "Book direct on WhatsApp",
+    "made_with": "Made with",
+    "ask_stay": "Hello {{name}}, do you have a room free? My dates: ",
+    "ask_room": "Hello {{name}}, is the {{room}} free? My dates: "
   }
 }

@@ -48,6 +48,7 @@ jobs:
           check /en/demo 307
           check /demo-app 200 '/demo-app/_expo/'
           check /en/login 200
+          check /en/stay/palm-rest 200 'Palm Rest'
           check /screens/si/dashboard.webp 200
           check /api/update?versionCode=0 200 'latestVersionCode'
           check /api/checksums 200

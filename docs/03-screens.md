@@ -86,6 +86,13 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
   opened in an example guesthouse of eleven weeks (`packages/core/src/demo.ts`, built with the
   ordinary events). The Homey mark in the top left corner leads back to the website; under More the
   visitor can start again or start empty and go through the set-up. Everything stays in that browser.
+* **A guesthouse's own page** (`/<lang>/stay/<name>`, later `<name>.<SITES_DOMAIN>`): one format so far
+  ("coast"): big picture with name and place, three points, rooms with their price, extras, a few
+  facts, and a button that stays in reach to book direct on WhatsApp. Filled today with the example
+  guesthouse (`apps/web/src/sites/example.ts`, drawn stand-ins for photos, marked as an example);
+  for Cloud properties the same shape will be filled from the app plus the owner's own photos. The
+  address is the name, or name plus place when the name is taken (`guesthouseSlug` in
+  `packages/core/src/sites.ts`).
 * **Signed-in area** (`(app)`): Dashboard and Account in an app frame, tab bar under the thumb on a
   phone, side menu on a wide screen. No marketing links.
 
