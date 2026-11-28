@@ -3,39 +3,63 @@ import { Db, type SqlDriver, type SqlValue } from '@homey/core';
 import initSqlJs from 'sql.js/dist/sql-asm.js';
 
 /**
- * Browser build (preview and web dashboard): SQLite compiled to JavaScript, persisted to
- * localStorage. Not encrypted — the Android app is the product, this is for demos and testing.
+ * Browser build (the demo, and the app after signing in on the website): SQLite compiled to
+ * JavaScript, kept in the browser's IndexedDB. One database per use: "demo" for the example
+ * guesthouse, "u-<account>" for a signed-in account, so two people on one computer never see each
+ * other's books. Not encrypted and without a PIN: the phone app is the place for that.
  */
-const STORE_KEY = 'homey.db.v1';
-const RESET_KEY = 'homey.reset';
+const IDB_NAME = 'homesty';
+const IDB_STORE = 'databases';
+const RESET_KEY = 'homesty.reset';
 
-function toBase64(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
+function idb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const open = globalThis.indexedDB.open(IDB_NAME, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(IDB_STORE);
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
 }
-function fromBase64(b64: string): Uint8Array {
-  const s = atob(b64);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
+async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await idb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const request = run(db.transaction(IDB_STORE, mode).objectStore(IDB_STORE));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
 }
 
-export async function openDatabase(): Promise<Db> {
+let current = 'demo';
+
+export async function openDatabase(name = 'demo'): Promise<Db> {
+  current = name;
   const SQL = await initSqlJs();
   // ?reset=<number> (the demo's "start again"): forget what this browser had, once per number, so
-  // reloading the page afterwards keeps what the visitor did since.
-  try {
-    const asked = new URLSearchParams(globalThis.location?.search ?? '').get('reset');
-    if (asked && globalThis.localStorage?.getItem(RESET_KEY) !== asked) {
-      globalThis.localStorage?.removeItem(STORE_KEY);
-      globalThis.localStorage?.setItem(RESET_KEY, asked);
+  // reloading the page afterwards keeps what the visitor did since. Never applies to an account.
+  if (name === 'demo') {
+    try {
+      const asked = new URLSearchParams(globalThis.location?.search ?? '').get('reset');
+      if (asked && globalThis.localStorage?.getItem(RESET_KEY) !== asked) {
+        await withStore('readwrite', (s) => s.delete(name));
+        globalThis.localStorage?.setItem(RESET_KEY, asked);
+      }
+      // Earlier versions kept the demo in localStorage; that copy is no longer used.
+      globalThis.localStorage?.removeItem('homey.db.v1');
+    } catch {
+      /* no storage or address bar: nothing to reset */
     }
-  } catch {
-    /* no storage or address bar: nothing to reset */
   }
-  const saved = globalThis.localStorage?.getItem(STORE_KEY);
-  const sqlite = saved ? new SQL.Database(fromBase64(saved)) : new SQL.Database();
+  let saved: Uint8Array | undefined;
+  try {
+    saved = await withStore<Uint8Array | undefined>('readonly', (s) => s.get(name));
+  } catch {
+    /* private window without storage: work in memory */
+  }
+  const sqlite = saved ? new SQL.Database(saved) : new SQL.Database();
   const driver: SqlDriver = {
     exec: (sql) => {
       sqlite.run(sql);
@@ -57,22 +81,25 @@ export async function openDatabase(): Promise<Db> {
   };
   const db = new Db(driver);
   db.migrate();
+
   let timer: ReturnType<typeof setTimeout> | null = null;
+  const save = () => {
+    timer = null;
+    void withStore('readwrite', (s) => s.put(sqlite.export(), name)).catch(() => undefined);
+  };
   db.subscribe(() => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => {
-      try {
-        globalThis.localStorage?.setItem(STORE_KEY, toBase64(sqlite.export()));
-      } catch {
-        /* storage full: the preview keeps working in memory */
-      }
-    }, 300);
+    timer = setTimeout(save, 300);
   });
+  // Leaving the page: write what is still waiting.
+  globalThis.addEventListener?.('pagehide', () => timer && (clearTimeout(timer), save()));
+  globalThis.document?.addEventListener?.('visibilitychange', () => globalThis.document.visibilityState === 'hidden' && timer && (clearTimeout(timer), save()));
   return db;
 }
 
-export async function wipeDatabase(): Promise<void> {
-  globalThis.localStorage?.removeItem(STORE_KEY);
+/** Removes the stored database (the one that is open, unless another is named). */
+export async function wipeDatabase(name = current): Promise<void> {
+  await withStore('readwrite', (s) => s.delete(name)).catch(() => undefined);
 }
 
 export const random = (n: number): Uint8Array => globalThis.crypto.getRandomValues(new Uint8Array(n));

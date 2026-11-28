@@ -11,10 +11,10 @@
 |---|---|---|
 | App | Expo SDK 58 / React Native 0.88 / TypeScript, Expo Router, Hermes | As suggested. New architecture, per-ABI APKs keep each download well under 30 MB. |
 | Local DB | `expo-sqlite` built with **SQLCipher**, key in Android Keystore (`expo-secure-store`) | Encrypted at rest; no extra native module. |
-| Domain | `packages/core` – pure TypeScript, **synchronous**, driver-agnostic SQL | Same code runs on device (expo-sqlite sync API), in Node tests (`node:sqlite`) and in the browser (sql.js) for the web dashboard. |
+| Domain | `packages/core` – pure TypeScript, **synchronous**, driver-agnostic SQL | Same code runs on device (expo-sqlite sync API), in Node tests (`node:sqlite`) and in the browser (sql.js) for the demo and for the app after signing in on the website. |
 | Cloud | Supabase (Postgres, Auth, Storage, RLS per property, Edge Functions) | As suggested. |
 | Sync | **Own outbox pattern**, not PowerSync | See §3. |
-| Web | Next.js on Vercel: marketing + APK download + update manifest + Stripe + (phase 3) web dashboard | As requested (Vercel, Stripe, React). |
+| Web | Next.js on Vercel: marketing + APK download + update manifest + Stripe + the app in the browser (`/app`) | As requested (Vercel, Stripe, React). |
 | Billing | Stripe Checkout + Customer Portal; webhook writes `subscriptions`; app holds a signed licence token | Tolerates 30 days offline. |
 | Tests | Vitest; ledger tests run against real SQLite with the production schema | Every event mapping and every acceptance test asserts trial balance = 0. |
 
@@ -40,7 +40,7 @@
 docs/                 design documents (this folder)
 packages/core/        domain: money, ledger, events, reports, receipts, backup, sync, i18n strings
 apps/mobile/          Expo Android app
-apps/web/             Next.js site on Vercel (download, updates, Stripe, licence, web dashboard)
+apps/web/             Next.js site on Vercel (download, updates, Stripe, licence, the app in the browser)
 supabase/             SQL migrations (schema, RLS, sync RPCs), edge functions
 .github/workflows/    CI: typecheck, tests, release APK + SHA-256
 ```

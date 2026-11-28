@@ -24,14 +24,18 @@ const config: NextConfig = {
       { source: '/fonts/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
     ];
   },
+  async redirects() {
+    // The demo used to live at its own address.
+    return [{ source: '/demo-app/:path*', destination: '/app?example=1', permanent: false }];
+  },
   async rewrites() {
-    // public/demo-app is the app built for the browser (scripts/build-demo.mjs). Its files are served
+    // public/app is the app built for the browser (scripts/build-webapp.mjs). Its files are served
     // as they are; every other address under it is a screen of the app and gets the app's page.
     return {
       beforeFiles: [],
       afterFiles: [
-        { source: '/demo-app', destination: '/demo-app/index.html' },
-        { source: '/demo-app/:path*', destination: '/demo-app/index.html' },
+        { source: '/app', destination: '/app/index.html' },
+        { source: '/app/:path*', destination: '/app/index.html' },
       ],
       fallback: [],
     };

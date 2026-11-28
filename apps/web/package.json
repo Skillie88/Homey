@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build:demo": "node scripts/build-demo.mjs",
+    "build:app": "node scripts/build-webapp.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

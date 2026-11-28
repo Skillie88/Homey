@@ -30,6 +30,9 @@ export const site = {
   ],
 } as const;
 
+/** The site's own address, used wherever a full link is needed (search engines, link previews). */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.homesty.app').replace(/\/+$/, '');
+
 export type Lang = (typeof site.languages)[number];
 
 export function isLang(x: string | undefined | null): x is Lang {
@@ -38,5 +41,8 @@ export function isLang(x: string | undefined | null): x is Lang {
 
 /** The browser demo: the app itself, full screen, opened in the example guesthouse. */
 export function demoUrl(lang: Lang): string {
-  return `/demo-app?example=1&lang=${lang}`;
+  return `/app?example=1&lang=${lang}`;
 }
+
+/** The app in the browser for a signed-in visitor: their own guesthouse, the same one as on the phone. */
+export const APP_URL = '/app?account=1';

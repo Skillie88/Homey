@@ -98,6 +98,6 @@ function secured(request: NextRequest): { headers: Headers; csp: string } {
 }
 
 export const config = {
-  // Pages only: not the API, Next internals, static files or the demo app (its own little site under /demo-app).
-  matcher: ['/((?!api/|_next/|fonts/|demo-app|favicon.ico|robots.txt|sitemap.xml|.*\\.[a-zA-Z0-9]+$).*)'],
+  // Pages only: not the API, Next internals, static files or the app in the browser (its own little site under /app).
+  matcher: ['/((?!api/|_next/|fonts/|app(?:/|$)|demo-app|favicon.ico|robots.txt|sitemap.xml|.*\\.[a-zA-Z0-9]+$).*)'],
 };

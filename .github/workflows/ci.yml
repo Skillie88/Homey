@@ -40,8 +40,8 @@ jobs:
         run: npm run typecheck -w @homey/mobile
       - name: App – translations complete in EN / SI / TA
         run: node apps/mobile/scripts/check-i18n.mjs
-      - name: Website – the committed browser demo is built from the current app
-        run: node apps/web/scripts/build-demo.mjs --check
+      - name: Website – the committed browser app is built from the current app
+        run: node apps/web/scripts/build-webapp.mjs --check
       - name: Website – build
         run: npm run build -w @homey/web --if-present
       - name: App – web build

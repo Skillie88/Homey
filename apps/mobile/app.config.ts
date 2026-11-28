@@ -65,7 +65,7 @@ const config: ExpoConfig = {
     // One APK per CPU type for the website download. A Play bundle must not be split here: Google Play does that itself.
     ...(STORE === 'play' ? [] : ['./plugins/withAbiSplits']),
   ],
-  // The browser demo on the website lives under a sub-path (EXPO_PUBLIC_BASE_URL=/demo-app); everything else at the root.
+  // The browser demo on the website lives under a sub-path (EXPO_PUBLIC_BASE_URL=/app); everything else at the root.
   experiments: { typedRoutes: false, ...(process.env.EXPO_PUBLIC_BASE_URL ? { baseUrl: process.env.EXPO_PUBLIC_BASE_URL } : {}) },
   extra: {
     siteUrl: SITE_URL,

@@ -9,8 +9,10 @@ import {
   verifyLicence,
 } from '@homey/core';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 import { type CloudConfig, CloudError, SubscriptionLapsedError, createSupabaseTransport } from '@/lib/cloud';
+import { isWebAccount } from '@/platform/demo';
 import { deleteSecret, getSecret, setSecret } from '@/platform/security';
 
 /**
@@ -27,6 +29,8 @@ interface Extra {
 }
 export const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
 export const cloudConfigured = !!extra.supabaseUrl && !!extra.supabaseAnonKey;
+/** The browser build with an account behind it: the visitor signs in on the website and works in their own guesthouse. */
+export const webAccount = isWebAccount && cloudConfigured;
 
 const SESSION_KEY = 'homey_cloud_session_v1';
 const LICENCE_KEY = 'homey_licence_token_v1';
@@ -73,14 +77,46 @@ const toSession = (r: AuthResponse): Session => ({
   email: r.user.email,
 });
 
-export async function getSession(): Promise<Session | null> {
-  const raw = await getSecret(SESSION_KEY);
-  if (!raw) return null;
+/**
+ * Where the session lives. On a phone: the Android Keystore. In the browser: the place where the
+ * website keeps its own sign-in, so that signing in on the site is signing in to the app, and the
+ * two never fight over the same refresh token.
+ */
+const web = Platform.OS === 'web';
+const SITE_SESSION_KEY = (() => {
   try {
-    return JSON.parse(raw) as Session;
+    return `sb-${new URL(extra.supabaseUrl ?? '').hostname.split('.')[0]}-auth-token`;
+  } catch {
+    return '';
+  }
+})();
+
+export async function getSession(): Promise<Session | null> {
+  try {
+    if (web) {
+      const s = JSON.parse(globalThis.localStorage?.getItem(SITE_SESSION_KEY) ?? 'null') as { access_token?: string; refresh_token?: string; expires_at?: number; user?: { id?: string; email?: string } } | null;
+      if (!s?.access_token || !s.refresh_token || !s.user?.id) return null;
+      return { accessToken: s.access_token, refreshToken: s.refresh_token, expiresAt: s.expires_at ?? 0, userId: s.user.id, email: s.user.email ?? '' };
+    }
+    const raw = await getSecret(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as Session) : null;
   } catch {
     return null;
   }
+}
+
+async function saveSession(next: Session): Promise<void> {
+  if (!web) return setSecret(SESSION_KEY, JSON.stringify(next));
+  const before = JSON.parse(globalThis.localStorage?.getItem(SITE_SESSION_KEY) ?? '{}') as Record<string, unknown>;
+  globalThis.localStorage?.setItem(
+    SITE_SESSION_KEY,
+    JSON.stringify({ ...before, access_token: next.accessToken, refresh_token: next.refreshToken, token_type: 'bearer', expires_at: next.expiresAt, expires_in: Math.max(0, next.expiresAt - Math.floor(Date.now() / 1000)), user: before.user ?? { id: next.userId, email: next.email } }),
+  );
+}
+
+async function dropSession(): Promise<void> {
+  if (web) globalThis.localStorage?.removeItem(SITE_SESSION_KEY);
+  else await deleteSecret(SESSION_KEY);
 }
 
 /** Step 1 of sign-in: Supabase e-mails a 6-digit code (no password to remember or leak). */
@@ -91,14 +127,14 @@ export async function requestCode(email: string): Promise<void> {
 /** Step 2: exchange the code for a session, stored in the Android Keystore. */
 export async function verifyCode(email: string, code: string): Promise<Session> {
   const session = toSession(await auth<AuthResponse>('verify', { type: 'email', email: email.trim().toLowerCase(), token: code.trim() }));
-  await setSecret(SESSION_KEY, JSON.stringify(session));
+  await saveSession(session);
   return session;
 }
 
 export async function signOut(): Promise<void> {
   const s = await getSession();
   if (s) await auth('logout', {}, s.accessToken).catch(() => undefined);
-  await deleteSecret(SESSION_KEY);
+  await dropSession();
   await deleteSecret(LICENCE_KEY);
 }
 
@@ -108,7 +144,7 @@ async function freshToken(): Promise<string> {
   if (!s) throw new CloudError('not_signed_in', 'Sign in first', 401);
   if (s.expiresAt - 60 > Date.now() / 1000) return s.accessToken;
   const next = toSession(await auth<AuthResponse>('token?grant_type=refresh_token', { refresh_token: s.refreshToken }));
-  await setSecret(SESSION_KEY, JSON.stringify(next));
+  await saveSession(next);
   return next.accessToken;
 }
 

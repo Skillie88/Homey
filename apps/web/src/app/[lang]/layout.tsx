@@ -5,7 +5,7 @@ import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import '../globals.css';
-import { isLang, site } from '@/config';
+import { SITE_URL, isLang, site } from '@/config';
 import { getDict } from '@/i18n';
 
 type Params = Promise<{ lang: string }>;
@@ -13,11 +13,17 @@ type Params = Promise<{ lang: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { lang } = await params;
   const d = getDict(isLang(lang) ? lang : site.defaultLanguage);
+  const share = { url: '/brand/homesty-share.png', width: 1200, height: 630, alt: site.name };
   return {
+    metadataBase: new URL(SITE_URL),
+    applicationName: site.name,
     title: d.meta.title,
     description: d.meta.description,
     alternates: { languages: Object.fromEntries(site.languages.map((l) => [l, `/${l}`])) },
     robots: { index: true, follow: true },
+    // What WhatsApp, Facebook and others show next to a link to the site.
+    openGraph: { type: 'website', siteName: site.name, title: d.meta.title, description: d.meta.description, images: [share] },
+    twitter: { card: 'summary_large_image', title: d.meta.title, description: d.meta.description, images: [share.url] },
   };
 }
 

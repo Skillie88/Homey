@@ -1,9 +1,11 @@
-import { getProperty } from '@homey/core';
+import { getProperty, isSyncEnabled, pendingCount } from '@homey/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { useApp, useBackupDue, useCan, useQuery, useUser } from '@/lib/app';
+import { signOut, webAccount } from '@/lib/cloudSession';
+import { wipeDatabase } from '@/platform/database';
 import { demoRestart, isDemo } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
 import { versionName } from '@/platform/update';
@@ -62,6 +64,15 @@ export default function MoreScreen() {
   ];
   const about: Item = { id: 'about', glyph: 'ℹ', label: t('settings.about_title'), sub: t('settings.version', { version: versionName }), href: '/settings/about' };
 
+  // Browser: signing out also removes this browser's copy, but only when the account holds everything
+  // already. Changes that have not reached the account stay here until they have.
+  const safeToRemove = useQuery((ctx) => isSyncEnabled(ctx.db) && pendingCount(ctx.db) === 0);
+  const leave = async () => {
+    if (safeToRemove) await wipeDatabase();
+    await signOut();
+    globalThis.location?.assign(`/${lang}`);
+  };
+
   const group = (title: string, items: Item[]) =>
     items.length === 0 ? null : (
       <Section title={title}>
@@ -94,6 +105,7 @@ export default function MoreScreen() {
           <Btn testID="demo-empty" kind="ghost" label={t('settings.demo_empty')} onPress={() => demoRestart(false, lang)} />
         </Section>
       ) : null}
+      {webAccount ? <Btn testID="web-sign-out" kind="ghost" label={t('cloud.sign_out')} onPress={() => void leave()} /> : null}
       {pin ? <Btn testID="lock-now" kind="ghost" label={`🔒 ${t('settings.lock_now')}`} onPress={lock} /> : null}
     </Screen>
   );

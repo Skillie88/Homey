@@ -49,5 +49,6 @@
   "already_set_up": "The app is already set up.",
   "unbalanced_entry": "This entry does not add up. Nothing was saved.",
   "empty_entry": "There is no amount to save.",
-  "invalid_url": "The link must start with https://"
+  "invalid_url": "The link must start with https://",
+  "cloud_empty": "This guesthouse is not in the Cloud yet. Open Homesty on the device where you set it up, check under More → Cloud that Cloud is active, and let it sync. Then try again."
 }

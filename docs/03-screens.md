@@ -78,11 +78,11 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
 
 * **Public site** (`(site)`): one home page, phone first, few words. Hero with download button (or, until there is a release, straight into the full-screen demo) → works
   with → what you get → three steps → screens (in the visitor's language) → prices (Free, Cloud) → questions → closing call. Menu: logo (home) ·
-  How it works · Prices · Questions · language fold-out · Sign in; on a phone only logo, language and
+  How it works · Use it (the prices) · Questions · language fold-out · Sign in; on a phone only logo, language and
   Sign in. The download button starts the APK download directly (`/api/download`) and is also offered
   in a notification that slides in. No separate download or pricing pages (old links redirect).
-* **Demo** (`/demo-app?example=1&lang=…`; `/<lang>/demo` redirects there): the app itself, full screen,
-  built for the browser (`apps/web/scripts/build-demo.mjs`, committed in `apps/web/public/demo-app`),
+* **Demo** (`/app?example=1&lang=…`; `/<lang>/demo` redirects there): the app itself, full screen,
+  built for the browser (`apps/web/scripts/build-webapp.mjs`, committed in `apps/web/public/app`),
   opened in an example guesthouse of eleven weeks (`packages/core/src/demo.ts`, built with the
   ordinary events). The Homesty mark in the top left corner leads back to the website; under More the
   visitor can start again or start empty and go through the set-up. Everything stays in that browser.
@@ -93,7 +93,13 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
   for Cloud properties the same shape will be filled from the app plus the owner's own photos. The
   address is the name, or name plus place when the name is taken (`guesthouseSlug` in
   `packages/core/src/sites.ts`).
-* **Signed-in area** (`(app)`): Dashboard and Account in an app frame, tab bar under the thumb on a
-  phone, side menu on a wide screen. No marketing links.
-
-Later (phase 3): bookings calendar (read) and accountant exports on the web.
+* **The app in the browser** (`/app?account=1`; signing in on the site lands here): the same build as
+  the demo, with the visitor's own guesthouse. The sign-in is the website's (magic link or Google), so
+  there is nothing to sign in to twice. Each account keeps its own copy in the browser. An account
+  that already has a guesthouse in the Cloud gets that one; an account without one goes through the
+  set-up, and the new guesthouse is attached to the account. A guesthouse that exists on a phone but
+  never reached the Cloud (no active plan) is not joined: the visitor is told where to switch Cloud
+  on. As everywhere, data travels between devices only while the Cloud plan is active. Not in the
+  browser: PIN and fingerprint, the Bluetooth printer, the self-update; the browser copy is not
+  encrypted. Sign out is under More.
+* **Account** (`(app)/account`): plan, payment and deleting Cloud data, in an app frame.

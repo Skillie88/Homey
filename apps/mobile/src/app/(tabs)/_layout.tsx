@@ -1,8 +1,8 @@
 import { Tabs } from 'expo-router';
-import { Image, Pressable, Text } from 'react-native';
+import { Image, Platform, Pressable, Text } from 'react-native';
 
 import { useApp, useCan } from '@/lib/app';
-import { demoHome, isDemo } from '@/platform/demo';
+import { demoHome } from '@/platform/demo';
 import { LangButton } from '@/ui/LangButton';
 import { colors, fontFor } from '@/ui/theme';
 
@@ -22,8 +22,8 @@ export default function TabsLayout() {
         headerTintColor: colors.white,
         headerTitleStyle: { fontFamily: fontFor(lang, true), fontWeight: '700' },
         headerRight: () => <LangButton light />,
-        // Browser demo: the Homesty mark in the top left corner leads back to the website.
-        headerLeft: isDemo
+        // In a browser the Homesty mark in the top left corner leads back to the website.
+        headerLeft: Platform.OS === 'web'
           ? () => (
               <Pressable testID="demo-home" accessibilityRole="link" accessibilityLabel="Homesty" onPress={() => demoHome(lang)} hitSlop={8} style={{ marginLeft: 12 }}>
                 <Image source={require('../../../assets/favicon.png')} style={{ width: 30, height: 30, borderRadius: 8 }} />

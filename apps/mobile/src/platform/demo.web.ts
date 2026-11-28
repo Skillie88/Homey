@@ -1,16 +1,42 @@
 import { LANGS, type Lang } from '@homey/core';
 
-/** The browser build is the demo on the website: example data, a way back to the site, a way to start over. */
-export const isDemo = true;
+/**
+ * The browser build runs in one of two ways, decided when the page opens and kept for the tab:
+ *  - demo:    opened with ?example=1 or ?demo=1. Example data, nothing leaves the browser.
+ *  - account: anything else. The visitor is signed in on the website and works in their own
+ *             guesthouse, the same one as on the phone.
+ */
+const MODE_KEY = 'homesty.mode';
 
-/** Where the app is served from: /demo-app on the website, the root when run on its own. */
+function detectDemo(): boolean {
+  try {
+    const query = new URLSearchParams(globalThis.location?.search ?? '');
+    if (query.get('example') === '1' || query.get('demo') === '1') {
+      globalThis.sessionStorage?.setItem(MODE_KEY, 'demo');
+      return true;
+    }
+    if (query.get('account') === '1') {
+      globalThis.sessionStorage?.removeItem(MODE_KEY);
+      return false;
+    }
+    return globalThis.sessionStorage?.getItem(MODE_KEY) === 'demo';
+  } catch {
+    return false;
+  }
+}
+
+export const isDemo = detectDemo();
+export const isWebAccount = !isDemo;
+
+/** Where the app is served from: /app on the website, the root when run on its own. */
 const BASE = process.env.EXPO_PUBLIC_BASE_URL ?? '';
 
 /**
- * Opening the page with ?example=1 (optionally &lang=si) fills an empty browser with the example
+ * Opening the demo with ?example=1 (optionally &lang=si) fills an empty browser with the example
  * guesthouse, so a visitor lands in a living app instead of the set-up screens.
  */
 export function demoRequest(): { language: Lang | null } | null {
+  if (!isDemo) return null;
   try {
     const query = new URLSearchParams(globalThis.location?.search ?? '');
     if (query.get('example') !== '1') return null;
@@ -45,8 +71,13 @@ export function demoHome(lang: Lang): void {
   globalThis.location?.assign(`/${lang}`);
 }
 
-/** Throw the browser's data away and open again: with the example guesthouse, or empty (the set-up screens). */
+/** Throw the demo's data away and open again: with the example guesthouse, or empty (the set-up screens). */
 export function demoRestart(withExample: boolean, lang: Lang): void {
   // The number makes each request unique: the browser forgets its data once per request, not on every reload.
-  globalThis.location?.assign(`${BASE || '/'}?reset=${Date.now()}${withExample ? `&example=1&lang=${lang}` : ''}`);
+  globalThis.location?.assign(`${BASE || '/'}?demo=1&reset=${Date.now()}${withExample ? `&example=1&lang=${lang}` : ''}`);
+}
+
+/** Not signed in (any more): the website's sign-in page brings the visitor back here afterwards. */
+export function goToSignIn(): void {
+  globalThis.location?.replace('/login');
 }

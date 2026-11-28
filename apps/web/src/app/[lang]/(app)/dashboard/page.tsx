@@ -1,20 +1,12 @@
-import { PAID_CATEGORIES, RECEIVED_CATEGORIES } from '@homey/core';
-
-import { DashboardClient } from '@/components/DashboardClient';
+import { OpenApp } from '@/components/OpenApp';
 import { type LangParams, pageContext } from '@/lib/page';
 import { publicCloudConfig } from '@/lib/public-config';
 
+/**
+ * Where signing in lands (the e-mail link and Google both come back here). The page takes the
+ * sign-in over from the link and opens the app itself: the visitor's own guesthouse, in the browser.
+ */
 export default async function Dashboard({ params }: { params: LangParams }) {
   const { lang, d } = await pageContext(params);
-  return (
-    <DashboardClient
-      lang={lang}
-      t={d.dashboard}
-      errorText={d.account.error}
-      loadingText={d.account.loading}
-      cloud={publicCloudConfig()}
-      // The definitions of "received" and "paid" come from the app's ledger, so both always agree.
-      categories={{ received: [...RECEIVED_CATEGORIES], paid: [...PAID_CATEGORIES] }}
-    />
-  );
+  return <OpenApp lang={lang} text={d.account.opening} cloud={publicCloudConfig()} />;
 }

@@ -13,12 +13,9 @@ import {
   addRecurringExpense,
   addRoom,
   createProperty,
-  enableSync,
-  ensureDeviceId,
-  joinProperty,
-  pullNew,
   importBackup,
   noticeAcknowledged,
+  openSession,
   parseAmount,
   rateFromDecimal,
   readBackupHeader,
@@ -32,8 +29,8 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage, host, useApp } from '@/lib/app';
-import { createSupabaseTransport, registerDevice } from '@/lib/cloud';
-import { type Membership, cloudConfig, cloudConfigured, fetchMemberships, requestCode, verifyCode } from '@/lib/cloudSession';
+import { type Membership, cloudConfigured, fetchMemberships, requestCode, verifyCode, webAccount } from '@/lib/cloudSession';
+import { connectProperty, joinMembership } from '@/lib/join';
 import { fetchOnlineRates } from '@/lib/rates';
 import { pickFileBytes } from '@/platform/files';
 import { Btn, Card, Chips, Field, Info, money, MoneyField, Row, Screen, Txt } from '@/ui';
@@ -126,6 +123,11 @@ export function Onboarding() {
           ['LKR', 'USD', 'EUR'].map((c) => ({ currency: c, amountMinor: parseAmount(cash[c] || '0', c) ?? 0 })),
         );
       });
+      // In the browser the visitor is signed in already: attach the new guesthouse to that account right away.
+      if (webAccount) {
+        const made = openSession(db, host);
+        if (made) void connectProperty(made).catch(() => undefined);
+      }
       void refresh();
     } catch (e) {
       setBusy(false);
@@ -185,18 +187,7 @@ export function Onboarding() {
   /** Second phone or staff phone: register the device, then download the guesthouse's data. */
   const join = (m: Membership) =>
     online(async () => {
-      const cfg = cloudConfig();
-      const deviceId = ensureDeviceId(db, host.random);
-      const device = await registerDevice(cfg, { propertyId: m.property_id, deviceId, deviceName: 'Phone' });
-      const ctx = joinProperty(db, host, { propertyId: m.property_id, userId: m.app_user_id ?? 'pending', series: device.series });
-      enableSync(db);
-      await pullNew(ctx, createSupabaseTransport(cfg));
-      if (!m.app_user_id) {
-        // An owner's second phone: act as the owner user that arrived with the data.
-        const ownerId = db.scalar<string | null>("SELECT id FROM users WHERE role = 'owner' ORDER BY updated_at LIMIT 1", [], null);
-        if (ownerId) db.tx(() => db.setMeta('user_id', ownerId));
-      }
-      acknowledgeNotice(db, new Date().toISOString());
+      await joinMembership(db, host, m, 'Phone');
       await refresh();
     });
 

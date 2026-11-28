@@ -1,0 +1,55 @@
+import { type Ctx, type Db, DomainError, acknowledgeNotice, enableSync, ensureDeviceId, getProperty, joinProperty, openSession, pullNew } from '@homey/core';
+
+import { claimProperty, createSupabaseTransport, registerDevice } from '@/lib/cloud';
+import { type Membership, cloudConfig, fetchMemberships } from '@/lib/cloudSession';
+
+type Host = Parameters<typeof openSession>[1];
+
+/**
+ * A second phone, a staff phone, or the browser after signing in: register this device with the
+ * guesthouse and download its data. Afterwards the database holds the same guesthouse as the
+ * owner's phone and keeps in step with it.
+ */
+export async function joinMembership(db: Db, host: Host, m: Membership, deviceName: string): Promise<Ctx> {
+  const cfg = cloudConfig();
+  const deviceId = ensureDeviceId(db, host.random);
+  const device = await registerDevice(cfg, { propertyId: m.property_id, deviceId, deviceName });
+  const transport = createSupabaseTransport(cfg);
+  // The guesthouse exists on another device but has never reached the Cloud (no active plan there
+  // yet): joining would leave an empty shell here. Say so, and leave this device untouched.
+  const first = await transport.pull(m.property_id, deviceId, 0, 1);
+  if (first.rows.length === 0 && !first.more) throw new DomainError('cloud_empty');
+  const ctx = joinProperty(db, host, { propertyId: m.property_id, userId: m.app_user_id ?? 'pending', series: device.series });
+  enableSync(db);
+  await pullNew(ctx, transport);
+  if (!m.app_user_id) {
+    // The owner on another device: act as the owner user that arrived with the data.
+    const ownerId = db.scalar<string | null>("SELECT id FROM users WHERE role = 'owner' ORDER BY updated_at LIMIT 1", [], null);
+    if (ownerId) db.tx(() => db.setMeta('user_id', ownerId));
+  }
+  acknowledgeNotice(db, new Date().toISOString());
+  return openSession(db, host) ?? ctx;
+}
+
+/**
+ * The browser, signed in on the website, with nothing stored yet: if the account already has a
+ * guesthouse (set up on the phone), open that one. Null when the account has none: then the
+ * visitor sets one up here.
+ */
+export async function joinFromAccount(db: Db, host: Host): Promise<Ctx | null> {
+  const memberships = await fetchMemberships();
+  const mine = memberships.find((m) => m.role === 'owner') ?? memberships[0];
+  return mine ? joinMembership(db, host, mine, 'Browser') : null;
+}
+
+/**
+ * A guesthouse set up in this browser (or on this phone) is attached to the signed-in account, so
+ * other devices of the same account can open it. Data travels once the Cloud plan is active.
+ */
+export async function connectProperty(ctx: Ctx): Promise<void> {
+  const cfg = cloudConfig();
+  await claimProperty(cfg, ctx.propertyId);
+  const series = ctx.db.scalar<string>('SELECT series FROM devices WHERE id = ?', [ctx.deviceId], 'A');
+  await registerDevice(cfg, { propertyId: ctx.propertyId, deviceId: ctx.deviceId, deviceName: getProperty(ctx).name, preferredSeries: series });
+  enableSync(ctx.db);
+}

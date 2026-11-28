@@ -1,9 +1,49 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { DownloadButton, DownloadPrompt } from '@/components/Download';
-import { demoUrl, site } from '@/config';
+import { SITE_URL, demoUrl, isLang, site } from '@/config';
 import { type LangParams, pageContext } from '@/lib/page';
 import { published } from '@/lib/releases';
+
+/** The home page in each language is its own page for search engines; English is the one to fall back on. */
+export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
+  const { lang } = await params;
+  const here = isLang(lang) ? lang : site.defaultLanguage;
+  return {
+    alternates: {
+      canonical: `/${here}`,
+      languages: { ...Object.fromEntries(site.languages.map((l) => [l, `/${l}`])), 'x-default': `/${site.defaultLanguage}` },
+    },
+  };
+}
+
+/**
+ * Told to search engines in their own format: who is behind the site and which logo belongs to it
+ * (shown next to search results), the site's name, and that it is a free Android app.
+ */
+function searchData(description: string): string {
+  const logo = `${SITE_URL}/brand/homesty-icon-512.png`;
+  const data = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: site.name, url: SITE_URL, logo, image: logo, email: site.supportEmail },
+      { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: site.name, url: SITE_URL, inLanguage: [...site.languages], publisher: { '@id': `${SITE_URL}/#organization` } },
+      {
+        '@type': 'SoftwareApplication',
+        name: site.name,
+        description,
+        operatingSystem: 'Android',
+        applicationCategory: 'BusinessApplication',
+        image: logo,
+        url: SITE_URL,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: site.prices.currency },
+        publisher: { '@id': `${SITE_URL}/#organization` },
+      },
+    ],
+  };
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
 
 const amount = (n: number) => `${site.prices.currency} ${n.toLocaleString('en-LK')}`;
 
@@ -44,6 +84,7 @@ export default async function Home({ params }: { params: LangParams }) {
   ];
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: searchData(d.meta.description) }} />
       <section className="hero">
         <div className="wrap hero-in">
           <div className="hero-text">

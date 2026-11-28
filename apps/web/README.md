@@ -2,7 +2,7 @@
 
 The Homesty website: marketing pages, APK download with SHA-256 checksums, the in-app update manifest,
 Stripe subscriptions, offline-verifiable licence tokens, legal pages, the account page (export and
-delete Cloud data) and a read-only web dashboard. Next.js App Router, no UI framework, one stylesheet.
+delete Cloud data) and the app itself in the browser for signed-in visitors. Next.js App Router, no UI framework, one stylesheet.
 
 ## Run locally
 
@@ -48,7 +48,8 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 |---|---|
 | `/{en,si,ta}` … | Pages. `/login` etc. without a language redirect to the visitor's language (cookie, then `Accept-Language`, then English). |
 | `/oauth/consent?authorization_id=…` | Consent screen of the Supabase OAuth 2.1 server: sign in if needed, show the asking application, allow or deny. |
-| `/{en,si,ta}/demo`, `/demo-app` | The browser demo: a page with the app in a frame, and the app itself (built by `npm run build:demo` and committed in `public/demo-app`; run it again whenever the app or the ledger changes — CI fails when it is out of date). `/demo-app?example=1&lang=si` opens with the example guesthouse. |
+| `/app` | The app itself, built for the browser (`npm run build:app`, committed in `public/app`; run it again whenever the app or the ledger changes — CI fails when it is out of date). Two ways in: `/app?example=1&lang=si` is the demo with the example guesthouse (`/{en,si,ta}/demo` and the old `/demo-app` redirect there); `/app?account=1` is the signed-in visitor's own guesthouse, the same one as on the phone (`/{en,si,ta}/dashboard` forwards there after sign-in). The Supabase address, publishable key and licence public key are compiled in by `scripts/build-webapp.mjs`. |
+| `/brand/…`, `/favicon.ico`, `/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml` | Logo files (`homesty-logo.svg/.png`, `homesty-icon-*.png`, `homesty-share.png` for link previews), and what search engines read. The home page carries the organisation, site name and logo as structured data. |
 | `/{en,si,ta}/stay/<name>` | A guesthouse's own page (format "coast"). Only the example `palm-rest` exists. With `SITES_DOMAIN=homesty.app` set and a wildcard domain on Vercel, `palm-rest.homesty.app` shows the same page. |
 | `GET /api/rates?since=YYYY-MM-DD` | `{rates:[{date,currency,rateE6}]}`: LKR per USD and EUR for every day since. Public. `GET /api/cron/rates` (Vercel Cron, daily) stores today and fills holes of the last 120 days. Needs migration `0006_rates.sql`. |
 | `GET /api/download[?abi=…]` | Redirects straight to the newest published APK (32-bit file when the phone does not say). |
@@ -60,7 +61,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 | `POST /api/stripe/portal` | `{propertyId, lang?}`, Bearer token, owner only → `{url}` |
 | `POST /api/stripe/webhook` | Stripe → `subscriptions` table (service role). Signature checked on the raw body. |
 
-The account page and the dashboard call Supabase directly with the visitor's session (row level
+The account page calls Supabase directly with the visitor's session (row level
 security applies): tables `property_members`, `property`, `subscriptions`, `accounts`, `journal_lines`,
 `folio_lines`, `voids`, `rooms`, and the functions `export_my_data(p_property_id)` and
 `delete_my_data(p_property_id)`.

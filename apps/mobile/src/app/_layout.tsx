@@ -9,6 +9,7 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppProvider, useApp } from '@/lib/app';
+import { demoHome } from '@/platform/demo';
 import { LockScreen } from '@/screens/Lock';
 import { Onboarding } from '@/screens/Onboarding';
 import { Btn, Txt } from '@/ui';
@@ -31,6 +32,7 @@ function Gate() {
         <Txt variant="title">{t('common.error_title')}</Txt>
         <Txt>{error}</Txt>
         <Btn label={t('common.try_again')} onPress={() => void refresh()} />
+        {Platform.OS === 'web' ? <Btn kind="ghost" label={t('common.back_to_site')} testID="back-to-site" onPress={() => demoHome(lang)} /> : null}
       </View>
     );
   }

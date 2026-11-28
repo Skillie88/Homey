@@ -14,7 +14,7 @@ const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2,
  * Opens the SQLCipher-encrypted database. The 256-bit key is generated on first launch and kept in
  * the Android Keystore (expo-secure-store); it never leaves the device and is not part of backups.
  */
-export async function openDatabase(): Promise<Db> {
+export async function openDatabase(_name?: string): Promise<Db> {
   let key = await SecureStore.getItemAsync(KEY_NAME);
   if (!key) {
     key = toHex(Crypto.getRandomBytes(32));
@@ -40,7 +40,7 @@ export async function openDatabase(): Promise<Db> {
 }
 
 /** Deletes the local database (used before restoring a backup over an existing install). */
-export async function wipeDatabase(): Promise<void> {
+export async function wipeDatabase(_name?: string): Promise<void> {
   handle?.closeSync();
   handle = null;
   SQLite.deleteDatabaseSync(DB_NAME);

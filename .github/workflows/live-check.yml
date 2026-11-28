@@ -54,16 +54,25 @@ jobs:
           check /si 200 'lang="si"'
           check /ta 200 'lang="ta"'
           check /en/demo 307
-          check /demo-app 200 '/demo-app/_expo/'
+          check /app 200 '/app/_expo/'
+          check /demo-app 307
           check /en/login 200
           check /en/stay/palm-rest 200 'Palm Rest'
           echo "without www: $(curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}' --max-time 20 https://homesty.app/ || echo no-answer)"
           echo "own address: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://palm-rest.homesty.app/ || echo no-answer) for https://palm-rest.homesty.app/"
           check /screens/si/dashboard.webp 200
+          check /favicon.ico 200
+          check /brand/homesty-icon-512.png 200
+          check /brand/homesty-share.png 200
+          check /manifest.webmanifest 200 'Homesty'
+          check /robots.txt 200 'sitemap.xml'
+          check /sitemap.xml 200 '/en'
           check /api/update?versionCode=0 200 'latestVersionCode'
           check /api/checksums 200
           check /api/licence/public-key 200 'publicKeyHex'
           check /api/rates 200 '"rates"'
+          echo "--- what search engines and link previews read"
+          curl -sS --max-time 30 "$SITE/en" | grep -o '<meta property="og:image" content="[^"]*"\|<link rel="canonical" href="[^"]*"\|"logo":"[^"]*"' | head -4
           echo "--- home page"
           curl -sS --max-time 30 "$SITE/en" | grep -o '<h1>[^<]*<span[^>]*>[^<]*</span>' | head -1
           curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="hero-download"[^>]*>[^<]*' | head -1
@@ -71,6 +80,10 @@ jobs:
           echo "--- exchange rates (daily job, then the newest days)"
           curl -sS --max-time 70 "$SITE/api/cron/rates"; echo
           curl -sS --max-time 30 "$SITE/api/rates" | head -c 700; echo
+          echo "--- licence key compiled into the browser app against the one the site hands out"
+          built=$(curl -sS --max-time 20 "$SITE/app/LICENCE_KEY.txt" | tr -d '[:space:]')
+          live=$(curl -sS --max-time 20 "$SITE/api/licence/public-key" | jq -r '.publicKeyHex // empty')
+          if [ "$built" = "$live" ]; then echo "same"; else echo "::error::The browser app was built with licence key ${built:-none}, the site hands out ${live:-none}. Rebuild it: npm run build:app -w @homey/web"; fail=1; fi
           echo "--- update manifest"
           curl -sS --max-time 30 "$SITE/api/update?versionCode=0" | head -c 600; echo
           echo "--- checksums"

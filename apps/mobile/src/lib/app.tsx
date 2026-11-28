@@ -21,10 +21,11 @@ import { AppState } from 'react-native';
 
 import { type Vars, tr } from '@/i18n';
 import { pollIcalFeeds } from '@/lib/cloud';
-import { runSync } from '@/lib/cloudSession';
+import { getSession, runSync, webAccount } from '@/lib/cloudSession';
+import { joinFromAccount } from '@/lib/join';
 import { syncRates } from '@/lib/rates';
 import { openDatabase, random } from '@/platform/database';
-import { demoLanguage, demoRequest } from '@/platform/demo';
+import { demoLanguage, demoRequest, goToSignIn, isDemo } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
 import { notify } from '@/ui/dialogs';
 
@@ -62,7 +63,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (unlocked: boolean) => {
     try {
-      const database = dbRef.current ?? (await openDatabase());
+      // The browser, signed in on the website: each account has its own database in this browser.
+      let account: string | null = null;
+      if (webAccount) {
+        const signedIn = await getSession();
+        if (!signedIn) return goToSignIn();
+        account = signedIn.userId;
+      }
+      const database = dbRef.current ?? (await openDatabase(account ? `u-${account}` : undefined));
       dbRef.current = database;
       restoreSyncState(database);
       setDb(database);
@@ -74,8 +82,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         session = seedDemo(database, host, { language });
         setUiLanguage(database, language);
       }
+      // Signed in, nothing in this browser yet: if the account has a guesthouse, open that one.
+      if (!session && account) session = await joinFromAccount(database, host);
       // Opened from the website in another language: the demo follows it.
-      const asked = session ? demoLanguage() : null;
+      const asked = session && isDemo ? demoLanguage() : null;
       if (session && asked && asked !== getUiLanguage(database)) {
         setUiLanguage(database, asked);
         relabelDemo(session, asked);
@@ -93,7 +103,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       setStatus('ready');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e, (key, vars) => tr(dbRef.current ? getUiLanguage(dbRef.current) : 'en', key, vars)));
       setStatus('error');
     }
   }, []);

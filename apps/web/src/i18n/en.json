@@ -5,10 +5,10 @@
   },
   "nav": {
     "how": "How it works",
-    "pricing": "Prices",
+    "pricing": "Use it",
     "faq": "Questions",
     "account": "Account",
-    "dashboard": "Dashboard",
+    "dashboard": "App",
     "skip": "Skip to content",
     "signin": "Sign in",
     "signout": "Sign out",
@@ -93,7 +93,7 @@
     "shot_forecast": "Forecast and tips"
   },
   "pricing": {
-    "title": "Prices",
+    "title": "Use it",
     "per_month": "per month",
     "per_year": "per year",
     "or": "or",
@@ -167,27 +167,8 @@
     "loading": "Loading…",
     "no_account": "New here? The app is free and needs no account.",
     "google": "Continue with Google",
-    "or": "or with your e-mail address"
-  },
-  "dashboard": {
-    "title": "Dashboard",
-    "demo_notice": "Demo numbers. These figures are an invented example so you can see what the dashboard looks like. Sign in with a Cloud account to see your own.",
-    "sign_in": "Sign in",
-    "month": "Month",
-    "previous": "Previous month",
-    "next": "Next month",
-    "earned": "Earned",
-    "earned_hint": "For nights stayed and extras sold this month",
-    "received": "Received",
-    "received_hint": "Money that actually came in this month",
-    "fixed": "Monthly costs",
-    "variable": "Costs that change with guests",
-    "profit": "Left over",
-    "nights": "Nights sold",
-    "occupancy": "Rooms filled",
-    "paid": "Paid out for costs",
-    "empty": "No entries for this month.",
-    "phone_note": "The full dashboard with guests, extras and platforms is in the app. This page shows the key numbers from your Cloud data."
+    "or": "or with your e-mail address",
+    "opening": "Opening your guesthouse…"
   },
   "footer": {
     "tagline": "Bookkeeping for guesthouses and homestays in Sri Lanka.",

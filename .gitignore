@@ -15,4 +15,4 @@ apps/mobile/ios/
 .vercel
 coverage/
 .DS_Store
-dist-demo/
+dist-webapp/
