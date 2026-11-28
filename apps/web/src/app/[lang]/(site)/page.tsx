@@ -1,0 +1,173 @@
+import Link from 'next/link';
+
+import { DownloadButton, DownloadPrompt } from '@/components/Download';
+import { site } from '@/config';
+import { type LangParams, pageContext } from '@/lib/page';
+import { published } from '@/lib/releases';
+
+const amount = (n: number) => `${site.prices.currency} ${n.toLocaleString('en-LK')}`;
+
+/**
+ * The home page is for people who do not have the app yet. Phone first, few words:
+ * hero → three numbers → three steps → screens → prices → questions → closing call.
+ */
+export default async function Home({ params }: { params: LangParams }) {
+  const { lang, d } = await pageContext(params);
+  const h = d.home;
+  const p = d.pricing;
+  const available = published().length > 0;
+  const download = (testId: string, hero = false) => (
+    <span className="cta" data-hero-cta={hero ? '' : undefined}>
+      <DownloadButton label={h.cta_download} soonLabel={h.cta_soon} available={available} testId={testId} />
+    </span>
+  );
+  const numbers: Array<[string, string, string]> = [
+    ['earned', h.earned_title, h.earned_text],
+    ['received', h.received_title, h.received_text],
+    ['left', h.left_title, h.left_text],
+  ];
+  const steps: Array<[string, string]> = [
+    [h.step1_title, h.step1_text],
+    [h.step2_title, h.step2_text],
+    [h.step3_title, h.step3_text],
+  ];
+  const shots: Array<[string, string]> = [
+    ['today', h.shot_today],
+    ['extras', h.shot_extras],
+    ['checkout', h.shot_checkout],
+    ['receipt', h.shot_receipt],
+    ['dashboard', h.shot_dashboard],
+  ];
+  return (
+    <>
+      <section className="hero">
+        <div className="wrap hero-in">
+          <div className="hero-text">
+            <h1>
+              {h.hero_a} <span className="grad">{h.hero_b}</span>
+            </h1>
+            <ul className="checks">
+              {h.hero_points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            {download('hero-download', true)}
+            <p className="reassure">{h.cta_note}</p>
+          </div>
+          <div className="phone" aria-hidden="true">
+            {/* A real screen of the app, captured from the same code that runs on the phone. */}
+            <img src="/screens/dashboard.png" alt="" width={390} height={760} decoding="async" fetchPriority="high" />
+          </div>
+        </div>
+      </section>
+
+      <section className="band">
+        <div className="wrap">
+          <h2 data-reveal>{h.numbers_title}</h2>
+          <div className="trio">
+            {numbers.map(([key, title, text]) => (
+              <div className={`pill ${key}`} key={key} data-reveal>
+                <strong>{title}</strong>
+                <span>{text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="band" id="how">
+        <div className="wrap">
+          <h2 data-reveal>{h.how_title}</h2>
+          <ol className="timeline">
+            {steps.map(([title, text], i) => (
+              <li key={title} data-reveal>
+                <span className="dot">{i + 1}</span>
+                <strong>{title}</strong>
+                <span>{text}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="band">
+        <div className="wrap">
+          <h2 data-reveal>{h.screens_title}</h2>
+        </div>
+        <div className="shots" data-reveal>
+          {shots.map(([name, caption]) => (
+            <figure className="shot" key={name}>
+              <img src={`/screens/${name}.png`} alt={caption} width={390} height={760} loading="lazy" decoding="async" />
+              <figcaption>{caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      <section className="band" id="prices">
+        <div className="wrap">
+          <h2 data-reveal>{p.title}</h2>
+          <div className="plans">
+            <div className="plan" data-reveal data-testid="plan-free">
+              <h3>{p.free_name}</h3>
+              <p className="price">{p.free_price}</p>
+              <ul className="checks">
+                {p.free_items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <DownloadButton label={h.cta_short} soonLabel={h.cta_soon} available={available} className="btn ghost wide" testId="plan-download" />
+            </div>
+            <div className="plan best" data-reveal data-testid="plan-cloud">
+              <span className="badge">{p.popular}</span>
+              <h3>{p.cloud_name}</h3>
+              <p className="price">
+                {amount(site.prices.cloudMonthly)} <small>{p.per_month}</small>
+              </p>
+              <p className="price-alt">
+                {p.or} {amount(site.prices.cloudYearly)} {p.per_year}
+              </p>
+              <ul className="checks">
+                {p.cloud_items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <Link className="btn wide" href={`/${lang}/account`} data-testid="start-cloud">
+                {p.start_cloud}
+              </Link>
+            </div>
+          </div>
+          <p className="reassure center" data-reveal>
+            {p.lapse}
+          </p>
+        </div>
+      </section>
+
+      <section className="band" id="faq">
+        <div className="wrap narrow">
+          <h2 data-reveal>{h.faq_title}</h2>
+          <div className="faq">
+            {h.faq.map((item) => (
+              <details key={item.q} data-reveal>
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="band">
+        <div className="wrap">
+          <div className="closing" data-reveal>
+            <h2>{h.end_title}</h2>
+            <p>{h.end_text}</p>
+            {download('end-download')}
+          </div>
+        </div>
+      </section>
+
+      <DownloadPrompt t={h} available={available} />
+    </>
+  );
+}

@@ -193,7 +193,7 @@ export default function CloudScreen() {
             <Line label={t('cloud.plan')} value={t(`cloud.plan_${licence?.plan ?? 'free'}`)} />
             <Txt variant="small">{stateText}</Txt>
             {region && region !== 'unset' ? <Txt variant="small">{t('cloud.region', { region })}</Txt> : null}
-            <Btn small kind="secondary" label={t('cloud.subscribe')} onPress={() => void Linking.openURL(`${extra.siteUrl}/pricing?property=${ctx.propertyId}`)} />
+            <Btn small kind="secondary" label={t('cloud.subscribe')} onPress={() => void Linking.openURL(`${extra.siteUrl}/account`)} />
             <Btn small kind="ghost" label={t('cloud.sign_out')} onPress={() => void run(async () => (await signOut(), await load()))} />
           </Card>
 

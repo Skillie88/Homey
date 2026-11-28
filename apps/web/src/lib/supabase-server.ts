@@ -14,7 +14,8 @@ export interface CloudEnv {
 export function cloudEnv(): CloudEnv | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // New projects have a "secret key" (sb_secret_…); older ones a service_role JWT. Either works here.
+  const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !anonKey || !serviceKey) return null;
   return { url: url.replace(/\/+$/, ''), anonKey, serviceKey };
 }

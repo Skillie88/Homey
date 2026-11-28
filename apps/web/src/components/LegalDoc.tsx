@@ -4,7 +4,7 @@ import type { LegalDocument } from '@/legal/types';
 /** Renders a legal text. The authoritative version is English; other languages get a notice and a summary. */
 export function LegalDoc({ doc, d, lang, template, children }: { doc: LegalDocument; d: Dict; lang: string; template?: boolean; children?: React.ReactNode }) {
   return (
-    <article className="legal">
+    <article className="legal wrap narrow">
       <h1 lang="en">{doc.title}</h1>
       <p className="muted small" lang="en">
         Draft of {doc.updated}

@@ -71,7 +71,16 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 | S13 | Printer | 2 | 58 mm Bluetooth pairing, test print |
 | S14 | Properties switcher | 3 | Pro plan |
 
-## Web (phase 3, Cloud users)
+## Web
 
-Dashboard (D1–D3), bookings calendar (read), accountant exports, subscription management. Reuses
-`packages/core` report queries against Postgres views.
+Two separate environments (set-up follows the AppjeBoekhouding site):
+
+* **Public site** (`(site)`): one home page, phone first, few words. Hero with download button → three
+  numbers → three steps → screens → prices (Free, Cloud) → questions → closing call. Menu: logo (home) ·
+  How it works · Prices · Questions · language fold-out · Sign in; on a phone only logo, language and
+  Sign in. The download button starts the APK download directly (`/api/download`) and is also offered
+  in a notification that slides in. No separate download or pricing pages (old links redirect).
+* **Signed-in area** (`(app)`): Dashboard and Account in an app frame, tab bar under the thumb on a
+  phone, side menu on a wide screen. No marketing links.
+
+Later (phase 3): bookings calendar (read) and accountant exports on the web.

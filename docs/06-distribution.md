@@ -11,7 +11,7 @@
   `ANDROID_KEY_PASSWORD`.
 
 After a release, copy the file URLs, sizes and SHA-256 values into `apps/web/releases.json`; the
-download page and `GET /api/update` read that file.
+download button (`GET /api/download`), `GET /api/checksums` and `GET /api/update` read that file.
 
 ## Signing key (do this once, carefully)
 
@@ -81,7 +81,7 @@ message for it).
 
 ## Checksums for users
 
-The download page shows the full SHA-256 of each APK and how to compare it:
+The site lists the full SHA-256 of each APK at `/api/checksums` (linked in the footer). To compare:
 
 * Android: any "hash checker" app, or Files → file details on some phones
 * Windows: `certutil -hashfile homey-0.1.0-arm64-v8a.apk SHA256`

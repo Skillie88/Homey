@@ -24,7 +24,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 3. Region: `vercel.json` pins functions to `bom1` (Mumbai), the closest region to Sri Lanka and the same
    region as the Supabase project (`ap-south-1`). Keep functions and
    database in the same region.
-4. Environment variables: everything in `.env.example`. `SUPABASE_SERVICE_ROLE_KEY`,
+4. Environment variables: everything in `.env.example`. `SUPABASE_SECRET_KEY`,
    `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `LICENCE_SIGNING_KEY` are secrets: set them for
    Production (and Preview only with test-mode values), never with a `NEXT_PUBLIC_` prefix.
 5. Stripe: create one product "Homey Cloud" with a monthly and a yearly recurring price and put the two
@@ -43,7 +43,9 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 
 | Route | What |
 |---|---|
-| `/{en,si,ta}` … | Pages. `/download` etc. without a language redirect to the visitor's language (cookie, then `Accept-Language`, then English). |
+| `/{en,si,ta}` … | Pages. `/login` etc. without a language redirect to the visitor's language (cookie, then `Accept-Language`, then English). |
+| `GET /api/download[?abi=…]` | Redirects straight to the newest published APK (32-bit file when the phone does not say). |
+| `GET /api/checksums` | SHA-256 of each file of the newest release, plain text. |
 | `GET /api/update?versionCode=N` | `{latestVersionCode, latestVersion, mandatory, notes:{en,si,ta}, apks:[{abi,url,sha256,size}]}`. CDN-cached. |
 | `GET /api/licence?property=<uuid>` | Bearer = Supabase access token of a member. `{token, payload}`; token verified offline by `verifyLicence` in `packages/core/src/licence.ts`. |
 | `GET /api/licence/public-key` | `{algorithm:"ed25519", publicKeyHex}` |
@@ -58,7 +60,7 @@ security applies): tables `property_members`, `property`, `subscriptions`, `acco
 
 ## Publishing a release (`releases.json`)
 
-`releases.json` drives both `/download` and `/api/update`. CI appends an entry after building and
+`releases.json` drives the download button (`/api/download`), `/api/checksums` and `/api/update`. CI appends an entry after building and
 signing the APKs (format documented in `src/lib/releases.ts`):
 
 ```json
@@ -81,7 +83,7 @@ signing the APKs (format documented in `src/lib/releases.ts`):
 * Set `signingCertSha256` at the top of the file to the release certificate fingerprint
   (`keytool -list -v -keystore release.jks` → SHA256), once.
 * Remove the entry marked `"placeholder": true` when the first real release is added. Placeholder
-  entries are shown on `/download` with a warning and are never offered by `/api/update`.
+  entries are never offered: the download buttons read "Coming soon" until a real release is listed.
 * The site only links to the APKs (GitHub Releases or Vercel Blob); it does not host them.
 
 ## Security notes

@@ -14,7 +14,7 @@ per extra. Double-entry underneath, plain language on top. English, Sinhala, Tam
 | `docs/` | Design: architecture, data model, event → journal mapping, screens, acceptance tests, PDPA, distribution, cloud |
 | `packages/core/` | The ledger: money, schema, events, reports, receipts, backup, sync, importer, iCal, licence, ESC/POS. Pure TypeScript, synchronous, no React |
 | `apps/mobile/` | Expo / React Native Android app (also builds for the browser for testing and previews) |
-| `apps/web/` | Next.js site for Vercel: download page with checksums, update manifest, Stripe, licence, legal pages, web dashboard |
+| `apps/web/` | Next.js site for Vercel: one-page home with direct APK download and prices, checksums, update manifest, Stripe, licence, legal pages, signed-in web dashboard |
 | `supabase/` | Postgres schema (generated from the device schema), RLS, sync functions, edge functions |
 | `.github/workflows/` | CI (tests, typecheck, UI flow, APK size) and signed releases |
 

@@ -13,14 +13,13 @@ export const site = {
   languages: ['en', 'si', 'ta'] as const,
   defaultLanguage: 'en' as const,
   /**
-   * EXAMPLE prices, shown as such on the site. The amount actually charged is whatever the Stripe
-   * price behind STRIPE_PRICE_MONTHLY / STRIPE_PRICE_YEARLY says.
+   * The prices shown on the home page. Keep them equal to the Stripe prices behind
+   * STRIPE_PRICE_MONTHLY / STRIPE_PRICE_YEARLY: the amount actually charged is whatever Stripe says.
    */
   prices: {
     currency: 'LKR',
     cloudMonthly: 2900,
     cloudYearly: 29000,
-    areExamples: true,
   },
   /** Sub-processors named in the privacy notice and the DPA template. */
   subProcessors: [

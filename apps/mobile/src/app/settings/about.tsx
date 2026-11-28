@@ -57,7 +57,7 @@ export default function AboutScreen() {
         ) : null}
         {busy ? <ActivityIndicator color={colors.primary} /> : null}
         <Btn testID="update-check" kind="secondary" label={t('settings.update_check')} disabled={busy !== null} onPress={() => void runCheck()} />
-        {siteUrl ? <Btn kind="ghost" small label={t('settings.update_site')} onPress={() => void Linking.openURL(`${siteUrl}/download`)} /> : null}
+        {siteUrl ? <Btn kind="ghost" small label={t('settings.update_site')} onPress={() => void Linking.openURL(siteUrl)} /> : null}
       </Card>
 
       <Card>

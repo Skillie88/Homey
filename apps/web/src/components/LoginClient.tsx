@@ -34,7 +34,7 @@ export function LoginClient({ lang, t, cloud }: Props) {
   };
 
   return (
-    <div className="card stack narrow">
+    <div className="card stack">
       <p>{t.sign_in_text}</p>
       {message ? <div className={`notice ${message.tone}`}>{message.text}</div> : null}
       <label className="field">

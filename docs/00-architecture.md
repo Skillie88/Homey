@@ -78,7 +78,7 @@ sequence is impossible offline, and a per-device series is what auditors accept 
 ## 5. Distribution
 
 * Release APKs (arm64-v8a, armeabi-v7a) built in CI, signed with the upload keystore from secrets.
-* CI publishes `SHA256SUMS` next to each APK; the website shows them on the download page.
+* CI publishes `SHA256SUMS` next to each APK; the website lists them at `/api/checksums` (footer link).
 * `GET /api/update?versionCode=N` returns `{latest, url, sha256, mandatory, notes}`. The app checks on
   launch when online, downloads the APK, **verifies the SHA-256 before** handing it to the package
   installer.

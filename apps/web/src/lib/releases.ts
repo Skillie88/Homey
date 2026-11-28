@@ -1,7 +1,7 @@
 import manifest from '../../releases.json';
 
 /**
- * releases.json is the single source for the download page and the in-app update check.
+ * releases.json is the single source for the download button, the checksum list and the in-app update check.
  * CI appends a release (newest first or last, order does not matter) after building and signing
  * the APKs. Format per release:
  *   versionCode              integer, strictly increasing (android.versionCode)
@@ -59,11 +59,6 @@ const all = (manifest.releases as Release[]).filter(valid).sort((a, b) => b.vers
 export const packageName: string = manifest.packageName;
 export const signingCertSha256: string | null = manifest.signingCertSha256;
 
-/** Newest entry for the download page, including a placeholder so the page can say so. */
-export function latestForDisplay(): Release | null {
-  return all[0] ?? null;
-}
-
 /** Published (non-placeholder) releases, newest first. */
 export function published(): Release[] {
   return all.filter((r) => !r.placeholder);
@@ -77,9 +72,4 @@ export function updateFor(versionCode: number): UpdateResponse {
   const newer = releases.filter((r) => r.versionCode > versionCode);
   const mandatory = newer.length > 0 && (newer.some((r) => r.mandatory) || versionCode < latest.minSupportedVersionCode);
   return { latestVersionCode: latest.versionCode, latestVersion: latest.version, mandatory, notes: latest.notes, apks: latest.apks };
-}
-
-export function formatBytes(n: number): string {
-  if (n <= 0) return '—';
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }

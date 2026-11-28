@@ -270,6 +270,10 @@ to authenticated;
 grant execute on function public.export_my_data(text), public.ledger_check(text), public.backup_candidates(), public.take_backup(text, text, bigint)
 to service_role;
 
+-- Supabase grants EXECUTE on new public functions to "authenticated" by default; these two are for
+-- the service role only (they also refuse other callers themselves).
+revoke execute on function public.backup_candidates(), public.take_backup(text, text, bigint) from authenticated;
+
 -- Daily backup at 20:30 UTC (02:00 in Sri Lanka): pg_cron calls the daily-backup edge function.
 -- Skipped silently where pg_cron / pg_net are not installed (local Postgres, tests).
 -- Set the two values once per project:
