@@ -113,6 +113,34 @@ The app's own offline licence check (30 days) is separate; this is the server-si
   as a billing record. The phone keeps its local data.
 * **Export** (`export_my_data`): the whole property as one JSON document, for portability.
 
+### Calendar links (iCal export)
+
+Each room has one link that the owner pastes into Booking.com, Airbnb and Agoda, so those platforms
+close the nights already taken (screen *Platform calendars*, block 2; the other direction, reading the
+platforms' calendars, is block 1 and needs no Cloud).
+
+* **Link.** `<site>/ical/<token>.ics`. `ensure_calendar_link(p_property_id, p_room_id)` (migration
+  `0007_calendar_links.sql`, owner or manager, room must have synced) returns the room's token and
+  creates it on first use: 64 random hex characters, one per room, the same on every call. Table
+  `calendar_links` is server only (RLS on, no policies, no grants to app users). "Delete my data" also
+  deletes the property's links. A link cannot be changed yet; anyone who has it can see which nights
+  the room is taken, nothing else.
+* **Contents.** Served by `apps/web/src/app/ical/[file]/route.ts` with the secret key, built by
+  `calendarFeed` in `packages/core/src/ical.ts`. For that one room: bookings that are not cancelled or
+  no-show with check-out today or later, plus platform-calendar blocks that are not archived and not
+  matched to a booking. Each becomes an all-day event `Not available` with an exclusive end date. No
+  guest name, price, channel, booking reference or note. Unknown token or no Supabase: 404.
+* **Delay.** The feed is made from what has been synced to the server, so a booking made offline
+  reaches it after the next sync. The response may be cached for 5 minutes, and the platforms read
+  the link on their own schedule, every few hours (Agoda: "several times a day"); nothing is pushed to
+  them. When the subscription lapses, pushes stop and the feed stops showing new bookings; the screen
+  says so.
+* **Platform limits** (their help pages, November 2026): Booking.com offers calendar sync only for
+  properties with at most 20 room types, one unit per room type, and no channel manager or other XML
+  connection (Rates & Availability › Sync calendars). Airbnb takes only links ending in `.ics` (Calendar
+  › Availability › Connect calendars). Agoda only for a room type with exactly one room (Calendar ›
+  Calendar connections).
+
 ## 6. Setting up a Supabase project
 
 Nothing in this repository has been applied to a real project yet.

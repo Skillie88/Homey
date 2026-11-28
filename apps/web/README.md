@@ -54,6 +54,7 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 | `/{en,si,ta}/stay/<name>` | A guesthouse's own page (format "coast"). Only the example `palm-rest` exists. With `SITES_DOMAIN=homesty.app` set and a wildcard domain on Vercel, `palm-rest.homesty.app` shows the same page. |
 | `GET /api/rates?since=YYYY-MM-DD` | `{rates:[{date,currency,rateE6}]}`: LKR per USD and EUR for every day since. Public. `GET /api/cron/rates` (Vercel Cron, daily) stores today and fills holes of the last 120 days. Needs migration `0006_rates.sql`. |
 | `GET /download/homesty.apk[?abi=…]` | The newest published APK itself, passed through from the GitHub release (with `Range`), so the download starts on the page. This is what the download button uses. Without `abi`: the file for all phones. |
+| `GET /ical/<token>.ics` | A room's calendar link (iCal export) for Booking.com, Airbnb and Agoda: the taken nights of that room as all-day `Not available` events, dates only. Token from `ensure_calendar_link` (migration `0007_calendar_links.sql`), looked up with the secret key. Unknown token or no Supabase: 404. `Cache-Control: public, max-age=300`. See `docs/07-cloud.md`. |
 | `GET /api/download[?abi=…]` | The same choice as a redirect to the file on GitHub. |
 | `GET /api/checksums` | SHA-256 of each file of the newest release, plain text. |
 | `GET /api/update?versionCode=N` | `{latestVersionCode, latestVersion, mandatory, notes:{en,si,ta}, apks:[{abi,url,sha256,size}]}`. CDN-cached. |
