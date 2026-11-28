@@ -1,7 +1,7 @@
 {
-  "en": "First version.",
-  "si": "පළමු සංස්කරණය.",
-  "ta": "முதல் பதிப்பு.",
+  "en": "Installs on every Android phone.",
+  "si": "සෑම Android දුරකථනයකම ස්ථාපනය වේ.",
+  "ta": "எல்லா Android தொலைபேசிகளிலும் நிறுவலாம்.",
   "mandatory": false,
   "minSupportedVersionCode": 1
 }

@@ -4,7 +4,8 @@ import { published } from '@/lib/releases';
 
 /**
  * GET /api/download[?abi=arm64-v8a|armeabi-v7a] → straight to the newest published APK.
- * Without a hint the 32-bit file is sent: it installs on nearly every Android phone, old and new.
+ * Without a hint the file for all phones is sent ("universal"). A browser on Android does not say
+ * whether the phone is 32-bit or 64-bit, and the 32-bit file does not install on 64-bit-only phones.
  */
 export function GET(request: NextRequest) {
   const latest = published()[0];
