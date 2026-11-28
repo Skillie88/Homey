@@ -420,8 +420,10 @@ img {
   font-size: clamp(1.6rem, 6.6vw, 2.7rem);
   letter-spacing: 0;
 }
+/* The highlighted words of the headline: the colour drifts slowly from teal through green to warm amber and back. */
 .grad {
-  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-bright) 100%);
+  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-bright) 22%, #22c55e 44%, #f59e0b 66%, var(--primary-bright) 84%, var(--primary) 100%);
+  background-size: 320% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1449,6 +1451,15 @@ table.simple td {
     transform: scale(0.92);
   }
 }
+@keyframes hue {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
 @keyframes zoom {
   from {
     transform: scale(1.12);
@@ -1465,6 +1476,9 @@ table.simple td {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .grad {
+    animation: hue 12s ease-in-out infinite;
+  }
   .hero-text > *,
   .gs-hero-text > * {
     animation: rise 0.6s var(--ease) both;
