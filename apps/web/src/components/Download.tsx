@@ -7,19 +7,11 @@ import type { Dict } from '@/i18n';
 import { LogoMark } from './Logo';
 
 const STARTED = 'homey:download-started';
-
-/** 32-bit phones need the other file. Chrome on Android tells us; when it does not, the server picks a safe default. */
-async function downloadUrl(): Promise<string> {
-  try {
-    const uaData = (navigator as Navigator & { userAgentData?: { getHighEntropyValues(hints: string[]): Promise<{ bitness?: string }> } }).userAgentData;
-    const bitness = (await uaData?.getHighEntropyValues(['bitness']))?.bitness;
-    if (bitness === '64') return '/api/download?abi=arm64-v8a';
-    if (bitness === '32') return '/api/download?abi=armeabi-v7a';
-  } catch {
-    /* fall through */
-  }
-  return '/api/download';
-}
+/**
+ * The file for all phones, sent by this site itself: the download starts on the page the visitor is
+ * on, and it installs whatever kind of phone it is (a browser on Android does not say which).
+ */
+const FILE = '/download/homesty.apk';
 
 interface ButtonProps {
   label: string;
@@ -33,11 +25,6 @@ interface ButtonProps {
 
 /** One tap = the file starts downloading. No page in between. Until there is a file: straight to the demo. */
 export function DownloadButton({ label, demoLabel, demoHref, available, className = 'btn big', testId }: ButtonProps) {
-  const [href, setHref] = useState('/api/download');
-  useEffect(() => {
-    if (available) void downloadUrl().then(setHref);
-  }, [available]);
-
   if (!available) {
     return (
       // A plain link: the demo is the app itself, a page of its own outside this site's router.
@@ -47,7 +34,7 @@ export function DownloadButton({ label, demoLabel, demoHref, available, classNam
     );
   }
   return (
-    <a className={className} href={href} download onClick={() => window.dispatchEvent(new Event(STARTED))} data-testid={testId}>
+    <a className={className} href={FILE} download onClick={() => window.dispatchEvent(new Event(STARTED))} data-testid={testId}>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" />
       </svg>

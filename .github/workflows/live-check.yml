@@ -111,6 +111,13 @@ jobs:
           curl -sS --max-time 30 "$SITE/api/update?versionCode=0" | head -c 600; echo
           echo "--- checksums"
           curl -sS --max-time 30 "$SITE/api/checksums" | head -8
+          echo "--- the file as the download button sends it: complete, and the one in the checksum list?"
+          if curl -sS --max-time 240 -o /tmp/homesty.apk -D /tmp/apk-headers "$SITE/download/homesty.apk"; then
+            grep -i -E '^(HTTP|content-type|content-length|content-disposition)' /tmp/apk-headers | tr -d '\r'
+            sum=$(sha256sum /tmp/homesty.apk | cut -d' ' -f1)
+            if curl -sS --max-time 30 "$SITE/api/checksums" | grep -q "^$sum "; then echo "complete: $(stat -c %s /tmp/homesty.apk) bytes, sha256 $sum is in the checksum list"; else echo "::error::/download/homesty.apk gave a file ($(stat -c %s /tmp/homesty.apk) bytes) that is not in the checksum list"; fail=1; fi
+            echo "a part of the file: $(curl -sS -o /dev/null -w '%{http_code} %{size_download} bytes' --max-time 60 -H 'Range: bytes=0-99999' "$SITE/download/homesty.apk")"
+          else echo "::error::/download/homesty.apk could not be fetched"; fail=1; fi
           echo "--- download"
           curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}\n' --max-time 30 "$SITE/api/download"
           exit $fail

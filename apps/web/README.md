@@ -53,7 +53,8 @@ missing answers `503 {"error":"not_configured"}` instead of failing the build.
 | `/brand/…`, `/favicon.ico`, `/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml` | Logo files (`homesty-logo.svg/.png`, `homesty-icon-*.png`, `homesty-share.png` for link previews), and what search engines read. The home page carries the organisation, site name and logo as structured data. |
 | `/{en,si,ta}/stay/<name>` | A guesthouse's own page (format "coast"). Only the example `palm-rest` exists. With `SITES_DOMAIN=homesty.app` set and a wildcard domain on Vercel, `palm-rest.homesty.app` shows the same page. |
 | `GET /api/rates?since=YYYY-MM-DD` | `{rates:[{date,currency,rateE6}]}`: LKR per USD and EUR for every day since. Public. `GET /api/cron/rates` (Vercel Cron, daily) stores today and fills holes of the last 120 days. Needs migration `0006_rates.sql`. |
-| `GET /api/download[?abi=…]` | Redirects straight to the newest published APK (32-bit file when the phone does not say). |
+| `GET /download/homesty.apk[?abi=…]` | The newest published APK itself, passed through from the GitHub release (with `Range`), so the download starts on the page. This is what the download button uses. Without `abi`: the file for all phones. |
+| `GET /api/download[?abi=…]` | The same choice as a redirect to the file on GitHub. |
 | `GET /api/checksums` | SHA-256 of each file of the newest release, plain text. |
 | `GET /api/update?versionCode=N` | `{latestVersionCode, latestVersion, mandatory, notes:{en,si,ta}, apks:[{abi,url,sha256,size}]}`. CDN-cached. |
 | `GET /api/licence?property=<uuid>` | Bearer = Supabase access token of a member. `{token, payload}`; token verified offline by `verifyLicence` in `packages/core/src/licence.ts`. |
