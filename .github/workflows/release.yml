@@ -87,7 +87,9 @@ jobs:
           else
             keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -alias homey -keyalg RSA -keysize 2048 -validity 1 -storepass rehearsal-only -dname "CN=Homey rehearsal"
           fi
-          keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null || { echo "::error::The keystore does not open with ANDROID_KEYSTORE_PASSWORD, or has no key named $KEY_ALIAS"; exit 1; }
+          expected=$(keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | sed -nE 's/.*SHA-256\): *//p' | tr -d ':' | tr 'A-F' 'a-f')
+          if ! echo "$expected" | grep -Eq '^[0-9a-f]{64}$'; then echo "::error::The keystore does not open with ANDROID_KEYSTORE_PASSWORD, or has no key named $KEY_ALIAS"; exit 1; fi
+          echo "EXPECTED_CERT=$expected" >> "$GITHUB_ENV"
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || 'rehearsal-only' }}
@@ -120,10 +122,14 @@ jobs:
           for f in *.apk; do
             if [ "$(stat -c %s "$f")" -gt $((30 * 1024 * 1024)) ]; then echo "::error::$f is larger than 30 MB"; exit 1; fi
           done
-          cert=$(keytool -printcert -jarfile "$(ls *.apk | head -1)" | grep -E 'SHA256:' | head -1)
-          if [ -z "$cert" ]; then echo "::error::The APK is not signed"; exit 1; fi
-          echo "$cert" > SIGNING-CERTIFICATE.txt
-          echo "CERT=$cert" >> "$GITHUB_ENV"
+          # Every file must carry a valid signature made with the key above, not a debug key.
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for f in *.apk; do
+            cert=$("$apksigner" verify --print-certs "$f" | sed -nE 's/^Signer #1 certificate SHA-256 digest: *//p')
+            if [ "$cert" != "$EXPECTED_CERT" ]; then echo "::error::$f is not signed with the release key (found: ${cert:-no signature})"; exit 1; fi
+          done
+          echo "SHA-256 of the signing certificate: $EXPECTED_CERT" > SIGNING-CERTIFICATE.txt
+          echo "CERT=$EXPECTED_CERT" >> "$GITHUB_ENV"
       - name: Remove the signing key from the runner
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"
