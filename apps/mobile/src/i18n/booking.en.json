@@ -149,5 +149,13 @@
   "ical_out_lapsed": "Your Cloud plan is not active, so your link does not show new bookings.",
   "ical_to_cloud": "Open Cloud",
   "ical_out_hint": "Your link lists the nights this room is taken in Homesty, each as “Not available”, and nights a platform calendar has closed. No names, no prices. It is made from what this phone has synced to Cloud, so a new booking reaches it after the next sync. Each room has its own link. Keep it to yourself: anyone with the link can see which nights are taken. Booking.com offers calendar sync only with at most 20 room types and one unit each, and not with a channel manager. Agoda offers it only for a room type with one room.",
-  "rate_stale": "The {{currency}} rate was last entered on {{date}}. Check today's rate before taking the payment."
+  "rate_stale": "The {{currency}} rate was last entered on {{date}}. Check today's rate before taking the payment.",
+  "ical_add": "Add as booking",
+  "ical_add_all": "Add all {{n}}",
+  "ical_guest": "{{channel}} guest",
+  "ical_added": "Added to your bookings: {{n}}. Open a booking to change the name or the price.",
+  "ical_overlaps": "Another booking already has some of these nights.",
+  "ical_reading": "Reading the calendar…",
+  "ical_found": "Stays found: {{found}} · new: {{fresh}}",
+  "ical_found_none": "No coming stays in this calendar."
 }

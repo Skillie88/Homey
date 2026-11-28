@@ -12,7 +12,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 |---|---|---|---|
 | F1 | Language choice | 1 | English / සිංහල (/ தமிழ் in phase 2) |
 | F2 | Data-responsibility notice | 1 | Free plan: data lives only on this phone, we cannot recover it, you are responsible for device, backups and guest data. Must tick + accept. |
-| F3 | Setup wizard (5 steps, < 3 min) | 1 | 1 Property name, currency you mostly price in · 2 Rooms (names, rate + currency) · 3 Booking platforms in use (Booking.com, Airbnb) with their commission · 4 Extras template (pre-ticked, editable prices) + monthly fixed costs · 5 Opening cash per currency. Exchange rates are fetched; they are only asked when there is no internet. |
+| F3 | Setup wizard (5 steps, 6 with a platform, < 3 min) | 1 | 1 Property name, currency you mostly price in · 2 Rooms (names, rate + currency) · 3 Booking platforms in use (Booking.com, Airbnb, Agoda) with their commission · 4 Extras template (pre-ticked, editable prices) + monthly fixed costs · 5 Opening cash per currency · 6 only when a platform is ticked: “Bring in your bookings”, one button per platform (“Connect Booking.com calendar”) that finishes the set-up and opens Platform calendars on that platform and the first room, or “Later”. Exchange rates are fetched; they are only asked when there is no internet. |
 | F4 | Create PIN / enable fingerprint | 1 | Skippable, reminded later |
 | F5 | Restore from backup | 1 | Alternative to F3: pick file, enter passphrase |
 
@@ -67,7 +67,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 | S9 | Audit log | 1 | Who, when, what |
 | S10 | About, updates, checksums | 1 | Version, update check, SHA-256 of installed build |
 | S11 | Cloud plan (`/cloud`) | 2 | Sign in by e-mail code, subscribe (Stripe, on the website), sync status, staff and roles, inbound e-mail address, import drafts, delete my cloud data |
-| S11b | Platform calendars (`/ical`) | 2 | Per room and platform: 1. their iCal link into the app (hourly check, unknown bookings → add details); 2. the room's own calendar link for the platform (Cloud with sync on) |
+| S11b | Platform calendars (`/ical`) | 2 | Per room and platform: 1. their iCal link into the app (read at once after pasting, with one line “Stays found · new”, then every hour); 2. the room's own calendar link for the platform (Cloud with sync on). Each unknown stay: **Add as booking** (one tap: that room, dates and platform, the room's rate, guest “Booking.com guest”; editable afterwards; never a second booking for the same nights) or Add details; several: **Add all N**. Opens on a platform with `?channel=booking_com&room=…`. |
 | S12 | Import drafts | 2 | LLM-extracted bookings awaiting one-tap confirmation |
 | S13 | Printer | 2 | 58 mm Bluetooth pairing, test print |
 | S14 | Properties switcher | 3 | Pro plan |

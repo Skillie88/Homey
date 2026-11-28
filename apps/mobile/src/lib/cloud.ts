@@ -1,5 +1,6 @@
 import {
   type Ctx,
+  type IcalFeedRow,
   type ImportDraft,
   type PulledRow,
   type SyncRow,
@@ -219,23 +220,34 @@ export async function fetchIcal(url: string, opts: { timeoutMs?: number; fetch?:
 }
 
 /**
+ * Read one feed now and store what it holds. Throws when the calendar cannot be loaded, after
+ * recording the error on the feed; the previous blocks are kept.
+ */
+export async function pollIcalFeed(ctx: Ctx, feed: IcalFeedRow, opts: { fetch?: typeof fetch } = {}): Promise<{ added: number; changed: number; removed: number }> {
+  const tz = ctx.db.scalar<number>('SELECT tz_offset_min FROM property WHERE id = ?', [ctx.propertyId], 330);
+  try {
+    return saveIcalBlocks(ctx, feed.channel_id, feed.room_id, parseIcal(await fetchIcal(feed.url, opts), { tzOffsetMin: tz }));
+  } catch (e) {
+    markIcalFeedError(ctx, feed.id, e instanceof Error ? e.message : String(e));
+    throw e;
+  }
+}
+
+/**
  * Poll every configured feed once (the app calls this hourly while online). A feed that fails keeps
  * its previous blocks and records the error; one bad link never stops the others.
  */
 export async function pollIcalFeeds(ctx: Ctx, opts: { fetch?: typeof fetch } = {}): Promise<{ feeds: number; failed: number; added: number; changed: number; removed: number }> {
   const result = { feeds: 0, failed: 0, added: 0, changed: 0, removed: 0 };
-  const tz = ctx.db.scalar<number>('SELECT tz_offset_min FROM property WHERE id = ?', [ctx.propertyId], 330);
   for (const feed of listIcalFeeds(ctx)) {
     result.feeds++;
     try {
-      const blocks = parseIcal(await fetchIcal(feed.url, opts), { tzOffsetMin: tz });
-      const stats = saveIcalBlocks(ctx, feed.channel_id, feed.room_id, blocks);
+      const stats = await pollIcalFeed(ctx, feed, opts);
       result.added += stats.added;
       result.changed += stats.changed;
       result.removed += stats.removed;
-    } catch (e) {
+    } catch {
       result.failed++;
-      markIcalFeedError(ctx, feed.id, e instanceof Error ? e.message : String(e));
     }
   }
   return result;
