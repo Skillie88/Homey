@@ -145,7 +145,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
   beforeAll(() => {
     psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; create schema public;');
-    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql']) {
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql', 'migrations/0014_sites_premium.sql']) {
       psql('', { file: resolve(SUPABASE, f) });
     }
     psql(
@@ -401,14 +401,16 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     saveSite(owner, P, withoutRooms, true);
     expect(JSON.parse(asService(`select public.site_page('palm-rest-ella-2')`)).rooms).toEqual([]);
     saveSite(owner, P, { ...site, show_prices: false, rooms: unpriced }, true);
-    // No plan needed: a guesthouse that never had a subscription publishes and is shown.
+    // A plan is needed to publish (0014): a guesthouse that never had a subscription saves a draft only.
     const free = world('2026-12-01');
     const P3 = free.ctx.propertyId;
     asUser(manager, `select public.claim_property(${lit(P3)})`);
     expect(psql(`select count(*) from public.subscriptions where property_id = ${lit(P3)}`)).toBe('0');
-    expect(saveSite(manager, P3, { name: 'Lake View', place: 'Kandy', whatsapp: '94771112222', show_prices: true, rooms: [{ name: 'Double', rate_minor: 1_200_000, currency: 'LKR' }] }, true, ['lake-view'])).toMatchObject({ slug: 'lake-view', published: true, plan_active: true });
-    expect(JSON.parse(asService(`select public.site_page('lake-view')`)).rooms).toEqual([{ name: 'Double', rate_minor: 1_200_000, currency: 'LKR' }]);
-    expect(asService('select string_agg(slug, \',\') from public.published_sites()')).toBe('lake-view,palm-rest-ella,palm-rest-ella-2');
+    const lake = { name: 'Lake View', place: 'Kandy', whatsapp: '94771112222', show_prices: true, rooms: [{ name: 'Double', rate_minor: 1_200_000, currency: 'LKR' }] };
+    expect(() => saveSite(manager, P3, lake, true, ['lake-view'])).toThrow(/part of the Cloud plan/);
+    expect(saveSite(manager, P3, lake, false, ['lake-view'])).toMatchObject({ slug: null, published: false, plan_active: false, content: lake });
+    expect(asService(`select public.site_page('lake-view')`)).toBe('');
+    expect(asService('select string_agg(slug, \',\') from public.published_sites()')).toBe('palm-rest-ella,palm-rest-ella-2');
     expect(asService(`select public.site_page('palm-rest')`)).toBe('');
     expect(() => asUser(owner, `select public.site_page('palm-rest-ella-2')`)).toThrow(/permission denied/);
     expect(() => psql(`set role anon;\nselect public.site_page('palm-rest-ella-2')`)).toThrow(/permission denied/);
@@ -457,12 +459,13 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(exported.tables.journal_lines).toHaveLength(ca.journal_lines);
     expect(exported.tables.journal_lines[0].server_seq).toBeUndefined();
     expect(() => asUser(manager, `select public.export_my_data(${lit(P)})`)).toThrow(/owner_only/);
-    // A lapsed plan does not touch the website (0009): still shown, still published and changed, and taken offline.
-    expect(JSON.parse(asService(`select public.site_page('palm-rest-ella-2')`))).toMatchObject({ slug: 'palm-rest-ella-2' });
-    expect(asService('select string_agg(slug, \',\') from public.published_sites()')).toBe('lake-view,palm-rest-ella,palm-rest-ella-2');
-    expect(saveSite(owner, P, { ...site, tagline: 'Still here.' }, true)).toMatchObject({ slug: 'palm-rest-ella-2', published: true });
-    expect(JSON.parse(asUser(owner, `select public.get_my_site(${lit(P)})`))).toMatchObject({ published: true, plan_active: true });
-    expect(saveSite(owner, P, site, false)).toMatchObject({ slug: 'palm-rest-ella-2', published: false });
+    // A lapsed plan hides the website (0014) without deleting it: not shown, not in the sitemap, not
+    // published again, still published and readable in the app, and it can still be taken offline.
+    expect(asService(`select public.site_page('palm-rest-ella-2')`)).toBe('');
+    expect(asService('select string_agg(slug, \',\') from public.published_sites()')).toBe('palm-rest-ella');
+    expect(() => saveSite(owner, P, { ...site, tagline: 'Still here.' }, true)).toThrow(/part of the Cloud plan/);
+    expect(JSON.parse(asUser(owner, `select public.get_my_site(${lit(P)})`))).toMatchObject({ slug: 'palm-rest-ella-2', published: true, plan_active: false });
+    expect(saveSite(owner, P, site, false)).toMatchObject({ slug: 'palm-rest-ella-2', published: false, plan_active: false });
     expect(asService(`select public.site_page('palm-rest-ella-2')`)).toBe('');
     asService(`update public.subscriptions set status = 'active' where property_id = ${lit(P)}`);
     await syncOnce(a.ctx, ta);
@@ -492,6 +495,54 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     // The devices keep their local data.
     expectBalanced(a.ctx);
   }, 120_000);
+
+  /**
+   * "My website" is part of the Cloud plan (0014): without a plan an owner saves a draft but cannot
+   * publish, and a published page is shown only while the plan is active. Nothing is deleted when
+   * the plan ends, and the page comes back by itself with the plan.
+   */
+  it('my website needs the Cloud plan: draft without it, shown only while the plan is active', () => {
+    const host = randomUUID();
+    const G = randomUUID();
+    psql(`insert into auth.users (id, email) values (${lit(host)}, 'sea-breeze@example.test')`);
+    asUser(host, `select public.claim_property(${lit(G)})`);
+    const save = (content: object, publish: boolean) =>
+      JSON.parse(asUser(host, `select public.save_my_site(${lit(G)}, 'coast', ${dollar(JSON.stringify(content))}::jsonb, ${publish}, array['sea-breeze'])`));
+    const mine = () => JSON.parse(asUser(host, `select public.get_my_site(${lit(G)})`));
+    const page = () => asService(`select public.site_page('sea-breeze')`);
+    const listed = () => asService(`select coalesce(string_agg(slug, ','), '') from public.published_sites()`).split(',').includes('sea-breeze');
+    const plan = (status: string) => asService(`insert into public.subscriptions (property_id, plan, status) values (${lit(G)}, 'cloud', ${lit(status)}) on conflict (property_id) do update set status = excluded.status`);
+    const needsCloud = /Your own website is now part of the Cloud plan/;
+    const draft = { name: 'Sea Breeze', place: 'Mirissa', tagline: 'Rooms by the beach.', whatsapp: '94771230000', show_prices: false, photos: [], rooms: [{ name: 'Double' }] };
+
+    // No plan: the draft is saved, publishing is refused (before any field check), nothing is shown.
+    expect(save(draft, false)).toMatchObject({ slug: null, published: false, plan_active: false, content: draft });
+    expect(() => save(draft, true)).toThrow(needsCloud);
+    expect(() => save({ ...draft, whatsapp: 'not a number' }, true)).toThrow(needsCloud);
+    expect(mine()).toMatchObject({ slug: null, published: false, plan_active: false, content: draft });
+    expect(page()).toBe('');
+    expect(listed()).toBe(false);
+
+    // With the plan: published and shown, and in the sitemap.
+    plan('active');
+    expect(save(draft, true)).toMatchObject({ slug: 'sea-breeze', published: true, plan_active: true });
+    expect(JSON.parse(page())).toMatchObject({ slug: 'sea-breeze', design: 'coast', rooms: [{ name: 'Double' }] });
+    expect(listed()).toBe(true);
+
+    // The plan ends: not shown and not in the sitemap, but nothing is deleted; publishing is refused, a draft still saves.
+    plan('canceled');
+    expect(page()).toBe('');
+    expect(listed()).toBe(false);
+    expect(mine()).toMatchObject({ slug: 'sea-breeze', published: true, plan_active: false, content: draft });
+    expect(() => save({ ...draft, tagline: 'New line.' }, true)).toThrow(needsCloud);
+    expect(mine()).toMatchObject({ published: true, content: draft });
+
+    // The plan is back: the page shows again by itself, as it was.
+    plan('past_due');
+    expect(JSON.parse(page())).toMatchObject({ slug: 'sea-breeze', content: { name: 'Sea Breeze', tagline: 'Rooms by the beach.' } });
+    expect(listed()).toBe(true);
+    expect(mine()).toMatchObject({ published: true, plan_active: true });
+  });
 
   /**
    * A phone that still runs an older app does not know the columns a newer app added (0009, 0011,
@@ -549,11 +600,12 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
   }, 60_000);
 
   /**
-   * Photo uploads without a plan (0009), against a stand-in for Supabase Storage: the bucket and
-   * object tables and the two path helpers, copied from Supabase's storage schema. With it the
-   * migrations' Storage blocks run, so the real policies of 0008 and 0009 are what is tested.
+   * Photo uploads, against a stand-in for Supabase Storage: the bucket and object tables and the two
+   * path helpers, copied from Supabase's storage schema. With it the migrations' Storage blocks run,
+   * so the real policies of 0008, 0010 and 0014 are what is tested: only with an active plan (0014),
+   * only into the guesthouse's own folder, within the limits of 0010.
    */
-  it('website photos: free accounts upload only into their own folder, within the limits', () => {
+  it('website photos: only with the plan, only into their own folder, within the limits', () => {
     psql(`
       create schema if not exists storage;
       create table if not exists storage.buckets (id text primary key, name text not null, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -576,10 +628,10 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
       grant select, insert, delete on storage.objects to authenticated;
       grant all on storage.objects, storage.buckets to service_role;
       grant execute on all functions in schema storage to authenticated, service_role;`);
-    for (const f of ['migrations/0005_storage.sql', 'migrations/0008_sites.sql', 'migrations/0010_sites_free.sql']) psql('', { file: resolve(SUPABASE, f) });
+    for (const f of ['migrations/0005_storage.sql', 'migrations/0008_sites.sql', 'migrations/0010_sites_free.sql', 'migrations/0014_sites_premium.sql']) psql('', { file: resolve(SUPABASE, f) });
     expect(psql(`select public || ',' || file_size_limit || ',' || array_to_string(allowed_mime_types, ',') from storage.buckets where id = 'site-photos'`)).toBe('true,1572864,image/jpeg');
 
-    // A new account with a guesthouse of its own and no subscription at all.
+    // A new account with guesthouses of its own and no subscription at all.
     const host = randomUUID();
     const other = randomUUID();
     psql(`insert into auth.users (id, email) values (${lit(host)}, 'host@example.test'), (${lit(other)}, 'other@example.test')`);
@@ -589,7 +641,11 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     const upload = (who: string, name: string) => asUser(who, `insert into storage.objects (bucket_id, name, owner_id) values ('site-photos', ${lit(name)}, ${lit(who)})`);
     const file = (folder: string, n: number) => `${folder}/photo-${String(n).padStart(4, '0')}.jpg`;
     const refused = /row-level security/;
+    const plan = (f: string, status: string) => asService(`insert into public.subscriptions (property_id, plan, status) values (${lit(f)}, 'cloud', ${lit(status)}) on conflict (property_id) do update set status = excluded.status`);
 
+    // No plan, no photos (0014). With the plan, the owner adds them.
+    expect(() => upload(host, file(F1, 1)), 'no plan').toThrow(refused);
+    for (const f of [F1, F2, F3, F4]) plan(f, 'active');
     upload(host, file(F1, 1));
     expect(() => upload(other, file(F1, 2)), 'not a member').toThrow(refused);
     expect(() => upload(host, file(randomUUID(), 1)), 'a folder nobody claimed').toThrow(refused);
@@ -630,5 +686,13 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(asUser(host, `select count(*) from storage.objects where name like ${lit(`${F2}/%`)}`)).toBe('20');
     asUser(other, `delete from storage.objects where name like ${lit(`${F2}/%`)}`);
     expect(psql(`select count(*) from storage.objects where name like ${lit(`${F2}/%`)}`)).toBe('20');
+
+    // The plan ends: no new photos, but the owner can still remove them; nothing is removed by itself.
+    plan(F2, 'canceled');
+    asUser(host, `delete from storage.objects where bucket_id = 'site-photos' and name = ${lit(file(F2, 20))}`);
+    expect(psql(`select count(*) from storage.objects where name like ${lit(`${F2}/%`)}`)).toBe('19');
+    expect(() => upload(host, file(F2, 20)), 'plan ended').toThrow(refused);
+    plan(F2, 'active');
+    upload(host, file(F2, 20));
   }, 60_000);
 });
