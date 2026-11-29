@@ -46,5 +46,8 @@ export async function wipeDatabase(_name?: string): Promise<void> {
   SQLite.deleteDatabaseSync(DB_NAME);
 }
 
+/** SQLite on the phone writes at once; nothing waits. (The browser build keeps a copy in IndexedDB.) */
+export async function flushDatabase(): Promise<void> {}
+
 export const random = (n: number): Uint8Array => Crypto.getRandomBytes(n);
 export const isEncrypted = true;

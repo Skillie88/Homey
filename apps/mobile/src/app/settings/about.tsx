@@ -1,32 +1,18 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
 import { ActivityIndicator, Linking } from 'react-native';
 
 import { useApp, useT } from '@/lib/app';
-import { type UpdateCheck, canInstallUpdates, checkForUpdate, downloadAndInstall, siteUrl, versionCode, versionName } from '@/platform/update';
+import { checkNow, installUpdate, useUpdates } from '@/lib/updates';
+import { canInstallUpdates, siteUrl, versionCode, versionName } from '@/platform/update';
 import { Banner, Btn, Card, Info, Line, Screen, Txt } from '@/ui';
-import { notify } from '@/ui/dialogs';
 import { colors } from '@/ui/theme';
 
 export default function AboutScreen() {
   const t = useT();
   const { lang } = useApp();
-  const [check, setCheck] = useState<UpdateCheck | null>(null);
-  const [busy, setBusy] = useState<'check' | 'install' | null>(null);
-
-  const runCheck = async () => {
-    setBusy('check');
-    setCheck(await checkForUpdate(lang));
-    setBusy(null);
-  };
-
-  const install = async () => {
-    if (check?.state !== 'available') return;
-    setBusy('install');
-    const result = await downloadAndInstall(check.manifest);
-    setBusy(null);
-    if (!result.ok) void notify(t(`settings.update_failed_${result.reason}`));
-  };
+  // The same answer as the card on Today; offline and errors only after the owner tapped the button.
+  const { check: last, manual, busy, failed } = useUpdates();
+  const check = last && (manual || last.state === 'available') ? last : null;
 
   return (
     <Screen>
@@ -51,12 +37,13 @@ export default function AboutScreen() {
             <Txt variant="small" color={colors.text} selectable>
               {check.manifest.sha256}
             </Txt>
-            {canInstallUpdates ? <Btn testID="update-install" label={busy === 'install' ? t('settings.update_downloading') : t('settings.update_install')} disabled={busy !== null} onPress={() => void install()} /> : null}
+            {failed ? <Banner tone="danger" text={t(`settings.update_failed_${failed}`)} /> : null}
+            {canInstallUpdates ? <Btn testID="update-install" label={busy === 'install' ? t('settings.update_downloading') : t('settings.update_install')} disabled={busy !== null} onPress={() => void installUpdate()} /> : null}
             <Txt variant="small">{t('settings.update_verify_note')}</Txt>
           </>
         ) : null}
         {busy ? <ActivityIndicator color={colors.primary} /> : null}
-        <Btn testID="update-check" kind="secondary" label={t('settings.update_check')} disabled={busy !== null} onPress={() => void runCheck()} />
+        <Btn testID="update-check" kind="secondary" label={t('settings.update_check')} disabled={busy !== null} onPress={() => void checkNow(lang, true)} />
         {siteUrl ? <Btn kind="ghost" small label={t('settings.update_site')} onPress={() => void Linking.openURL(siteUrl)} /> : null}
       </Card>
 

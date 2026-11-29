@@ -22,5 +22,11 @@
   "finish_website": "Make your free website",
   "finish_hide": "Hide this",
   "departures_sales": "Leaving today and walk-in sales",
-  "sale_tip": "Tip {{amount}}"
+  "sale_tip": "Tip {{amount}}",
+  "update_title": "A new version is ready",
+  "update_keep": "Your bookings, money and settings stay. Only the app is renewed.",
+  "update_now": "Update now",
+  "update_refresh": "Refresh",
+  "update_later": "Later",
+  "updated_title": "Updated to version {{version}}"
 }

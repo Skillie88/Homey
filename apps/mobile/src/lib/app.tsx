@@ -13,9 +13,11 @@ import {
   purgeSensitive,
   relabelDemo,
   isSyncEnabled,
+  markWhatsNewSeen,
   restoreSyncState,
   seedDemo,
   setUiLanguage,
+  whatsNewSeen,
 } from '@homey/core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -28,6 +30,7 @@ import { syncRates } from '@/lib/rates';
 import { openDatabase, random } from '@/platform/database';
 import { demoLanguage, demoRequest, deviceLanguage, goToSignIn, isDemo } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
+import { versionCode } from '@/platform/update';
 import { notify } from '@/ui/dialogs';
 
 export type Status = 'loading' | 'error' | 'onboarding' | 'locked' | 'ready';
@@ -95,6 +98,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (session && isDemo) relabelDemo(session, asked);
       }
       setLangState(getUiLanguage(database));
+      // A new install starts on this version: no "Updated to version X" for it (see whatsNewDue).
+      if (!session && versionCode > 0 && whatsNewSeen(database) === null) markWhatsNewSeen(database, versionCode);
       setCtx(session);
       if (!session) return setStatus('onboarding');
       if (!unlocked && (await hasPin())) return setStatus('locked');

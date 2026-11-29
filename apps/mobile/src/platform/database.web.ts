@@ -83,9 +83,11 @@ export async function openDatabase(name = 'demo'): Promise<Db> {
   db.migrate();
 
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let writing: Promise<unknown> = Promise.resolve();
   const save = () => {
     timer = null;
-    void withStore('readwrite', (s) => s.put(sqlite.export(), name)).catch(() => undefined);
+    writing = withStore('readwrite', (s) => s.put(sqlite.export(), name)).catch(() => undefined);
+    return writing;
   };
   db.subscribe(() => {
     if (timer) clearTimeout(timer);
@@ -94,7 +96,20 @@ export async function openDatabase(name = 'demo'): Promise<Db> {
   // Leaving the page: write what is still waiting.
   globalThis.addEventListener?.('pagehide', () => timer && (clearTimeout(timer), save()));
   globalThis.document?.addEventListener?.('visibilitychange', () => globalThis.document.visibilityState === 'hidden' && timer && (clearTimeout(timer), save()));
+  flush = async () => {
+    if (timer) {
+      clearTimeout(timer);
+      await save();
+    } else await writing;
+  };
   return db;
+}
+
+let flush: () => Promise<void> = async () => undefined;
+
+/** Writes what is still waiting and resolves once IndexedDB has it: call before reloading the page. */
+export function flushDatabase(): Promise<void> {
+  return flush();
 }
 
 /** Removes the stored database (the one that is open, unless another is named). */

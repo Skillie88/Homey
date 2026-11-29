@@ -1,8 +1,10 @@
-import { type Lang, type UpdateManifest, pickUpdate } from '@homey/core';
+import { type Lang, UPDATE_CHECK_EVERY_MS, type UpdateManifest, pickUpdate } from '@homey/core';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
+
+import ownNotes from '../../release-notes.json';
 
 /**
  * In-app update for an APK distributed from our own website.
@@ -22,6 +24,9 @@ export const versionCode = Number(extra.versionCode ?? 0);
 export const versionName = Constants.expoConfig?.version ?? '';
 /** The website build updates itself; the Google Play build is updated by Google Play. */
 export const canInstallUpdates = extra.store !== 'play';
+
+/** What is new in this build, in en/si/ta: the release note it was tagged with (for "Updated to version X"). */
+export const releaseNotes: Partial<Record<Lang, string>> = { en: ownNotes.en, si: ownNotes.si, ta: ownNotes.ta };
 
 const FLAG_GRANT_READ_URI_PERMISSION = 1;
 const FLAG_ACTIVITY_NEW_TASK = 0x10000000;
@@ -84,3 +89,14 @@ export async function downloadAndInstall(manifest: UpdateManifest): Promise<Inst
     return { ok: false, reason: 'installer', detail: e instanceof Error ? e.message : String(e) };
   }
 }
+
+/** Asked at start, then at most once a day: on coming back to the front, and on an hourly look while open. */
+export const checkEveryMs = UPDATE_CHECK_EVERY_MS;
+export const checkTimerMs = 60 * 60 * 1000;
+
+/** Only the browser build is replaced under a running page; the phone app is updated as a whole (above). */
+export const checksForNewBuild = false;
+export async function checkForNewBuild(): Promise<boolean> {
+  return false;
+}
+export async function reloadApp(): Promise<void> {}

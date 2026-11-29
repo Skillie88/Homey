@@ -22,5 +22,11 @@
   "finish_website": "ඔබේ නොමිලේ වෙබ් අඩවිය සාදන්න",
   "finish_hide": "මෙය සඟවන්න",
   "departures_sales": "අද පිටවන අය සහ පිටස්තර විකිණීම්",
-  "sale_tip": "ටිප් {{amount}}"
+  "sale_tip": "ටිප් {{amount}}",
+  "update_title": "නව අනුවාදයක් සූදානම්",
+  "update_keep": "ඔබේ වෙන්කිරීම්, මුදල් සහ සැකසුම් එලෙසම තිබේ. අලුත් වන්නේ යෙදුම පමණි.",
+  "update_now": "දැන් යාවත්කාලීන කරන්න",
+  "update_refresh": "නැවුම් කරන්න",
+  "update_later": "පසුව",
+  "updated_title": "{{version}} අනුවාදයට යාවත්කාලීන විය"
 }

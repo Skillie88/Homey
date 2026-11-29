@@ -200,6 +200,17 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   await page.waitForTimeout(300);
   await shot('calendar');
 
+  // ---- a new build is deployed while the tab is open: back in front, Today offers "Refresh"; "Later" puts it away
+  await page.route('**/index.html', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: (await res.text()).replace(/entry-[0-9a-f]+\.js/, 'entry-0123456789abcdef.js') });
+  });
+  await click('tab-today');
+  await page.evaluate(() => ['hidden', 'visible'].forEach((s) => (Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }), document.dispatchEvent(new Event('visibilitychange')))));
+  await wait('update-refresh');
+  await click('update-later');
+  await page.locator(id('update-notice')).waitFor({ state: 'detached' });
+
   assert.deepEqual(errors, [], 'no page or console errors');
   console.log('booking flow OK');
   await browser.close();

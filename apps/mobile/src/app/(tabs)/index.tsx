@@ -7,6 +7,7 @@ import { useApp, useCan, useQuery, useT } from '@/lib/app';
 import { hasPin } from '@/platform/security';
 import { dismissSetupTodo, openTodos, takeOpenNow, todoHref } from '@/lib/setupTodo';
 import { Banner, Btn, Card, Divider, Empty, ListItem, Screen, Section, Txt, money } from '@/ui';
+import { UpdateCard } from '@/ui/UpdateCard';
 
 export default function TodayScreen() {
   const t = useT();
@@ -103,6 +104,7 @@ export default function TodayScreen() {
           </View>
         ) : null
       }>
+      <UpdateCard />
       {todos.length > 0 ? (
         <Card testID="setup-todo">
           <Txt bold>{t('today.finish_title')}</Txt>
