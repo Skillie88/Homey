@@ -302,6 +302,22 @@ describe('upgrade hazards', () => {
     for (const step of MIGRATIONS) for (const [table, column] of step.addColumns) expect(TABLE_BY_NAME[table]?.cols[column], `${table}.${column}`).toMatch(/\?$/);
   });
 
+  it('an index on a column that the upgrade adds does not stop the upgrade', () => {
+    // The next schema may well index a new column (say extra_items.parent_id). The index must be made
+    // after the column, or every owner with an older database is locked out of the app.
+    const def = TABLE_BY_NAME.extra_items;
+    const before = def.indexes;
+    def.indexes = [...(before ?? []), ['parent_id']];
+    try {
+      const db = released(v);
+      db.migrate();
+      expect(db.all("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_extra_items_parent_id'")).toHaveLength(1);
+      expect(db.getMeta('schema_version')).toBe(String(SCHEMA_VERSION));
+    } finally {
+      def.indexes = before;
+    }
+  });
+
   it('an upgrade that fails leaves the database as the released version left it', () => {
     const db = released(v);
     const first = snapshot(db);

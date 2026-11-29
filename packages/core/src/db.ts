@@ -25,25 +25,34 @@ export class Db {
 
   constructor(readonly driver: SqlDriver) {}
 
+  /**
+   * Brings the database up to this app's schema, in one transaction: if anything fails, the database
+   * stays exactly as the older app left it. Never removes or changes what is there.
+   */
   migrate(): void {
     this.driver.exec('PRAGMA foreign_keys = OFF');
     this.tx(() => {
-      for (const stmt of sqliteDDL()) this.driver.exec(stmt);
-      const row = this.get<{ value: string }>("SELECT value FROM meta WHERE key = 'schema_version'");
-      if (!row) {
+      const hasMeta = this.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meta'").length > 0;
+      const row = hasMeta ? this.get<{ value: string }>("SELECT value FROM meta WHERE key = 'schema_version'") : undefined;
+      const from = row ? Number(row.value) : null;
+      // Tables first, then the columns an older app did not have, then indexes and triggers, which may
+      // be on such a column. CREATE TABLE IF NOT EXISTS leaves the tables of an older app as they were.
+      const ddl = sqliteDDL();
+      const isTable = (stmt: string) => stmt.startsWith('CREATE TABLE');
+      for (const stmt of ddl.filter(isTable)) this.driver.exec(stmt);
+      if (from === null) {
         this.run("INSERT INTO meta (key, value) VALUES ('schema_version', ?)", [String(SCHEMA_VERSION)]);
-        return;
-      }
-      // A database made by an older app: CREATE TABLE IF NOT EXISTS left its tables as they were.
-      const from = Number(row.value);
-      for (const step of MIGRATIONS) {
-        if (step.version <= from) continue;
-        for (const [table, column] of step.addColumns) {
-          const has = this.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === column);
-          if (!has) this.driver.exec(sqliteAddColumn(table, column));
+      } else {
+        for (const step of MIGRATIONS) {
+          if (step.version <= from) continue;
+          for (const [table, column] of step.addColumns) {
+            const has = this.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === column);
+            if (!has) this.driver.exec(sqliteAddColumn(table, column));
+          }
         }
       }
-      if (from < SCHEMA_VERSION) this.run("UPDATE meta SET value = ? WHERE key = 'schema_version'", [String(SCHEMA_VERSION)]);
+      for (const stmt of ddl.filter((s) => !isTable(s))) this.driver.exec(stmt);
+      if (from !== null && from < SCHEMA_VERSION) this.run("UPDATE meta SET value = ? WHERE key = 'schema_version'", [String(SCHEMA_VERSION)]);
     });
   }
 
