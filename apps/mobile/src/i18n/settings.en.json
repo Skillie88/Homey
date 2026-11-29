@@ -270,5 +270,19 @@
   "cloud_lapse": "If a Cloud subscription ends, your data stays readable and you can still export it. It is never locked.",
   "demo_title": "Demo",
   "demo_restart": "Start again with the example",
-  "demo_empty": "Start with an empty guesthouse"
+  "demo_empty": "Start with an empty guesthouse",
+  "tax_section": "Tax",
+  "guest_tax": "I charge tax to my guests",
+  "tax_percent": "Tax percentage",
+  "tax_percent_of": "Tax percentage · {{name}}",
+  "tax_usual": "Usual rate in Sri Lanka: {{rate}} %. Change it if yours differs.",
+  "tax_in_prices": "My prices already include the tax",
+  "tax_on_top": "Tax comes on top of my prices",
+  "tax_several_on": "{{n}} taxes are on. Each one is under More options.",
+  "input_tax": "I take the tax on my purchases off",
+  "input_tax_hint": "On: each cost gets a field “Tax in this amount”. That part is not counted as a cost. It is kept as tax to get back and taken off the tax you owe.",
+  "tax_more": "More options",
+  "tax_less": "Fewer options",
+  "tax_default_name": "Tax",
+  "au_change_tax": "Corrected tax on a cost"
 }

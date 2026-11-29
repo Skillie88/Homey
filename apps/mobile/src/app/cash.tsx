@@ -19,6 +19,7 @@ import {
   rateFromDecimal,
   rateToDecimal,
   settleCard,
+  taxesOwed,
   transferMoney,
 } from '@homey/core';
 import { Stack } from 'expo-router';
@@ -48,7 +49,7 @@ export default function CashScreen() {
     service: owed(c, 'service_charge_payable'),
     driver: owed(c, 'partner_payable'),
     driver_in: -owed(c, 'partner_payable'),
-    taxes: owed(c, 'taxes_payable'),
+    taxes: taxesOwed(c),
   }));
 
   const [action, setAction] = useState<Action | null>(null);

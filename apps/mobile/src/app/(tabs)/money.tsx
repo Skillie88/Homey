@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, accountName, acct, buckets, commissionOwed, listChannels, moneyBalances, platformOpenItems, type Ctx } from '@homey/core';
+import { BASE_CURRENCY, accountName, acct, buckets, commissionOwed, listChannels, moneyBalances, platformOpenItems, taxesOwed, type Ctx } from '@homey/core';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
@@ -24,7 +24,8 @@ export default function MoneyScreen() {
       tips: owed(ctx, 'tips_payable'),
       service: owed(ctx, 'service_charge_payable'),
       drivers: owed(ctx, 'partner_payable'),
-      taxes: owed(ctx, 'taxes_payable'),
+      // Tax charged and not yet paid, less tax on purchases still to take off.
+      taxes: taxesOwed(ctx),
       platforms: channels
         .map((c) => {
           const items = platformOpenItems(ctx, c.id);
@@ -44,7 +45,7 @@ export default function MoneyScreen() {
     [t('money.tips_held'), data.tips],
     [t('money.service_held'), data.service],
     [data.drivers < 0 ? t('money.drivers_owe_us') : t('money.drivers_owed'), Math.abs(data.drivers)],
-    [t('money.taxes_held'), data.taxes],
+    [data.taxes < 0 ? t('money.taxes_back') : t('money.taxes_held'), Math.abs(data.taxes)],
   ];
   const visibleDues = dues.filter(([, v]) => v !== 0);
 

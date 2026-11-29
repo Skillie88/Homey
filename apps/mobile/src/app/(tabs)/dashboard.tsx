@@ -1,10 +1,11 @@
-import { type ProfitDimension, type ProfitRow, addMonths, defaultExtraName, monthEnd, monthOf, monthStart, periodSummary, profitBy } from '@homey/core';
+import { type ProfitDimension, type ProfitRow, addMonths, defaultExtraName, minDate, monthEnd, monthOf, monthStart, periodSummary, profitBy, taxSetup, taxSummary } from '@homey/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useApp, useCan, useQuery } from '@/lib/app';
 import { Btn, Card, Chips, DateField, Divider, Empty, Row, Screen, Section, Txt, money } from '@/ui';
+import { TaxBlock } from '@/ui/TaxBlock';
 import { colors, space } from '@/ui/theme';
 
 type Preset = 'month' | 'prev' | '3m' | 'year' | 'custom';
@@ -39,6 +40,9 @@ export default function DashboardScreen() {
             : custom;
   const sum = useQuery((ctx) => periodSummary(ctx, range.from, range.to), [range.from, range.to]);
   const report = useQuery((ctx) => profitBy(ctx, range.from, range.to, by), [range.from, range.to, by]);
+  // Same days as the three figures above: never beyond today.
+  const tax = useQuery((ctx) => taxSummary(ctx, range.from, minDate(range.to, ctx.today())), [range.from, range.to]);
+  const inputTax = useQuery((ctx) => taxSetup(ctx).inputTax);
 
   if (!allowed) {
     return (
@@ -96,6 +100,8 @@ export default function DashboardScreen() {
           {figure('dash-profit', t('dash.net_profit'), sum.profit, sum.profit > 0 ? colors.ok : sum.profit < 0 ? colors.danger : undefined)}
         </Row>
       </Card>
+
+      <TaxBlock tax={tax} inputTax={inputTax} />
 
       <Section title={t('dash.profit_per')} info={t('dash.profit_per_hint')}>
         <Chips<ProfitDimension>

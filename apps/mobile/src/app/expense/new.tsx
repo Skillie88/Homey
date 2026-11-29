@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, accountName, accountsByType, addSupplier, getRate, type PayMethod, rateFromDecimal, rateToDecimal, recordExpense } from '@homey/core';
+import { BASE_CURRENCY, accountName, accountsByType, addSupplier, formatAmount, getRate, type PayMethod, rateFromDecimal, rateToDecimal, recordExpense, taxInside, taxSetup } from '@homey/core';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
@@ -18,6 +18,9 @@ export default function NewExpense() {
   const run = useAction();
   const allowed = useCan('expenses');
   const categories = useQuery((c) => accountsByType(c, 'expense').filter((a) => !AUTOMATIC.includes(a.key)));
+  const taxes = useQuery((c) => taxSetup(c));
+  /** Tax on purchases is on: the percentage the tax inside a cost is worked out with. */
+  const taxRate = taxes.inputTax ? (taxes.main?.rate_bps ?? 0) : null;
 
   const [accountId, setAccountId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -28,10 +31,15 @@ export default function NewExpense() {
   const [date, setDate] = useState(ctx.today());
   const [memo, setMemo] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  /** Typed by the owner; until then the tax follows the amount. */
+  const [taxText, setTaxText] = useState<string | null>(null);
 
   if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
 
   const foreign = currency !== BASE_CURRENCY;
+  const plain = (minor: number) => formatAmount(minor, currency).replace(/,/g, '');
+  const suggestedTax = taxRate === null ? 0 : taxInside(amountOf(amount, currency) ?? 0, taxRate);
+  const tax = taxText ?? (suggestedTax > 0 ? plain(suggestedTax) : '');
   const pickCurrency = (c: string) => {
     setCurrency(c);
     if (c !== BASE_CURRENCY) {
@@ -57,6 +65,8 @@ export default function NewExpense() {
     const amountMinor = amountOf(amount, currency);
     if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
     if (foreign && !(Number(rate) > 0)) return void notify(t('errors.missing_rate', { currency }));
+    const taxMinor = taxRate === null ? undefined : tax.trim() ? amountOf(tax, currency) : 0;
+    if (taxMinor === null) return void notify(t('errors.invalid_amount'));
     const id = run(() =>
       ctx.db.tx(() =>
         recordExpense(ctx, {
@@ -69,6 +79,7 @@ export default function NewExpense() {
           memo: memo.trim() || null,
           photoUri,
           paid: paid === 'later' ? null : paid,
+          taxMinor,
         }),
       ),
     );
@@ -86,6 +97,9 @@ export default function NewExpense() {
       <Stack.Screen options={{ title: t('money.cost_title') }} />
       <Chips testID="cost-category" label={t('money.category')} value={accountId} onChange={setAccountId} options={categories.map((a) => ({ value: a.id, label: accountName(a, lang) }))} />
       <MoneyField testID="cost-amount" label={t('common.amount')} currency={currency} value={amount} onChangeText={setAmount} placeholder="0" />
+      {taxRate !== null ? (
+        <MoneyField testID="cost-tax" label={`${t('money.cost_tax')} (${t('common.optional')})`} hint={t('money.cost_tax_hint')} currency={currency} value={tax} onChangeText={setTaxText} placeholder="0" />
+      ) : null}
       <Chips testID="cost-currency" label={t('common.currency')} value={currency} onChange={pickCurrency} options={['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} />
       {foreign ? <Field testID="cost-rate" label={t('money.rate_used', { currency })} keyboardType="decimal-pad" value={rate} onChangeText={setRate} /> : null}
       <Chips<Paid> testID="cost-paid" label={t('money.when_paid')} value={paid} onChange={setPaid} options={methods} />

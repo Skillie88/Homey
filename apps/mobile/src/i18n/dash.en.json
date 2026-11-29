@@ -202,5 +202,12 @@
   "per_stay": "Per stay",
   "row_costs": "Costs",
   "none_period": "Nothing in this period yet.",
-  "profit_per_hint": "Guest and room: what the stays brought in, minus commission, the cost of their extras and their share of the monthly costs. Extra: sales minus cost. Month: everything earned minus every cost. Tap a row for the figures behind it."
+  "profit_per_hint": "Guest and room: what the stays brought in, minus commission, the cost of their extras and their share of the monthly costs. Extra: sales minus cost. Month: everything earned minus every cost. Tap a row for the figures behind it.",
+  "tax": "Tax",
+  "tax_charged": "Tax charged to guests",
+  "tax_purchases": "Tax on purchases",
+  "tax_to_pay": "Tax to pay",
+  "tax_to_get_back": "Tax to get back",
+  "tax_hint": "For these days: the tax on what guests were charged, less the tax inside your costs. The app keeps these figures. It does not file your tax.",
+  "ev_expense_tax_change": "Tax on a cost corrected"
 }

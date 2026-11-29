@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type ExpenseView, type PayMethod, accountName, confirmDraft, discardDraft, listExpenses, payExpense, voidExpense } from '@homey/core';
+import { BASE_CURRENCY, type ExpenseView, type PayMethod, accountName, changeExpenseTax, confirmDraft, discardDraft, listExpenses, payExpense, taxInside, taxSetup, voidExpense } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -19,6 +19,9 @@ export default function ExpensesScreen() {
   const run = useAction();
   const allowed = useCan('expenses');
   const all = useQuery((c) => listExpenses(c));
+  const taxes = useQuery((c) => taxSetup(c));
+  /** Tax on purchases is on: costs can carry the tax inside their amount. */
+  const taxRate = taxes.inputTax ? (taxes.main?.rate_bps ?? 0) : null;
   const drafts = all.filter((e) => e.status === 'draft');
   const unpaid = all.filter((e) => e.status === 'posted' && e.open_minor > 0);
 
@@ -26,6 +29,7 @@ export default function ExpensesScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<Paid>('cash');
+  const [tax, setTax] = useState('');
 
   if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
 
@@ -37,17 +41,31 @@ export default function ExpensesScreen() {
     setOpenId(e.id);
     setAmount(plain(e.status === 'draft' ? e.amount_minor : e.open_minor));
     setMethod('cash');
+    setTax(plain(e.status === 'draft' ? taxInside(e.amount_minor, taxRate ?? 0) : (e.tax_minor ?? 0)));
   };
+
+  /** The tax typed in the open row in minor units; 0 when empty, null when it is not a number. */
+  const taxOf = (e: ExpenseView): number | null => (tax.trim() ? amountOf(tax, e.currency) : 0);
 
   const title = (e: ExpenseView) => e.memo || accountName({ key: e.account_key, name: e.account_name }, lang);
   const subtitle = (e: ExpenseView) =>
-    [e.expense_date, e.memo ? accountName({ key: e.account_key, name: e.account_name }, lang) : null, e.supplier_name, t(`money.status_${e.status}`)].filter(Boolean).join(' · ');
+    [
+      e.expense_date,
+      e.memo ? accountName({ key: e.account_key, name: e.account_name }, lang) : null,
+      e.supplier_name,
+      e.tax_minor ? t('money.tax_inside', { amount: money(e.tax_minor, e.currency) }) : null,
+      t(`money.status_${e.status}`),
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   const doConfirm = (e: ExpenseView) => {
     const amountMinor = amountOf(amount, e.currency);
     if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
+    const taxMinor = taxRate === null ? undefined : taxOf(e);
+    if (taxMinor === null) return void notify(t('errors.invalid_amount'));
     run(() => {
-      confirmDraft(ctx, e.id, { amountMinor, paid: method === 'later' ? null : method });
+      confirmDraft(ctx, e.id, { amountMinor, paid: method === 'later' ? null : method, taxMinor });
       setOpenId(null);
     });
   };
@@ -63,6 +81,12 @@ export default function ExpensesScreen() {
     if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
     const ok = run(() => payExpense(ctx, e.id, { method: method === 'later' ? 'cash' : method, amountMinor }));
     if (ok) setOpenId(null);
+  };
+
+  const doTax = (e: ExpenseView) => {
+    const taxMinor = taxOf(e);
+    if (taxMinor === null) return void notify(t('errors.invalid_amount'));
+    if (run(() => (changeExpenseTax(ctx, e.id, taxMinor), true))) void notify(t('common.saved'));
   };
 
   const doVoid = async (e: ExpenseView) => {
@@ -114,7 +138,17 @@ export default function ExpensesScreen() {
                 <View style={{ gap: space.sm, paddingBottom: space.md, paddingTop: space.xs, borderLeftWidth: 3, borderLeftColor: colors.primary, paddingLeft: space.md }}>
                   {e.status === 'draft' ? (
                     <>
-                      <MoneyField testID="draft-amount" label={t('common.amount')} currency={e.currency} value={amount} onChangeText={setAmount} />
+                      <MoneyField
+                        testID="draft-amount"
+                        label={t('common.amount')}
+                        currency={e.currency}
+                        value={amount}
+                        onChangeText={(v) => {
+                          setAmount(v);
+                          if (taxRate !== null) setTax(plain(taxInside(amountOf(v, e.currency) ?? 0, taxRate)));
+                        }}
+                      />
+                      {taxRate !== null ? <MoneyField testID="draft-tax" label={t('money.cost_tax')} hint={t('money.cost_tax_hint')} currency={e.currency} value={tax} onChangeText={setTax} /> : null}
                       <Chips<Paid> testID="draft-paid" label={t('money.when_paid')} value={method} onChange={setMethod} options={methodOptions(e, true)} />
                       <Row>
                         <Btn testID="draft-confirm" label={t('money.confirm_cost')} onPress={() => doConfirm(e)} style={{ flexGrow: 2 }} />
@@ -128,6 +162,14 @@ export default function ExpensesScreen() {
                       <Chips<Paid> testID="pay-method" label={t('common.method')} value={method} onChange={setMethod} options={methodOptions(e, false)} />
                       <Btn testID="pay-bill" label={t('money.pay')} onPress={() => doPay(e)} />
                     </>
+                  ) : null}
+                  {e.status === 'posted' && (taxRate !== null || (e.tax_minor ?? 0) > 0) ? (
+                    <Row style={{ alignItems: 'flex-end' }}>
+                      <View style={{ flex: 2, minWidth: 160 }}>
+                        <MoneyField testID="cost-tax-edit" label={t('money.cost_tax')} currency={e.currency} value={tax} onChangeText={setTax} />
+                      </View>
+                      <Btn testID="save-tax" small kind="secondary" label={t('money.save_tax')} onPress={() => doTax(e)} style={{ flex: 1 }} />
+                    </Row>
                   ) : null}
                   {e.status === 'posted' ? <Btn testID="void-cost" small kind="ghost" label={t('money.void_cost')} onPress={() => void doVoid(e)} /> : null}
                 </View>

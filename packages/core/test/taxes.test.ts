@@ -19,6 +19,7 @@ import {
   setInputTax,
   switchOffGuestTax,
   takePayment,
+  taxInside,
   taxSetup,
   taxSummary,
   taxesOwed,
@@ -165,6 +166,12 @@ describe('tax charged to guests', () => {
 });
 
 describe('the one-screen tax setup', () => {
+  it('prefills the tax inside a cost from the percentage', () => {
+    expect(taxInside(1_180_000, 1800)).toBe(180_000);
+    expect(taxInside(1_000, 1800)).toBe(153);
+    expect(taxInside(1_180_000, 0)).toBe(0);
+  });
+
   it('both switches off: no tax account, nothing to show, the cost is the whole amount', () => {
     const w = world('2026-12-01');
     expect(taxSetup(w.ctx)).toEqual({ guestTax: false, main: null, enabledCount: 0, inputTax: false });

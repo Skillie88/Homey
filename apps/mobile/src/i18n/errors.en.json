@@ -52,5 +52,8 @@
   "invalid_url": "The link must start with https://",
   "cloud_empty": "This guesthouse is not in the Cloud yet. Open Homesty on the device where you set it up, check under More → Cloud that Cloud is active, and let it sync. Then try again.",
   "stay_overlaps": "Another booking already has some of these nights.",
-  "block_not_found": "This stay is no longer in the platform's calendar."
+  "block_not_found": "This stay is no longer in the platform's calendar.",
+  "tax_too_large": "The tax must be smaller than the amount.",
+  "input_tax_off": "Tax on purchases is switched off. Switch it on under More → Taxes.",
+  "guest_tax_off": "First switch on the tax you charge to guests."
 }
