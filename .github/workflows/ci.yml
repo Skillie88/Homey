@@ -31,6 +31,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
       - run: npm ci
       - name: Core – typecheck
         run: npm run typecheck -w @homey/core
@@ -40,6 +44,12 @@ jobs:
         run: npm run typecheck -w @homey/mobile
       - name: App – translations complete in EN / SI / TA
         run: node apps/mobile/scripts/check-i18n.mjs
+      - name: App – update over the air, from a real export to what the phone accepts (and refuses)
+        # Exports the app for Android, signs the manifest with a throw-away key and checks it as the
+        # phone does, with the phone's own signature code; one changed byte must be refused.
+        run: node --test apps/mobile/scripts/updates/updates.test.mjs
+        env:
+          HOMESTY_REQUIRE_JAVA: '1'
       - name: Website – the committed browser app is built from the current app
         run: node apps/web/scripts/build-webapp.mjs --check
       - name: Website – build
@@ -74,11 +84,30 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
+      - name: Certificate for updates over the air (throw-away key; the release makes it from its own key)
+        working-directory: apps/mobile
+        run: |
+          mkdir -p .updates
+          openssl genrsa -out "$RUNNER_TEMP/updates-key.pem" 2048
+          node scripts/updates/cli.mjs certificate --key "$RUNNER_TEMP/updates-key.pem" --out .updates/certificate.pem
+          echo "HOMESTY_UPDATES_CERT=.updates/certificate.pem" >> "$GITHUB_ENV"
       - name: Generate the Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install
         env:
           CI: '1'
+      - name: The app asks our website for signed updates, at start, without waiting
+        working-directory: apps/mobile/android/app/src/main
+        run: |
+          grep 'expo.modules.updates' AndroidManifest.xml | sed -E 's/(CERTIFICATE" android:value=".{40}).*"/\1…"/'
+          want() { grep -q -- "$1" AndroidManifest.xml || { echo "::error::AndroidManifest.xml lacks $1"; exit 1; }; }
+          want 'expo.modules.updates.ENABLED" android:value="true"'
+          want 'expo.modules.updates.EXPO_UPDATE_URL" android:value="https://www.homesty.app/api/updates/manifest"'
+          want 'expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH" android:value="ALWAYS"'
+          want 'expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS" android:value="0"'
+          want 'expo.modules.updates.CODE_SIGNING_CERTIFICATE" android:value="-----BEGIN CERTIFICATE-----'
+          want 'expo.modules.updates.CODE_SIGNING_METADATA" android:value="{&quot;keyid&quot;:&quot;main&quot;,&quot;alg&quot;:&quot;rsa-v1_5-sha256&quot;}"'
+          grep -q 'name="expo_runtime_version" translatable="false">file:fingerprint<' res/values/strings.xml || { echo "::error::strings.xml: the runtime version is not the fingerprint"; exit 1; }
       - uses: gradle/actions/setup-gradle@v4
       - name: Build release APKs (one per CPU type)
         working-directory: apps/mobile/android
@@ -106,6 +135,18 @@ jobs:
             size=$(stat -c %s "$f")
             echo "$f: $((size / 1024 / 1024)) MB"
             if [ "$size" -gt $((30 * 1024 * 1024)) ]; then echo "::error::$f is larger than 30 MB"; exit 1; fi
+          done
+      - name: Every APK carries the runtime version the release computes for its update
+        working-directory: ${{ runner.temp }}/apks
+        run: |
+          # A JavaScript-only change keeps this value, a native change moves it: the release export
+          # labels its update with it, and the phone only takes an update with exactly its own value.
+          expected=$(cd "$GITHUB_WORKSPACE/apps/mobile" && npx expo-updates runtimeversion:resolve --platform android | jq -r .runtimeVersion)
+          echo "runtime version: $expected"
+          for f in *.apk; do
+            got=$(unzip -p "$f" assets/fingerprint)
+            if [ "$got" != "$expected" ]; then echo "::error::$f has runtime version $got, the update export would use $expected"; exit 1; fi
+            unzip -p "$f" assets/app.manifest | jq -e '.id and .commitTime' > /dev/null || { echo "::error::$f has no embedded update manifest"; exit 1; }
           done
       - uses: actions/upload-artifact@v4
         with:

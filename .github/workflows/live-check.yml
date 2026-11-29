@@ -23,6 +23,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # The repository at this commit: releases.json is what the site must serve, and the update
+      # check below runs the same code as the release workflow.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Find the site
         run: |
           if curl -fsS --max-time 20 "$SITE/api/version" | grep -q '"commit"'; then echo "Checking $SITE"; else
@@ -39,6 +47,11 @@ jobs:
           done
           echo "::error::After 15 minutes the site still serves ${live:-an older version} instead of $GITHUB_SHA: the build on Vercel failed or has not finished."
           exit 1
+      - name: Updates over the air as phones receive them
+        # For every runtime in releases.json: the newest update is served, signed with the key of
+        # releases.json's certificate, byte for byte the published manifest, and every file on
+        # GitHub has its SHA-256. A phone that has it, another runtime and bad requests get no update.
+        run: node apps/mobile/scripts/updates/cli.mjs check-site --site "$SITE" --releases apps/web/releases.json
       - name: Pages, demo and endpoints
         run: |
           fail=0
@@ -79,6 +92,7 @@ jobs:
           check /robots.txt 200 'sitemap.xml'
           check /sitemap.xml 200 '/en'
           check /api/update?versionCode=0 200 'latestVersionCode'
+          check /api/updates/manifest 400 'expo-protocol-version'
           check /api/checksums 200
           check /api/licence/public-key 200 'publicKeyHex'
           check /ical/0000000000000000000000000000000000000000000000000000000000000000.ics 404

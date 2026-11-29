@@ -5,6 +5,9 @@ name: Release APK
 #   2. publishes them with their SHA-256 checksums as a GitHub release,
 #   3. writes them into apps/web/releases.json on main, which switches on the download button
 #      on the website and offers the update inside the app.
+# It also exports the app's JavaScript as an update over the air, signed with the same key (made
+# into a code-signing certificate here, nothing new to store): phones whose native code fits take it
+# by themselves; the others get the APK as before (docs/06-distribution.md, "Updates over the air").
 #
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   ANDROID_KEYSTORE_BASE64    the signing keystore, base64 encoded (keep the original offline, in two places)
@@ -75,11 +78,6 @@ jobs:
             exit 1
           fi
           echo "EXPO_PUBLIC_LICENCE_PUBLIC_KEY=$key" >> "$GITHUB_ENV"
-      - name: Generate the Android project
-        working-directory: apps/mobile
-        run: npx expo prebuild --platform android --no-install
-        env:
-          CI: '1'
       - name: Put the signing key in place
         run: |
           if [ "$REAL" = "true" ]; then
@@ -101,6 +99,40 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || 'rehearsal-only' }}
           KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || 'homey' }}
+      - name: Key and certificate for updates over the air (the APK signing key, no new secret)
+        run: |
+          # The private key of the keystore above, checked to be the key of its APK certificate.
+          KEYSTORE_PASSWORD="$STORE_PASSWORD" apps/mobile/scripts/updates/key-from-keystore.sh "$RUNNER_TEMP/release.keystore" "$KEY_ALIAS" "$RUNNER_TEMP/updates-key.pem"
+          # The certificate the app carries to check update signatures: made again from the key on
+          # every release (always the same bytes for the same key), so nothing is committed or stored.
+          mkdir -p apps/mobile/.updates
+          node apps/mobile/scripts/updates/cli.mjs certificate --key "$RUNNER_TEMP/updates-key.pem" --out apps/mobile/.updates/certificate.pem
+          echo "HOMESTY_UPDATES_CERT=.updates/certificate.pem" >> "$GITHUB_ENV"
+        env:
+          STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || 'rehearsal-only' }}
+          KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_KEY_ALIAS || 'homey' }}
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+      - name: Export the update over the air, sign it and check it as a phone will
+        # Before the APKs are built: a phone that installs this version's APK then already runs
+        # something newer than this update (expo-updates compares creation times) and skips it.
+        working-directory: apps/mobile
+        run: |
+          runtime=$(npx expo-updates runtimeversion:resolve --platform android | jq -r .runtimeVersion)
+          echo "Runtime version (fingerprint of the native code): $runtime"
+          npx expo config --type public --json > "$RUNNER_TEMP/expo-config.json"
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/ota-dist"
+          mkdir -p "$GITHUB_WORKSPACE/release-files"
+          node scripts/updates/cli.mjs export --dist "$RUNNER_TEMP/ota-dist" --config "$RUNNER_TEMP/expo-config.json" \
+            --runtime "$runtime" --key "$RUNNER_TEMP/updates-key.pem" --cert .updates/certificate.pem \
+            --repo "$GITHUB_REPOSITORY" --tag "$TAG" --out-dir "$GITHUB_WORKSPACE/release-files"
+          echo "RUNTIME=$runtime" >> "$GITHUB_ENV"
+        env:
+          CI: '1'
+          NODE_ENV: production
       - uses: gradle/actions/setup-gradle@v4
       - name: Build signed release APKs
         working-directory: apps/mobile/android
@@ -143,6 +175,15 @@ jobs:
             cert=$(echo "$report" | grep -Eo 'certificate SHA-256 digest: [0-9a-f]{64}' | head -1 | grep -Eo '[0-9a-f]{64}' || true)
             if [ "$cert" != "$EXPECTED_CERT" ]; then echo "$report"; echo "::error::$f is not signed with the release key (found: ${cert:-no certificate})"; exit 1; fi
           done
+          # Every APK carries the runtime version of the update exported above and was built after it.
+          created=$(date -d "$(jq -r .createdAt update.json)" +%s%3N)
+          for f in *.apk; do
+            fp=$(unzip -p "$f" assets/fingerprint)
+            if [ "$fp" != "$RUNTIME" ]; then echo "::error::$f has runtime version $fp, the update has $RUNTIME: phones with this APK would never get it"; exit 1; fi
+            commit=$(unzip -p "$f" assets/app.manifest | jq -r .commitTime)
+            if [ "$commit" -le "$created" ]; then echo "::error::$f was built before its own update: a fresh install would download it again"; exit 1; fi
+          done
+          echo "Runtime version in every APK: $RUNTIME"
           echo "SHA-256 of the signing certificate: $EXPECTED_CERT" > SIGNING-CERTIFICATE.txt
           echo "CERT=$EXPECTED_CERT" >> "$GITHUB_ENV"
       - name: Build the Google Play bundle (same key, without the self-updater)
@@ -160,6 +201,8 @@ jobs:
           if [ "$found" != "$EXPECTED_CERT" ]; then echo "::error::The Play bundle is not signed with the release key (found: ${found:-no signature})"; exit 1; fi
           # Google Play does not allow an app to ask for the right to install packages.
           if unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -a -q REQUEST_INSTALL_PACKAGES; then echo "::error::The Play bundle still asks for REQUEST_INSTALL_PACKAGES"; exit 1; fi
+          # Google Play updates this build itself: it must not take JavaScript from our website.
+          if unzip -p "$aab" base/manifest/AndroidManifest.xml | grep -a -q 'api/updates/manifest'; then echo "::error::The Play bundle would take updates over the air"; exit 1; fi
           cp "$aab" "$GITHUB_WORKSPACE/release-files/homesty-$VERSION-play.aab"
           ls -la "$GITHUB_WORKSPACE/release-files"
         env:
@@ -171,10 +214,26 @@ jobs:
           KEY_PASSWORD: ${{ github.event_name == 'push' && (secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) || 'rehearsal-only' }}
       - name: Remove the signing key from the runner
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.keystore"
+        run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/updates-key.pem"
+      - name: Serve the update from a local build of the website and check it as a phone will
+        # Before anything is published: releases.json with this release in it (not committed here),
+        # the website built from it, and its manifest endpoint asked what phones ask. The answer must
+        # be signed, match releases.json, and every file must have its SHA-256 (from release-files).
+        run: |
+          if [ "$REAL" = "true" ]; then
+            node apps/web/scripts/publish-release.mjs --dir release-files --tag "$TAG" --repo "$GITHUB_REPOSITORY" --cert "$CERT" --out "$RUNNER_TEMP/releases.json"
+          else
+            node apps/web/scripts/publish-release.mjs --dir release-files --tag "$TAG" --repo "$GITHUB_REPOSITORY" --rehearsal --out "$RUNNER_TEMP/releases.json"
+          fi
+          cp "$RUNNER_TEMP/releases.json" apps/web/releases.json
+          npm run build -w @homey/web
+          (cd apps/web && npx next start -p 3123 > "$RUNNER_TEMP/next.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3123/api/version && break; sleep 1; done
+          node apps/mobile/scripts/updates/cli.mjs check-site --site http://localhost:3123 --releases apps/web/releases.json --files-dir release-files
+          git checkout -- apps/web/releases.json
       - name: Rehearsal ends here (shows what would be published)
         if: env.REAL != 'true'
-        run: node apps/web/scripts/publish-release.mjs --dir release-files --tag "$TAG" --repo "$GITHUB_REPOSITORY" --dry
+        run: node apps/web/scripts/publish-release.mjs --dir release-files --tag "$TAG" --repo "$GITHUB_REPOSITORY" --rehearsal --dry
       - name: Publish GitHub release
         if: env.REAL == 'true'
         uses: softprops/action-gh-release@v2
