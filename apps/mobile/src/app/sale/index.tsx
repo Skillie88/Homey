@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type ExtraItemRow, defaultExtraName, extrasMenu, fromBase, getRate, listAllExtraItems, priceBasket, rateToDecimal, sellBasket } from '@homey/core';
+import { BASE_CURRENCY, type ExtraItemRow, defaultExtraName, fromBase, getRate, listAllExtraItems, priceBasket, rateToDecimal, sellBasket } from '@homey/core';
 import { Stack, router, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, Pressable, View } from 'react-native';
@@ -6,7 +6,7 @@ import { BackHandler, Platform, Pressable, View } from 'react-native';
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Divider, Field, Info, Line, Row, Screen, Section, Txt, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
-import { ProductTiles } from '@/ui/ProductTiles';
+import { ProductMenu } from '@/ui/ProductMenu';
 import { FOREIGN, type TenderDraft, Tenders, amountText, emptyTender, missingRateOf, paidOf, realTenders } from '@/ui/Tenders';
 import { colors, icon, space } from '@/ui/theme';
 
@@ -27,13 +27,7 @@ export default function SaleScreen() {
   const [rates, setRates] = useState<Record<string, string>>(() => Object.fromEntries(FOREIGN.map((c) => [c, String(rateToDecimal(getRate(ctx, c) ?? 0) || '')])));
   const [last, setLast] = useState<{ id: string; total: number; tip: number } | null>(null);
 
-  // Rides are arranged from a guest's bill, so only things that are sold show here.
-  const items = useQuery(
-    (c) => extrasMenu(c, groupId).filter((x) => (x.is_group === 1 ? extrasMenu(c, x.id).some((p) => p.kind === 'simple') : x.kind === 'simple')),
-    [groupId],
-  );
   const all = useQuery((c) => listAllExtraItems(c));
-  const group = groupId ? (all.find((x) => x.id === groupId) ?? null) : null;
   const lines = Object.entries(basket)
     .filter(([, n]) => n > 0)
     .map(([extraItemId, qty]) => ({ extraItemId, qty }));
@@ -73,11 +67,9 @@ export default function SaleScreen() {
 
   const nameOf = (item: Pick<ExtraItemRow, 'key' | 'name'>) => defaultExtraName(item.key, item.name, lang) ?? item.name;
   const add = (item: ExtraItemRow, n: number) => {
-    if (item.is_group === 1) return setGroupId(item.id);
     setLast(null);
     setBasket((b) => ({ ...b, [item.id]: Math.max(0, (b[item.id] ?? 0) + n) }));
   };
-  const badge = (item: ExtraItemRow) => (item.is_group === 1 ? all.filter((p) => p.parent_id === item.id).reduce((s, p) => s + (basket[p.id] ?? 0), 0) : (basket[item.id] ?? 0));
 
   const toPay = () => {
     setTenders([{ amount: amountText(total), currency: BASE_CURRENCY, method: 'cash' }]);
@@ -193,13 +185,8 @@ export default function SaleScreen() {
       ) : (
         <Txt variant="small">{t('booking.sale_pick')}</Txt>
       )}
-      {group ? (
-        <>
-          <Btn testID="sale-back" kind="secondary" label={`‹ ${t('booking.all_products')}`} onPress={() => setGroupId(null)} />
-          <Txt variant="h2">{`${icon(group.icon)} ${nameOf(group)}`}</Txt>
-        </>
-      ) : null}
-      <ProductTiles items={items} testPrefix="sale" onPress={(item) => add(item, 1)} onMinus={(item) => add(item, -1)} badge={badge} />
+      {/* Rides are arranged from a guest's bill, so only things that are sold show here. */}
+      <ProductMenu soldOnly groupId={groupId} onGroup={setGroupId} testPrefix="sale" counts={basket} onPick={(item) => add(item, 1)} onMinus={(item) => add(item, -1)} />
     </Screen>
   );
 }
