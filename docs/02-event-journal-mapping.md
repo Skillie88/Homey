@@ -36,6 +36,7 @@ Each mapping has a unit test in `packages/core/test/events.test.ts` that ends wi
 | 4140 | `rev_rides` | Rides & tours commission | Revenue | |
 | 4190 | `rev_other` | Other extras | Revenue | |
 | 4200 | `rev_fees` | Cancellation & no-show fees | Revenue | |
+| 4300 | `rev_tips` | Tips (paid above the bill) — created at the first tip | Revenue | |
 | 4900 | `rev_discounts` | Discounts given (contra-revenue) | Revenue | |
 | 5000 | `exp_commission` | Platform commission | Expense | V |
 | 5100 | `exp_cogs_food` | Food & drink cost of sales | Expense | V |
@@ -81,12 +82,33 @@ At check-in any deposit is applied: `Dr Guest deposits / Cr Guest receivable` (�
 ### 3. Extra sold — `addExtra`
 `Dr Guest receivable / Cr <extra's revenue account>` (dimension: booking, extra item).
 If the extra is stock-linked, in the same entry: `Dr Cost of sales / Cr Inventory` at moving-average
-cost, plus a negative `stock_movements` row. Walk-in sale without a booking: `Dr Cash / Cr revenue`.
+cost, plus a negative `stock_movements` row. Walk-in sale without a booking: `Dr Cash / Cr revenue`
+(`addExtra` with `paidNow`, one product; the sale screen uses the basket of 3a).
 A product in a group posts exactly the same, under its own id and price; a group itself is never sold
 (`group_not_sold`). Unlinking the stock (`linkStock(…, null)`) only changes later sales: they post no
 cost of sales and take nothing from stock. In the profit figures a sale that took nothing from stock
 counts the product's estimated cost; one that did counts the booked cost of sales (decided per sale, so
 linking or unlinking later never counts a piece twice).
+
+### 3a. Walk-in basket sale — `sellBasket`, `correctSale`, `cancelSale` (tests: `sales.test.ts`)
+A sale to someone who is not staying is a basket paid at once: **one entry for the whole basket**
+(`event_type = 'sale'`, `source_table = 'sale'`, entry id = sale id), with
+`Dr Cash | Card clearing | Bank (each tender, its own currency at the payment rate) / Cr <revenue of each product> (+ service charge, tax)`,
+`Dr Cost of sales / Cr Inventory` for stock-linked products (stock leaves at the moment of the sale) and
+`Cr Tips` for everything received above the total (in LKR, after converting each tender at the rate used
+for the payment). Less than the total is refused (`sale_short`): there is no bill to carry a balance.
+Each product is a `folio_lines` row without booking and each tender a `payments` row of kind `sale`; both
+carry the sale's entry id, so no table of its own is needed. Example: 2 Cola × 300 + 1 Fanta × 250 paid
+LKR 1 000 → `Dr Cash 1 000 / Cr Drinks 850 / Cr Tips 150` + `Dr Food & drink cost of sales 510 / Cr Inventory 510`.
+
+* Change afterwards (`correctSale`: quantities, a line left out, the payment): the whole sale entry is
+  reversed (`sale_reversal`, dated the sale's day), every line and payment gets a `voids` row, the stock
+  goes back (`restoreStock`), a given receipt gets a credit note, and the sale as it should be is booked
+  as a new sale on the same day; audit `correct_sale` with the old and new id. When the screen gives no
+  payment, the tip stays and the difference goes back in the sale's own money. 1 Cola less →
+  `Dr Drinks 850, Tips 150 / Cr Cash 1 000` (and stock back) + `Dr Cash 700 / Cr Drinks 550, Tips 150`.
+* Cancel (`cancelSale`): the reversal alone; nothing is left on any account, stock is full again; audit `cancel_sale`.
+* Both are refused in a closed period (`period_locked`). A single line of a sale cannot be voided on its own (`use_correct_sale`).
 
 ### 4. Ride / tour arranged — `addRide`
 * **Mode A – pass-through** (guest pays the driver): only our commission is recorded.
@@ -112,9 +134,15 @@ Any number of tenders (currency × method), each at **today's rate, editable**:
 A tender first settles charges in its own currency one-for-one, then other currencies by LKR value at
 the checkout rate. If a foreign-currency charge was booked at a different rate than the one it is paid
 at: `Dr/Cr FX loss/gain`. **Underpayment is never written off** – the remainder stays on Guest
-receivable and shows as balance due. Overpayment stays as a credit (change due / refund).
+receivable and shows as balance due. Overpayment stays as a credit (change due / refund), unless
+`overpaidAsTip` is set (the checkout screen does): then what is received above what is due is a tip,
+`Cr Tips` in LKR in the same entry. A bill of 9 000 paid 9 500 → `Dr Cash 9 500 / Cr Guest receivable 9 000 / Cr Tips 500`.
+Paid in two currencies, the tip is what is left after converting each tender at the payment rate.
 
 ### 8. Tip and service charge — `addTip`, `payOutTips`
+Two different tips. **Paid above the bill** (sale and checkout, see 3a and 7) is the owner's income:
+`Cr Tips` (4300), its own line in the month figures (`monthSummary().tips`) and the accountant report, not
+part of rooms or products. **Tip for staff** (the checkout's separate field):
 `Dr Cash / Cr Tips payable to staff` · `tip_in` — never revenue.
 Payout: `Dr Tips payable / Cr Cash` · `tip_payout`.
 Service charge (optional %): added to each charge as `Cr Service charge payable to staff`; payout
@@ -142,6 +170,9 @@ way at the product's estimated cost: Cola, 24 pieces, costs 180 → `Dr Inventor
 two sales → `Dr Food & drink cost of sales 360 / Cr Inventory 360`, 22 left worth 3 960. With an estimated
 cost of 0 only the quantity is recorded (no entry), and its sales cost 0 until stock is bought.
 Count lower than book: `Dr Stock shrinkage / Cr Inventory` at average cost (higher: the reverse).
+Stock is shown as **now / at last refill** (`stockAtLastRefill`, `stockFigure`): the quantity on hand and the
+quantity right after the most recent purchase or starting stock, summed from `stock_movements` in the order
+they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more → "29 / 29"; no refill yet → "17".
 
 ### 11. Owner money — `ownerDrawing`, `ownerContribution`
 `Dr Owner drawings / Cr Cash | Bank` · `owner_drawing` — **not an expense**, not in profit.
