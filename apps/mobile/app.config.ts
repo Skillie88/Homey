@@ -8,8 +8,8 @@ import type { ExpoConfig } from 'expo/config';
 const APP_NAME = 'Homesty';
 const ANDROID_PACKAGE = 'app.homesty';
 const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://www.homesty.app';
-const VERSION = '0.1.2';
-const VERSION_CODE = 3;
+const VERSION = '0.1.3';
+const VERSION_CODE = 4;
 /**
  * Where this build is handed out. "play" = Google Play, which updates the app itself and does not
  * allow an app to ask for the right to install packages; anything else = the APK from our website.
