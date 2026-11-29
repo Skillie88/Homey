@@ -157,5 +157,6 @@
   "ical_overlaps": "Another booking already has some of these nights.",
   "ical_reading": "Reading the calendar…",
   "ical_found": "Stays found: {{found}} · new: {{fresh}}",
-  "ical_found_none": "No coming stays in this calendar."
+  "ical_found_none": "No coming stays in this calendar.",
+  "all_products": "All products"
 }

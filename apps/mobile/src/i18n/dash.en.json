@@ -46,7 +46,7 @@
   "no_extras": "No extras sold this month.",
   "margin": "Left after cost",
   "margin_estimated": "Left after cost (estimated)",
-  "estimated_note": "Estimated = uses the cost per item you entered under Extras, not counted stock.",
+  "estimated_note": "Estimated = uses the cost per item you entered under Products and prices, not counted stock.",
   "channels": "Where bookings came from",
   "no_channels": "No stays this month.",
   "channel_detail": "{{revenue}} earned − {{commission}} commission",

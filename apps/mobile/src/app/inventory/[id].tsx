@@ -1,9 +1,9 @@
-import { BASE_CURRENCY, type PayMethod, countStock, defaultExtraName, listExtraItems, listInventory, purchaseStock, updateExtraItem, updateInventoryItem } from '@homey/core';
+import { BASE_CURRENCY, type PayMethod, countStock, defaultExtraName, linkStock, listAllExtraItems, listInventory, purchaseStock, updateInventoryItem } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { amountOf, Banner, Btn, Card, Chips, Empty, Field, Info, money, MoneyField, Row, Screen, Section, Stat, Txt } from '@/ui';
+import { amountOf, Banner, Btn, Card, Chips, Empty, Field, Info, ListItem, money, MoneyField, Row, Screen, Section, Stat } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 
 type How = PayMethod | 'later' | 'opening';
@@ -18,7 +18,8 @@ export default function InventoryItemScreen() {
   const run = useAction();
   const allowed = useCan('expenses');
   const item = useQuery((c) => listInventory(c).find((i) => i.id === id) ?? null, [id]);
-  const extras = useQuery((c) => listExtraItems(c).filter((e) => e.kind === 'simple'));
+  // Products that can take from stock: sold things, not rides or groups. Hidden ones keep their link.
+  const extras = useQuery((c) => listAllExtraItems(c).filter((e) => e.kind === 'simple' && e.is_group !== 1));
 
   const [qty, setQty] = useState('');
   const [total, setTotal] = useState('');
@@ -57,12 +58,10 @@ export default function InventoryItemScreen() {
   const link = (extraId: string) => {
     const stockQtyMilli = toMilli(perSale);
     if (extraId !== NONE && !(stockQtyMilli > 0)) return void notify(t('errors.invalid_quantity'));
-    run(() =>
-      ctx.db.tx(() => {
-        for (const e of extras) if (e.inventory_item_id === item.id && e.id !== extraId) updateExtraItem(ctx, e.id, { inventory_item_id: null });
-        if (extraId !== NONE) updateExtraItem(ctx, extraId, { inventory_item_id: item.id, stock_qty_milli: stockQtyMilli });
-      }),
-    );
+    run(() => {
+      if (extraId !== NONE) linkStock(ctx, extraId, item.id, stockQtyMilli);
+      else if (linked) linkStock(ctx, linked.id, null);
+    });
   };
 
   const saveLow = () => {
@@ -77,7 +76,7 @@ export default function InventoryItemScreen() {
     if (!(await confirm(t('money.archive_ask'), { danger: true, confirmLabel: t('money.archive_item') }))) return;
     const ok = run(() => {
       ctx.db.tx(() => {
-        for (const e of extras) if (e.inventory_item_id === item.id) updateExtraItem(ctx, e.id, { inventory_item_id: null });
+        for (const e of extras) if (e.inventory_item_id === item.id) linkStock(ctx, e.id, null);
         updateInventoryItem(ctx, item.id, { archived: 1 });
       });
       return true;
@@ -128,12 +127,21 @@ export default function InventoryItemScreen() {
       <Section title={t('money.link_title')}>
         <Card>
           <Info text={t('money.link_hint')} />
+          {linked ? (
+            <ListItem
+              testID="sold-as"
+              left="🏷"
+              title={t('money.sold_as', { name: defaultExtraName(linked.key, linked.name, lang) ?? linked.name })}
+              subtitle={linked.archived ? t('settings.hidden_title') : money(linked.price_minor, linked.currency)}
+              onPress={() => router.push(`/settings/product?id=${linked.id}`)}
+            />
+          ) : null}
           <Field testID="link-qty" label={`${t('money.link_qty')} (${item.unit})`} keyboardType="decimal-pad" value={linked ? qtyText(linked.stock_qty_milli) : perSale} onChangeText={setPerSale} editable={!linked} />
           <Chips
             testID="link-extra"
             value={linked?.id ?? NONE}
             onChange={link}
-            options={[{ value: NONE, label: t('money.link_none') }, ...extras.filter((e) => !e.inventory_item_id || e.inventory_item_id === item.id).map((e) => ({ value: e.id, label: defaultExtraName(e.key, e.name, lang) ?? e.name }))]}
+            options={[{ value: NONE, label: t('money.link_none') }, ...extras.filter((e) => !e.archived && (!e.inventory_item_id || e.inventory_item_id === item.id)).map((e) => ({ value: e.id, label: defaultExtraName(e.key, e.name, lang) ?? e.name }))]}
           />
         </Card>
       </Section>

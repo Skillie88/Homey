@@ -134,7 +134,7 @@
   "count_same": "The count is correct.",
   "count_diff": "Difference: {{qty}} ({{amount}})",
   "link_title": "Sold as",
-  "link_hint": "Choose the extra that uses this item. Each sale then takes it from stock.",
+  "link_hint": "Choose the product that uses this item. Each sale then takes it from stock.",
   "link_none": "Not linked",
   "link_qty": "Used per sale",
   "item_settings": "Item details",
@@ -145,5 +145,6 @@
   "cost_tax_hint": "Filled in from your tax percentage. Change it to what the bill says, or 0 if the bill has no tax.",
   "tax_inside": "tax {{amount}}",
   "save_tax": "Save tax",
-  "taxes_back": "Tax to get back"
+  "taxes_back": "Tax to get back",
+  "sold_as": "Sold as: {{name}}"
 }

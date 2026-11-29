@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   type StyleProp,
@@ -288,6 +289,18 @@ export function ListItem({
     </Pressable>
   ) : (
     <View testID={testID}>{body}</View>
+  );
+}
+
+/** A label on the left, a switch on the right: one decision per row. */
+export function SwitchRow({ label, value, onChange, testID }: { label: string; value: boolean; onChange(v: boolean): void; testID?: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: 48 }}>
+      <Txt bold style={{ flex: 1 }}>
+        {label}
+      </Txt>
+      <Switch testID={testID} accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.white} />
+    </View>
   );
 }
 

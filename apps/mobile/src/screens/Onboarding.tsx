@@ -93,7 +93,8 @@ export function Onboarding() {
     { name: '', rate: '9000', currency: 'LKR' },
     { name: '', rate: '9000', currency: 'LKR' },
   ]);
-  const [extras, setExtras] = useState(() => DEFAULT_EXTRAS.map((e) => ({ key: e.key, on: true, price: e.priceMinor > 0 ? String(e.priceMinor / 100) : '', kind: e.kind, icon: e.icon })));
+  // `stock`: "How many now?" for food and drink; empty = no stock is kept (yet).
+  const [extras, setExtras] = useState(() => DEFAULT_EXTRAS.map((e) => ({ key: e.key, on: true, price: e.priceMinor > 0 ? String(e.priceMinor / 100) : '', kind: e.kind, icon: e.icon, keepsStock: e.stock === true, stock: '' })));
   const [fixed, setFixed] = useState<Record<string, string>>({});
   const [rates, setRates] = useState<Record<string, string>>({ USD: '300', EUR: '330' });
   const [preferred, setPreferred] = useState('LKR');
@@ -146,6 +147,11 @@ export function Onboarding() {
    * "Finish setting up"; with `calendarOf` the Platform calendars open right away on that platform.
    */
   const finish = (calendarOf?: string, wantsWebsite = website) => {
+    const stockMilli = (text: string): number | null => (text.trim() ? Math.round(Number(text.trim().replace(',', '.')) * 1000) : null);
+    if (extras.some((e) => e.on && e.keepsStock && stockMilli(e.stock) !== null && !(stockMilli(e.stock)! >= 0))) {
+      setStep('extras');
+      return void notify(t('errors.invalid_quantity'));
+    }
     const problem = taxProblem();
     if (problem) {
       setStep('tax');
@@ -169,7 +175,8 @@ export function Onboarding() {
         seedExtras(
           ctx,
           names,
-          extras.filter((e) => e.on).map((e) => ({ key: e.key, priceMinor: parseAmount(e.price || '0', 'LKR') ?? 0 })),
+          extras.filter((e) => e.on).map((e) => ({ key: e.key, priceMinor: parseAmount(e.price || '0', 'LKR') ?? 0, stockMilli: e.keepsStock ? stockMilli(e.stock) : null })),
+          { stockUnit: t('money.unit_default') },
         );
         for (const key of FIXED) {
           const amount = parseAmount(fixed[key] ?? '', 'LKR');
@@ -471,7 +478,8 @@ export function Onboarding() {
             <Info text={t('setup.extras_hint')} />
             <Card>
               {extras.map((e, i) => (
-                <View key={e.key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52 }}>
+                <View key={e.key}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52 }}>
                   <Pressable onPress={() => setExtras(extras.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 }}>
                     <View style={{ width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: colors.primary, backgroundColor: e.on ? colors.primary : colors.card, alignItems: 'center', justifyContent: 'center' }}>
                       {e.on ? <Txt color={colors.white} bold variant="small">✓</Txt> : null}
@@ -484,6 +492,17 @@ export function Onboarding() {
                       <MoneyField label="" currency="" placeholder="LKR" value={e.price} onChangeText={(v) => setExtras(extras.map((x, j) => (j === i ? { ...x, price: v } : x)))} />
                     </View>
                   ) : null}
+                </View>
+                {e.on && e.keepsStock ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: 34 }}>
+                    <Txt variant="small" style={{ flex: 1 }}>
+                      📦 {t('setup.stock_now')}
+                    </Txt>
+                    <View style={{ width: 110 }}>
+                      <Field testID={`setup-stock-${e.key}`} label="" keyboardType="number-pad" placeholder="—" value={e.stock} onChangeText={(v) => setExtras(extras.map((x, j) => (j === i ? { ...x, stock: v } : x)))} />
+                    </View>
+                  </View>
+                ) : null}
                 </View>
               ))}
             </Card>

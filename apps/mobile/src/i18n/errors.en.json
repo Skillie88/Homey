@@ -55,5 +55,11 @@
   "block_not_found": "This stay is no longer in the platform's calendar.",
   "tax_too_large": "The tax must be smaller than the amount.",
   "input_tax_off": "Tax on purchases is switched off. Switch it on under More → Taxes.",
-  "guest_tax_off": "First switch on the tax you charge to guests."
+  "guest_tax_off": "First switch on the tax you charge to guests.",
+  "group_in_group": "A group cannot be put in another group.",
+  "not_a_group": "Choose a group from the list.",
+  "group_not_sold": "Tap the group, then the product.",
+  "no_stock_for_this": "Stock is kept only for things you sell.",
+  "already_linked": "This product already takes from stock.",
+  "stock_not_found": "Stock item not found."
 }

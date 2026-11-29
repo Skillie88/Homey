@@ -18,8 +18,8 @@
   "room_default": "Room {{n}}",
   "rate_per_night": "Price per night",
   "add_room": "Add another room",
-  "extras_title": "Extras you sell",
-  "extras_hint": "Untick what you do not offer. Prices can be changed any time.",
+  "extras_title": "Products you sell",
+  "extras_hint": "Untick what you do not offer. Prices can be changed any time. For food and drinks, fill in how many you have now and the app keeps the stock. Leave it empty if you do not want that.",
   "fixed_title": "Costs you pay every month",
   "fixed_hint": "Leave empty if you do not have this cost. Each month the app prepares these for you to confirm.",
   "tax_title": "Do you charge tax to your guests?",
@@ -62,5 +62,6 @@
   "bookings_text": "Then the nights booked on the platform show up in your calendar here.",
   "bookings_hint": "Homesty reads the platform's calendar every hour while the app is open. A calendar has dates only: no guest names, no prices. Each stay becomes a booking at the room's rate, for a guest named after the platform. You can change the name and the price in the booking. Each room has its own link; the next screen shows where to find it.",
   "bookings_connect": "Connect {{channel}} calendar",
-  "bookings_later": "Later"
+  "bookings_later": "Later",
+  "stock_now": "How many now?"
 }
