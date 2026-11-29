@@ -39,7 +39,7 @@ export default function ProfitScreen() {
               {r.extrasCost !== 0 ? <Line label={`− ${t('dash.p_extras_cost')}`} value={money(r.extrasCost)} /> : null}
               {r.utilities !== 0 ? <Line label={`− ${t('dash.p_utilities')}`} value={whole(r.utilities)} /> : null}
               <Divider />
-              <Line bold label={`= ${t('dash.p_contribution')}`} value={money(r.contribution)} />
+              <Line bold label={`= ${t('dash.p_contribution')}`} value={r.utilities !== 0 ? whole(r.contribution) : money(r.contribution)} />
               <Line label={`− ${t('dash.p_fixed_share')}`} value={whole(r.fixedShare)} />
               <Divider />
               <Line bold label={`= ${t('dash.p_profit')}`} value={whole(r.profit)} tone={r.profit < 0 ? 'danger' : 'ok'} />
