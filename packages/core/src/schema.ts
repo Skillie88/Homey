@@ -20,7 +20,7 @@ export interface TableDef {
   unique?: string[][];
 }
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const t = (name: string, kind: TableKind, cols: Record<string, ColType>, extra: Partial<TableDef> = {}): TableDef => ({
   name,
@@ -47,6 +47,14 @@ export const TABLES: TableDef[] = [
     created_at: 'text',
     /** 1 = the tax on purchases is taken off what is owed (booked to "tax to reclaim"). Null or 0 = off. Schema 2. */
     input_tax: 'int?',
+    /** Electricity contract: fixed price per month in LKR minor units. Null = none. Schema 4. */
+    elec_fixed_minor: 'int?',
+    /** Electricity contract: price per kWh in LKR minor units. Null = none. Schema 4. */
+    elec_unit_minor: 'int?',
+    /** Water contract: fixed price per month in LKR minor units. Null = none. Schema 4. */
+    water_fixed_minor: 'int?',
+    /** Water contract: price per unit (m³) in LKR minor units. Null = none. Schema 4. */
+    water_unit_minor: 'int?',
   }),
   t('taxes', 'M', {
     name: 'text',
@@ -172,6 +180,10 @@ export const TABLES: TableDef[] = [
       stay_rev: 'int',
       notes: 'text?',
       created_at: 'text',
+      /** Electricity this stay used, in thousandths of a kWh. Null = not entered. Schema 4. */
+      elec_used_milli: 'int?',
+      /** Water this stay used, in thousandths of a unit (m³). Null = not entered. Schema 4. */
+      water_used_milli: 'int?',
     },
     { indexes: [['room_id', 'check_in'], ['status'], ['guest_id']] },
   ),
@@ -368,6 +380,17 @@ export const TABLES: TableDef[] = [
 export const MIGRATIONS: Array<{ version: number; addColumns: Array<[table: string, column: string]> }> = [
   { version: 2, addColumns: [['property', 'input_tax'], ['expenses', 'tax_minor']] },
   { version: 3, addColumns: [['extra_items', 'parent_id'], ['extra_items', 'is_group']] },
+  {
+    version: 4,
+    addColumns: [
+      ['property', 'elec_fixed_minor'],
+      ['property', 'elec_unit_minor'],
+      ['property', 'water_fixed_minor'],
+      ['property', 'water_unit_minor'],
+      ['bookings', 'elec_used_milli'],
+      ['bookings', 'water_used_milli'],
+    ],
+  },
 ];
 
 export const TABLE_BY_NAME: Record<string, TableDef> = Object.fromEntries(TABLES.map((d) => [d.name, d]));

@@ -17,6 +17,7 @@ export * from './events/expenses';
 export * from './events/cash';
 export * from './receipts';
 export * from './reports';
+export * from './utilities';
 export * from './forecast';
 export * from './demo';
 export * from './sites';

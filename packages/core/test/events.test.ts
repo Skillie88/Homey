@@ -623,9 +623,10 @@ describe('dashboard', () => {
 
     const profit = bookingProfit(w.ctx, '2026-12');
     const pd = profit.find((p) => p.bookingId === direct)!;
-    expect(pd).toMatchObject({ nights: 3, revenue: 3_060_000, commission: 0, extrasCost: 32_000 + 120_000, contribution: 2_908_000, fixedShare: 3_000_000, profit: -92_000 });
+    // The electricity bill of 6 000 is spread by nights: 3 000 for each stay (utilities.ts).
+    expect(pd).toMatchObject({ nights: 3, revenue: 3_060_000, commission: 0, extrasCost: 32_000 + 120_000, utilities: 300_000, contribution: 2_608_000, fixedShare: 3_000_000, profit: -392_000 });
     const po = profit.find((p) => p.bookingId === ota)!;
-    expect(po).toMatchObject({ revenue: 2_700_000, commission: 405_000, contribution: 2_295_000, fixedShare: 3_000_000 });
+    expect(po).toMatchObject({ revenue: 2_700_000, commission: 405_000, utilities: 300_000, contribution: 1_995_000, fixedShare: 3_000_000 });
 
     expect(d.previous.earned).toBe(0);
     expect(dashboard(w.ctx, '2027-12').lastYear.earned).toBe(5_760_000);

@@ -251,7 +251,7 @@ describe('local database from schema version 2', () => {
 
     w.db.migrate();
     expect(w.db.getMeta('schema_version')).toBe(String(SCHEMA_VERSION));
-    expect(SCHEMA_VERSION).toBe(3);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(3);
     const cols = w.db.all<{ name: string }>('PRAGMA table_info(extra_items)').map((c) => c.name);
     expect(cols).toEqual(expect.arrayContaining(['parent_id', 'is_group']));
     expect(w.db.all('SELECT DISTINCT parent_id, is_group FROM extra_items')).toEqual([{ parent_id: null, is_group: null }]);

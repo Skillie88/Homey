@@ -172,6 +172,11 @@ export interface PropertyRow {
   passport_retention_days: number;
   /** 1 = tax on purchases is taken off (see `setInputTax`). Null on databases from before schema 2. */
   input_tax: number | null;
+  /** Electricity and water contracts (see `setUtilityContract`). Null = none, also on databases from before schema 4. */
+  elec_fixed_minor: number | null;
+  elec_unit_minor: number | null;
+  water_fixed_minor: number | null;
+  water_unit_minor: number | null;
 }
 
 export function getProperty(ctx: Ctx): PropertyRow {

@@ -4,6 +4,7 @@ import { type MonthStr, addDays, addMonths, diffDays, minDate, monthEnd, monthOf
 import { type MoneyBalance, moneyBalances } from './events/cash';
 import { HELD_CATEGORIES, PAID_CATEGORIES, RECEIVED_CATEGORIES } from './ledger';
 import { mulDiv, toBase } from './money';
+import { utilityAccounts, utilityShares } from './utilities';
 
 /** Negate without producing -0. */
 const neg = (n: number): number => (n === 0 ? 0 : -n);
@@ -580,6 +581,8 @@ export interface BookingProfit {
   commission: number;
   /** Cost of extras booked in the ledger plus estimated cost of extras without stock link. */
   extrasCost: number;
+  /** Electricity and water, divided over the stays by the rule in utilities.ts. */
+  utilities: number;
   contribution: number;
   fixedShare: number;
   profit: number;
@@ -587,8 +590,8 @@ export interface BookingProfit {
 
 /**
  * Profit per booking for a month:
- * revenue − direct variable costs (commission, cost of extras) = contribution;
- * contribution − (month's fixed costs ÷ nights sold × this booking's nights) = profit.
+ * revenue − direct variable costs (commission, cost of extras, electricity and water) = contribution;
+ * contribution − (month's other fixed costs ÷ nights sold × this booking's nights) = profit.
  */
 export function bookingProfit(ctx: Ctx, month: MonthStr): BookingProfit[] {
   return stayProfit(ctx, monthStart(month), monthOf(ctx.today()) === month ? ctx.today() : monthEnd(month));
@@ -625,14 +628,19 @@ function stayProfit(ctx: Ctx, from: string, to: string): StayProfit[] {
     [ctx.propertyId, from, to],
   );
   const totalNights = nights.reduce((s, n) => s + n.n, 0);
-  const fixed = profitAndLoss(ctx, from, to).fixedCosts;
+  // Electricity and water have their own rule (utilities.ts), also when marked as a fixed cost.
+  const utilityIds = utilityAccounts(ctx);
+  const fixed = profitAndLoss(ctx, from, to).expenses.filter((e) => e.behavior === 'fixed' && !utilityIds.includes(e.accountId)).reduce((s, e) => s + e.amount, 0);
+  const shares = utilityShares(ctx, from, to);
   return rows
     .map((r) => {
       const n = nights.find((x) => x.bookingId === r.bookingId)?.n ?? 0;
       const extrasCost = r.direct + Math.round(estimated.find((x) => x.bookingId === r.bookingId)?.est ?? 0);
-      const contribution = r.revenue - r.commission - extrasCost;
+      const share = shares.get(r.bookingId);
+      const utilities = share ? share.electricity + share.water : 0;
+      const contribution = r.revenue - r.commission - extrasCost - utilities;
       const fixedShare = totalNights > 0 ? mulDiv(fixed, n, totalNights) : 0;
-      return { bookingId: r.bookingId, guestId: r.guestId, roomId: r.roomId, guestName: r.guestName, roomName: r.roomName, channelName: r.channelName, checkIn: r.checkIn, checkOut: r.checkOut, nights: n, revenue: r.revenue, commission: r.commission, extrasCost, contribution, fixedShare, profit: contribution - fixedShare };
+      return { bookingId: r.bookingId, guestId: r.guestId, roomId: r.roomId, guestName: r.guestName, roomName: r.roomName, channelName: r.channelName, checkIn: r.checkIn, checkOut: r.checkOut, nights: n, revenue: r.revenue, commission: r.commission, extrasCost, utilities, contribution, fixedShare, profit: contribution - fixedShare };
     })
     .filter((r) => r.revenue !== 0 || r.commission !== 0 || r.nights !== 0)
     .sort((a, b) => b.profit - a.profit);
@@ -666,8 +674,8 @@ export interface ProfitReport {
 
 /**
  * Profit over any stretch of days, split one way:
- *  - guest / room: what the stays brought in, minus commission, the cost of their extras and their
- *    share of the fixed costs (by nights);
+ *  - guest / room: what the stays brought in, minus commission, the cost of their extras, their part of
+ *    electricity and water (utilities.ts) and their share of the other fixed costs (by nights);
  *  - extra: what each extra sold for, minus what it cost;
  *  - month: everything earned minus every cost booked in that month.
  * Days after today are left out: a night that is booked but not yet slept has not been earned.
@@ -683,7 +691,7 @@ export function profitBy(ctx: Ctx, from: string, to: string, by: ProfitDimension
         const row = grouped.get(id) ?? { id, label: by === 'guest' ? s.guestName : s.roomName, count: 0, revenue: 0, costs: 0, profit: 0 };
         row.count += s.nights;
         row.revenue += s.revenue;
-        row.costs += s.commission + s.extrasCost + s.fixedShare;
+        row.costs += s.commission + s.extrasCost + s.utilities + s.fixedShare;
         row.profit += s.profit;
         grouped.set(id, row);
       }

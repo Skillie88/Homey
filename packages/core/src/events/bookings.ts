@@ -199,6 +199,9 @@ export interface BookingRow {
   stay_rev: number;
   notes: string | null;
   created_at: string;
+  /** Electricity and water this stay used, in thousandths of a unit (see `setStayUsage`). Null = not entered. */
+  elec_used_milli: number | null;
+  water_used_milli: number | null;
 }
 
 export interface BookingView extends BookingRow {
