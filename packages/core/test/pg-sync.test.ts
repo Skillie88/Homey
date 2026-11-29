@@ -779,7 +779,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     old(K, 2);
     old(G, 31);
     old(G, 29);
-    const due = () => asService('select * from public.backup_candidates()').split('\n').filter((p) => [G, H, K, N].includes(p));
+    const due = () => asService('select * from public.backup_candidates()').split('\n').filter((p) => ([G, H, K, N] as string[]).includes(p));
     expect(due()).toEqual([N, G, H, K]); // never backed up first, then the oldest last backup: 29, 5, 2 days ago
     const taken = JSON.parse(asService(`select public.take_backup(${lit(G)}, ${lit(`backups/${G}/today.json.gz`)}, 2048)`));
     expect(taken.expired_paths).toEqual([path(G, 31)]);
