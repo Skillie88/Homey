@@ -128,6 +128,21 @@ function expectSameFigures(old: Facts, now: Facts): void {
   }
 }
 
+/**
+ * The cost of extras in the profit figures. Since commit 2f9e3a6 (schema 3) the estimated cost of an
+ * extra counts per sale that took nothing from stock, no longer by whether the product is linked to
+ * stock today. Not the per-guest exception for electricity and water: reported for a decision.
+ */
+function expectSameExtrasCost(old: Facts, now: Facts): void {
+  for (const m of old.months) {
+    expect.soft(now.extrasPerformance[m], `extrasPerformance ${m}`).toMatchObject(old.extrasPerformance[m] as object);
+    const cost = (rows: unknown) => Object.fromEntries((rows as Array<Record<string, unknown>>).map((r) => [String(r.bookingId), r.extrasCost]));
+    expect.soft(cost(now.bookingProfit[m]), `bookingProfit ${m} extrasCost`).toEqual(cost(old.bookingProfit[m]));
+  }
+  expect.soft((now.dashboard as Record<string, unknown>).extras, 'dashboard extras').toMatchObject((old.dashboard as Record<string, object>).extras);
+  expect.soft((now.profitBy as Record<string, unknown>).extra, 'profitBy extra').toMatchObject((old.profitBy as Record<string, object>).extra);
+}
+
 describe.each(RELEASED)('upgrade from %s', (version) => {
   const old = facts(version);
 
@@ -178,6 +193,13 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
     expect(property).toMatchObject(old.property);
     for (const c of Object.keys(property).filter((k) => !(k in old.property))) expect(property[c], `property.${c}`).toBeNull();
     expect(now.meta.filter((r) => r.key !== 'schema_version')).toEqual(old.meta.filter((r) => r.key !== 'schema_version'));
+  });
+
+  it('shows the same cost of extras after the update', () => {
+    const db = released(version);
+    db.migrate();
+    const now = asStored(computeFacts(api, session(db, { now: new Date(FIXTURE_NOW) }), 'current'));
+    expectSameExtrasCost(old, now);
   });
 
   it('opening it a second time changes nothing', () => {
