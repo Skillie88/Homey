@@ -29,19 +29,22 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   const wait = (t) => page.locator(id(t)).last().waitFor({ state: 'visible', timeout: 30_000 });
 
   // ---- onboarding
+  // No language question: the browser's language (English here) is used, the button at the top changes it.
   await page.goto(BASE);
-  await wait('lang-continue');
-  await click('lang-continue');
+  await wait('notice-ack');
   await click('notice-ack');
   await click('notice-continue');
   await fill('property-name', 'Palm Rest');
   await click('wizard-next');
-  await click('wizard-next');
-  await click('wizard-next');
+  await click('wizard-next'); // rooms (in rupees, so no exchange rates are asked)
   await click('wizard-next'); // platforms: Booking.com, Airbnb and Agoda stay on
-  await click('wizard-next'); // cash
-  await click('wizard-later'); // "Bring in your bookings": not now
+  await click('wizard-next'); // extras
+  assert.equal(await text('setup-step'), 'Step 5 of 6');
+  await click('wizard-next'); // tax: "No" is the answer unless the owner changes it
+  assert.equal(await text('setup-step'), 'Step 6 of 6'); // no website step: this build has no server
+  await click('wizard-later'); // "Connect your rooms with the calendar of your booking platforms": not now
   await wait('new-booking');
+  assert.equal(await page.locator(id('setup-todo')).count(), 0, 'nothing was chosen to do later');
 
   /** Back out of whatever screen is open until the tab bar is showing. */
   async function home() {

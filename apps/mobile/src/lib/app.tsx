@@ -26,7 +26,7 @@ import { getSession, runSync, webAccount } from '@/lib/cloudSession';
 import { connectProperty, joinFromAccount } from '@/lib/join';
 import { syncRates } from '@/lib/rates';
 import { openDatabase, random } from '@/platform/database';
-import { demoLanguage, demoRequest, goToSignIn, isDemo } from '@/platform/demo';
+import { demoLanguage, demoRequest, deviceLanguage, goToSignIn, isDemo } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
 import { notify } from '@/ui/dialogs';
 
@@ -87,7 +87,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!session && account) session = await joinFromAccount(database, host);
       // Opened from the website in a language: the app goes on in that language, also in the
       // set-up screens. In the demo the example guesthouse itself follows as well.
-      const asked = demoLanguage();
+      // Not set up yet and no language chosen: the set-up starts in the language of the phone or
+      // the browser when that is English, Sinhala or Tamil, else in English. No question about it.
+      const asked = demoLanguage() ?? (!session && database.getMeta('ui_language') === null ? deviceLanguage() : null);
       if (asked && asked !== getUiLanguage(database)) {
         setUiLanguage(database, asked);
         if (session && isDemo) relabelDemo(session, asked);

@@ -1,12 +1,12 @@
-import { BACKUP_REMINDER_DAYS, type TodayBooking, backupAgeDays, listIcalFeeds, todayOverview } from '@homey/core';
+import { BACKUP_REMINDER_DAYS, type TodayBooking, backupAgeDays, listChannels, listIcalFeeds, todayOverview } from '@homey/core';
 import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { useApp, useCan, useQuery, useT } from '@/lib/app';
 import { hasPin } from '@/platform/security';
-import { AFTER_SETUP } from '@/screens/Onboarding';
-import { Banner, Btn, Card, Divider, Empty, ListItem, Screen, Section, money } from '@/ui';
+import { dismissSetupTodo, openTodos, takeOpenNow, todoHref } from '@/lib/setupTodo';
+import { Banner, Btn, Card, Divider, Empty, ListItem, Screen, Section, Txt, money } from '@/ui';
 
 export default function TodayScreen() {
   const t = useT();
@@ -16,6 +16,14 @@ export default function TodayScreen() {
   // Platforms are in use but no calendar is linked yet: offer it once (tapping it also puts it away).
   const { db } = useApp();
   const canSet = useCan('settings');
+  const canSite = useCan('website');
+  // "Finish setting up": what the owner said yes to in the set-up and has not done yet.
+  const todos = useQuery((ctx) => {
+    const names = Object.fromEntries(listChannels(ctx).map((c) => [c.key, c.name]));
+    return openTodos(ctx)
+      .filter((i) => (i === 'website' ? canSite : canSet))
+      .map((i) => ({ id: i, label: i === 'website' ? t('today.finish_website') : t('setup.bookings_connect', { channel: names[i.slice('calendar:'.length)] ?? '' }) }));
+  }, [t, canSite, canSet]);
   const linkCalendars = useQuery((ctx) => ctx.db.getMeta('calendar_offer_seen') !== '1' && listIcalFeeds(ctx).length === 0 && ctx.db.scalar<number>("SELECT COUNT(*) FROM channels WHERE property_id = ? AND kind = 'ota' AND archived = 0", [ctx.propertyId], 0) > 0);
   const openCalendars = () => {
     db?.tx(() => db.setMeta('calendar_offer_seen', '1'));
@@ -25,12 +33,10 @@ export default function TodayScreen() {
   useFocusEffect(
     useCallback(() => {
       void hasPin().then(setPinSet);
-      // The owner chose "Connect … calendar" at the end of the set-up: open that screen once.
-      const next = db?.getMeta(AFTER_SETUP);
-      if (db && next) {
-        db.tx(() => db.setMeta(AFTER_SETUP, null));
-        router.push(next as Href);
-      }
+      // The owner chose "Connect … calendar" at the end of the set-up: open that screen once. The
+      // rest stays on the "Finish setting up" card.
+      const next = db ? takeOpenNow(db) : null;
+      if (next) router.push(todoHref(next) as Href);
     }, [db]),
   );
   const open = (b: TodayBooking) => router.push(`/booking/${b.id}`);
@@ -71,6 +77,15 @@ export default function TodayScreen() {
           </View>
         ) : null
       }>
+      {todos.length > 0 ? (
+        <Card testID="setup-todo">
+          <Txt bold>{t('today.finish_title')}</Txt>
+          {todos.map((x) => (
+            <Btn key={x.id} small kind="secondary" testID={`todo-${x.id.replace(':', '-')}`} label={x.label} onPress={() => router.push(todoHref(x.id) as Href)} />
+          ))}
+          <Btn small kind="ghost" testID="todo-hide" label={t('today.finish_hide')} onPress={() => db && dismissSetupTodo(db)} />
+        </Card>
+      ) : null}
       {attention.length > 0 ? <Section title={t('today.attention')}>{attention}</Section> : null}
       {list(t('today.arrivals'), o.arrivals, (b) => (b.check_in < o.date ? t('today.late_arrival', { date: b.check_in }) : t('today.stays', { from: b.check_in, to: b.check_out })))}
       {list(t('today.departures'), o.departures, (b) => t('today.leaves', { date: b.check_out }))}

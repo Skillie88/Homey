@@ -66,6 +66,24 @@ export function demoLanguage(): Lang | null {
   }
 }
 
+/**
+ * The browser's language when the app speaks it (English, Sinhala or Tamil), else null: the first
+ * of the visitor's languages, as the browser lists them, that is one of the three.
+ */
+export function deviceLanguage(): Lang | null {
+  try {
+    const nav = globalThis.navigator as { languages?: readonly string[]; language?: string } | undefined;
+    const tags = [...(nav?.languages ?? []), nav?.language ?? ''];
+    for (const tag of tags) {
+      const base = tag.toLowerCase().split(/[-_]/)[0];
+      if (LANGS.includes(base as Lang)) return base as Lang;
+    }
+  } catch {
+    /* no navigator */
+  }
+  return null;
+}
+
 /** Back to the website's home page, in the language the app is showing. */
 export function demoHome(lang: Lang): void {
   globalThis.location?.assign(`/${lang}`);
