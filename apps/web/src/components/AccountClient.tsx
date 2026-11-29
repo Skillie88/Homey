@@ -112,7 +112,9 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
   const deleteData = async (p: PropertyView) => {
     if (!client || confirmText[p.id]?.trim() !== p.name) return;
     setBusy(true);
-    const { error } = await client.rpc('delete_my_data', { p_property_id: p.id });
+    // Through the delete-my-data function, not the database call alone: only the function also
+    // removes the files (backups and the photos of the guesthouse's website).
+    const { error } = await client.functions.invoke('delete-my-data', { body: { property_id: p.id } });
     setBusy(false);
     if (error) return setMessage({ tone: 'danger', text: t.error });
     setMessage({ tone: 'ok', text: t.delete_done });
