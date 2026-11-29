@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type PayMethod, countStock, defaultExtraName, linkStock, listAllExtraItems, listInventory, purchaseStock, updateInventoryItem } from '@homey/core';
+import { BASE_CURRENCY, type PayMethod, countStock, defaultExtraName, linkStock, listAllExtraItems, listInventory, purchaseStock, stockFigure, updateInventoryItem } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
@@ -90,9 +90,10 @@ export default function InventoryItemScreen() {
       {item.low ? <Banner tone="danger" text={`⚠ ${t('money.low')}`} /> : null}
       <Card testID="stock-level">
         <Row>
-          <Stat testID="stock-qty" label={t('money.on_hand')} value={`${qtyText(item.qtyMilli)} ${item.unit}`} tone={item.low ? 'danger' : undefined} />
+          <Stat testID="stock-qty" label={t('money.on_hand')} value={`${stockFigure(item)} ${item.unit}`} tone={item.low ? 'danger' : undefined} />
           <Stat label={t('money.stock_value')} value={money(item.valueMinor)} sub={`${t('money.avg_cost')}: ${money(item.avgCostMinor)}`} />
         </Row>
+        {item.refillMilli !== null ? <Info text={t('money.stock_two_hint')} /> : null}
       </Card>
 
       <Section title={t('money.buy_title')}>

@@ -61,5 +61,9 @@
   "group_not_sold": "Tap the group, then the product.",
   "no_stock_for_this": "Stock is kept only for things you sell.",
   "already_linked": "This product already takes from stock.",
-  "stock_not_found": "Stock item not found."
+  "stock_not_found": "Stock item not found.",
+  "sale_short": "The money received is less than the total. A walk-in pays everything now.",
+  "empty_basket": "Add at least one product.",
+  "use_correct_sale": "Change this sale from the list of today's sales.",
+  "sale_not_found": "This sale was not found."
 }

@@ -1,12 +1,10 @@
-import { type ExtraItemRow, defaultExtraName, listAllExtraItems, listInventory } from '@homey/core';
+import { type ExtraItemRow, defaultExtraName, listAllExtraItems, listInventory, stockFigure } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { View } from 'react-native';
 
 import { useApp, useCan, useQuery } from '@/lib/app';
 import { Btn, Card, Divider, Empty, Info, ListItem, money, Screen, Section, Txt } from '@/ui';
 import { icon, space } from '@/ui/theme';
-
-const qtyText = (milli: number): string => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
 
 /** "Products and prices": every product and group, each opens to be changed; hidden ones can be shown again. */
 export default function ProductsSettings() {
@@ -27,7 +25,7 @@ export default function ProductsSettings() {
     if (x.is_group === 1) return t('settings.group_count', { n: productsOf(x.id).length });
     if (x.kind === 'ride') return t(`settings.ride_${x.ride_mode ?? 'pass_through'}`);
     const s = x.inventory_item_id ? stock.find((i) => i.id === x.inventory_item_id) : null;
-    return s ? `📦 ${t('settings.stock_left', { qty: `${qtyText(s.qtyMilli)} ${s.unit}` })}` : null;
+    return s ? `📦 ${t('settings.stock_left', { qty: `${stockFigure(s)} ${s.unit}` })}` : null;
   };
   const row = (x: ExtraItemRow, i: number, indent = false) => (
     <View key={x.id} style={indent ? { marginLeft: space.lg } : undefined}>

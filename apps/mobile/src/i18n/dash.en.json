@@ -3,7 +3,7 @@
   "so_far": "Figures up to {{date}}",
   "empty_month": "Nothing recorded for this month yet.",
   "earned": "Earned",
-  "earned_hint": "For nights stayed and extras sold this month",
+  "earned_hint": "For nights stayed, extras sold and tips this month",
   "received": "Received",
   "received_hint": "Money that actually came in this month",
   "upcoming": "Already booked for the rest of this month: {{amount}}",
@@ -209,5 +209,6 @@
   "tax_to_pay": "Tax to pay",
   "tax_to_get_back": "Tax to get back",
   "tax_hint": "For these days: the tax on what guests were charged, less the tax inside your costs. The app keeps these figures. It does not file your tax.",
-  "ev_expense_tax_change": "Tax on a cost corrected"
+  "ev_expense_tax_change": "Tax on a cost corrected",
+  "tips": "Tips"
 }

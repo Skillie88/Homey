@@ -4,8 +4,6 @@ import {
   LANGS,
   LANG_LABEL,
   type Lang,
-  type PayMethod,
-  type Tender,
   addDiscount,
   checkOut,
   clearCheckoutDraft,
@@ -19,21 +17,18 @@ import {
   rateToDecimal,
   saveCheckoutDraft,
   takePayment,
-  toBase,
 } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
-import { Banner, Btn, Card, Chips, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
+import { Banner, Btn, Card, Chips, Field, Info, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
-import { colors, space } from '@/ui/theme';
+import { FOREIGN, type TenderDraft, Tenders, emptyTender, paidOf, realTenders, tenderValue } from '@/ui/Tenders';
+import { colors } from '@/ui/theme';
 
-const FOREIGN = ['USD', 'EUR'];
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
-const METHODS: PayMethod[] = ['cash', 'card', 'bank'];
-type TenderDraft = CheckoutDraft['tenders'][number];
 
 export default function CheckoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,7 +42,7 @@ export default function CheckoutScreen() {
 
   // The draft lives in the database, so a language switch, a phone call or an app kill loses nothing.
   const saved = useMemo(() => loadCheckoutDraft(ctx.db, id), [ctx, id]);
-  const [tenders, setTenders] = useState<TenderDraft[]>(saved?.tenders ?? [{ amount: '', currency: BASE_CURRENCY, method: 'cash' }]);
+  const [tenders, setTenders] = useState<TenderDraft[]>(saved?.tenders ?? [emptyTender()]);
   const [rates, setRates] = useState<Record<string, string>>(
     saved?.rates ?? Object.fromEntries(FOREIGN.map((c) => [c, String(rateToDecimal(getRate(ctx, c) ?? (b.currency === c ? b.fx_rate_e6 : 0)) || '')])),
   );
@@ -56,7 +51,6 @@ export default function CheckoutScreen() {
   const [discount, setDiscount] = useState(saved?.discount ?? '');
   const [discountReason, setDiscountReason] = useState(saved?.discountReason ?? '');
   const [receiptLanguage, setReceiptLanguage] = useState<Lang>(saved?.receiptLanguage ?? guestLang ?? propertyLang);
-  const [giveChange, setGiveChange] = useState(true);
   const done = useRef(false);
 
   useEffect(() => {
@@ -82,30 +76,16 @@ export default function CheckoutScreen() {
     }
     return out;
   }, [rates]);
-  const value = (minor: number, currency: string) => (currency === BASE_CURRENCY ? minor : ratesE6[currency] ? toBase(minor, currency, ratesE6[currency]) : 0);
-
   const discountMinor = amountOf(discount || '0', b.currency) ?? 0;
-  const due = dueInBase(folio, ratesE6) - value(discountMinor, b.currency);
-  const paid = tenders.reduce((s, x) => s + value(amountOf(x.amount || '0', x.currency) ?? 0, x.currency), 0);
+  const due = dueInBase(folio, ratesE6) - tenderValue(discountMinor, b.currency, ratesE6);
+  const paid = paidOf(tenders, ratesE6);
   const remaining = due - paid;
-  const over = remaining < 0 ? -remaining : 0;
+  // Paid above what is due: a tip, the owner's income (not a credit, no change handed back).
+  const tipOver = paid > 0 ? Math.max(0, paid - Math.max(due, 0)) : 0;
   const missingRate = [...folio.balances.map((x) => x.currency), ...tenders.filter((x) => x.amount).map((x) => x.currency)].find((c) => c !== BASE_CURRENCY && !ratesE6[c]);
 
-  const setTender = (i: number, patch: Partial<TenderDraft>) =>
-    setTenders(tenders.map((x, j) => (j === i ? { ...x, ...patch, method: (patch.currency ?? x.currency) === BASE_CURRENCY ? (patch.method ?? x.method) : 'cash' } : x)));
-
-  const fillRest = (currency: string) => {
-    if (remaining <= 0 || (currency !== BASE_CURRENCY && !ratesE6[currency])) return;
-    const minor = currency === BASE_CURRENCY ? remaining : fromBase(remaining, currency, ratesE6[currency]);
-    const empty = tenders.findIndex((x) => !x.amount);
-    const row: TenderDraft = { amount: String(minor / 100), currency, method: 'cash' };
-    setTenders(empty >= 0 ? tenders.map((x, j) => (j === empty ? row : x)) : [...tenders, row]);
-  };
-
   const submit = async () => {
-    const real: Tender[] = tenders
-      .map((x) => ({ amountMinor: amountOf(x.amount || '0', x.currency) ?? 0, currency: x.currency, method: x.method }))
-      .filter((x) => x.amountMinor > 0);
+    const real = realTenders(tenders);
     if (remaining > 0 && !(await confirm(t('booking.confirm_short', { amount: money(remaining) }), { danger: true, confirmLabel: t('booking.confirm_payment') }))) return;
     const tipMinor = amountOf(tip || '0', tipCurrency) ?? 0;
     const receipt = act(() =>
@@ -116,7 +96,7 @@ export default function CheckoutScreen() {
             bookingId: id,
             tenders: real,
             rates: Object.fromEntries(FOREIGN.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]])),
-            changeMinor: giveChange ? over : 0,
+            overpaidAsTip: true,
             tip: tipMinor > 0 ? { amountMinor: tipMinor, currency: tipCurrency, method: 'cash' } : undefined,
           });
         }
@@ -137,10 +117,10 @@ export default function CheckoutScreen() {
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Txt bold testID="remaining-label">
-              {remaining > 0 ? t('booking.remaining') : over > 0 ? t('booking.overpaid') : t('common.settled')}
+              {remaining > 0 ? t('booking.remaining') : tipOver > 0 ? t('booking.tip_label') : t('common.settled')}
             </Txt>
             <Txt bold testID="remaining-amount" color={remaining > 0 ? colors.danger : colors.ok}>
-              {remaining > 0 ? money(remaining) : over > 0 ? money(over) : '✓'}
+              {remaining > 0 ? money(remaining) : tipOver > 0 ? money(tipOver) : '✓'}
             </Txt>
           </View>
           <Btn testID="confirm-payment" label={b.status === 'checked_in' ? t('booking.checkout_pay') : t('booking.confirm_payment')} disabled={!!missingRate} onPress={() => void submit()} />
@@ -178,31 +158,12 @@ export default function CheckoutScreen() {
       </Section>
 
       <Section title={t('booking.paying_with')}>
-        {tenders.map((x, i) => (
-          <Card key={i}>
-            <MoneyField testID={`tender-amount-${i}`} label={t('common.amount')} currency={x.currency} value={x.amount} onChangeText={(v) => setTender(i, { amount: v })} placeholder="0" />
-            <Chips testID={`tender-currency-${i}`} value={x.currency} options={CURRENCIES} onChange={(v) => setTender(i, { currency: v })} />
-            {x.currency === BASE_CURRENCY ? (
-              <Chips<PayMethod> testID={`tender-method-${i}`} value={x.method} options={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={(v) => setTender(i, { method: v })} />
-            ) : null}
-            {tenders.length > 1 ? <Btn small kind="ghost" label={t('common.remove')} onPress={() => setTenders(tenders.filter((_, j) => j !== i))} /> : null}
+        <Tenders tenders={tenders} onChange={setTenders} ratesE6={ratesE6} remaining={remaining} />
+        {tipOver > 0 ? (
+          <Card testID="tip-card">
+            <Txt bold testID="tip-line">{t('booking.tip_is', { amount: money(tipOver) })}</Txt>
+            <Info text={t('booking.tip_is_hint')} />
           </Card>
-        ))}
-        <Row>
-          {remaining > 0
-            ? CURRENCIES.filter((c) => c.value === BASE_CURRENCY || ratesE6[c.value]).map((c) => (
-                <Btn key={c.value} small kind="secondary" testID={`rest-${c.value}`} label={t('booking.fill_rest', { currency: c.value })} onPress={() => fillRest(c.value)} />
-              ))
-            : null}
-          <Btn small kind="ghost" testID="add-tender" label={`+ ${t('booking.add_tender')}`} onPress={() => setTenders([...tenders, { amount: '', currency: BASE_CURRENCY, method: 'cash' }])} />
-        </Row>
-        {over > 0 ? (
-          <Pressable testID="change-toggle" onPress={() => setGiveChange(!giveChange)} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center', paddingVertical: space.sm }}>
-            <View style={{ width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: colors.primary, backgroundColor: giveChange ? colors.primary : colors.card, alignItems: 'center', justifyContent: 'center' }}>
-              {giveChange ? <Txt color={colors.white} bold variant="small">✓</Txt> : null}
-            </View>
-            <Txt style={{ flex: 1 }}>{giveChange ? t('booking.give_change', { amount: money(over) }) : t('booking.keep_credit')}</Txt>
-          </Pressable>
         ) : null}
       </Section>
 
@@ -221,7 +182,8 @@ export default function CheckoutScreen() {
       <Card>
         <Line label={t('booking.due_now')} value={money(Math.max(due, 0))} />
         <Line label={t('booking.payments')} value={money(paid)} />
-        <Line bold tone={remaining > 0 ? 'danger' : 'ok'} label={remaining > 0 ? t('booking.remaining') : t('booking.overpaid')} value={money(Math.abs(remaining))} />
+        {remaining > 0 ? <Line bold tone="danger" label={t('booking.remaining')} value={money(remaining)} /> : null}
+        {tipOver > 0 ? <Line bold tone="ok" label={t('booking.tip_label')} value={money(tipOver)} /> : null}
       </Card>
     </Screen>
   );

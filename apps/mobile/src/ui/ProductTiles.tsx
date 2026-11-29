@@ -8,6 +8,7 @@ import { colors, icon, space } from '@/ui/theme';
 /**
  * Big tiles for selling: one tap on a product puts it on the bill. A group ("Soft drinks") is one
  * tile with "›"; tapping it opens its products. Used by the bill screen and the walk-in sale screen.
+ * With `onMinus`, a product that has a count shows "−" to take one back.
  */
 export function ProductTiles({
   items,
@@ -15,6 +16,7 @@ export function ProductTiles({
   onPress,
   onLongPress,
   badge,
+  onMinus,
 }: {
   items: ExtraItemRow[];
   testPrefix: string;
@@ -22,6 +24,7 @@ export function ProductTiles({
   onLongPress?(item: ExtraItemRow): void;
   /** Number shown in the corner (how many were added on this screen), 0 = none. */
   badge?(item: ExtraItemRow): number;
+  onMinus?(item: ExtraItemRow): void;
 }) {
   const { lang } = useApp();
   return (
@@ -61,6 +64,19 @@ export function ProductTiles({
                   {count}
                 </Txt>
               </View>
+            ) : null}
+            {count && onMinus && !group ? (
+              <Pressable
+                testID={`${testPrefix}-minus-${item.key ?? item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel="−"
+                hitSlop={8}
+                onPress={() => onMinus(item)}
+                style={{ position: 'absolute', top: 4, left: 4, width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
+                <Txt bold color={colors.primary}>
+                  −
+                </Txt>
+              </Pressable>
             ) : null}
           </Pressable>
         );

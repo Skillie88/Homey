@@ -55,6 +55,7 @@ export default function ReceiptScreen() {
             <Btn small kind="ghost" label={t('common.print')} onPress={() => void printHtml(html())} style={{ flex: 1 }} />
             <Btn small kind="ghost" label={t('booking.share_text')} onPress={() => void shareText(text, `${file}.txt`)} style={{ flex: 1 }} />
             {row.booking_id ? <Btn small kind="ghost" testID="back-to-bill" label={t('booking.folio_title')} onPress={() => router.dismissTo(`/booking/${row.booking_id}`)} style={{ flex: 1 }} /> : null}
+            {payload.saleId ? <Btn small kind="ghost" testID="back-to-sale" label={t('booking.sale_items')} onPress={() => router.dismissTo(`/sale/${payload.saleId}`)} style={{ flex: 1 }} /> : null}
           </Row>
         </>
       }>
@@ -65,7 +66,8 @@ export default function ReceiptScreen() {
           {text}
         </Text>
       </Card>
-      {canCorrect && payload.kind === 'receipt' && !credited ? <Btn testID="credit-note" kind="ghost" label={t('booking.credit_note')} onPress={() => void correct()} /> : null}
+      {/* A walk-in sale is changed on the sale itself, which also issues the credit note. */}
+      {canCorrect && payload.kind === 'receipt' && payload.booking && !credited ? <Btn testID="credit-note" kind="ghost" label={t('booking.credit_note')} onPress={() => void correct()} /> : null}
     </Screen>
   );
 }

@@ -146,5 +146,6 @@
   "tax_inside": "tax {{amount}}",
   "save_tax": "Save tax",
   "taxes_back": "Tax to get back",
-  "sold_as": "Sold as: {{name}}"
+  "sold_as": "Sold as: {{name}}",
+  "stock_two_hint": "Two numbers: how many you have now / how many you had right after you last bought more."
 }

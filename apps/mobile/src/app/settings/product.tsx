@@ -9,6 +9,7 @@ import {
   listAccounts,
   listAllExtraItems,
   listInventory,
+  stockFigure,
   startStock,
   updateExtraItem,
 } from '@homey/core';
@@ -22,7 +23,6 @@ import { confirm, notify } from '@/ui/dialogs';
 import { ICONS, colors, icon, space } from '@/ui/theme';
 
 const amountText = (minor: number) => (minor ? String(minor / 100) : '');
-const qtyText = (milli: number): string => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
 const NEW = 'new';
 const NONE = 'none';
 
@@ -251,7 +251,7 @@ export default function ProductScreen() {
                 testID="takes-from"
                 left="📦"
                 title={t('settings.takes_from', { name: linked.name })}
-                subtitle={t('settings.stock_left', { qty: `${qtyText(linked.qtyMilli)} ${linked.unit}` })}
+                subtitle={t('settings.stock_left', { qty: `${stockFigure(linked)} ${linked.unit}` })}
                 onPress={() => router.push(`/inventory/${linked.id}`)}
               />
             </>

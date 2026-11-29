@@ -85,6 +85,7 @@ export default function MonthScreen() {
           <Stat testID="dash-received" label={t('dash.received')} value={money(d.received)} sub={t('dash.received_hint')} />
         </Row>
         {d.upcoming > 0 ? <Txt variant="small">{t('dash.upcoming', { amount: money(d.upcoming) })}</Txt> : null}
+        {d.tips !== 0 ? <Line label={t('dash.tips')} value={money(d.tips)} /> : null}
         {compareBlock(t('dash.earned'), d.earned, (m) => m.earned)}
         {compareBlock(t('dash.received'), d.received, (m) => m.received)}
       </Card>

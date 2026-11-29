@@ -1,12 +1,10 @@
-import { addInventoryItem, listInventory } from '@homey/core';
+import { addInventoryItem, listInventory, stockFigure } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Btn, Card, Divider, Empty, Field, Info, ListItem, money, Screen, Section, Txt } from '@/ui';
-
-export const qtyText = (milli: number): string => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
 
 export default function InventoryScreen() {
   const { t } = useApp();
@@ -49,7 +47,7 @@ export default function InventoryScreen() {
       ) : null}
       {items.length === 0 && !adding ? <Empty text={t('money.no_stock')} /> : null}
       {items.length > 0 ? (
-        <Section title={t('money.on_hand')}>
+        <Section title={t('money.on_hand')} info={t('money.stock_two_hint')}>
           <Card>
             {items.map((i, idx) => (
               <View key={i.id}>
@@ -58,7 +56,7 @@ export default function InventoryScreen() {
                   testID={`stock-item-${idx}`}
                   title={i.name}
                   subtitle={i.low ? `⚠ ${t('money.low')}` : `${t('money.stock_value')}: ${money(i.valueMinor)}`}
-                  right={`${qtyText(i.qtyMilli)} ${i.unit}`}
+                  right={`${stockFigure(i)} ${i.unit}`}
                   tone={i.low ? 'danger' : undefined}
                   onPress={() => router.push(`/inventory/${i.id}`)}
                 />

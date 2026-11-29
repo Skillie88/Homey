@@ -1,4 +1,4 @@
-import { BACKUP_REMINDER_DAYS, type TodayBooking, backupAgeDays, listChannels, listIcalFeeds, todayOverview } from '@homey/core';
+import { BACKUP_REMINDER_DAYS, type SaleView, type TodayBooking, backupAgeDays, defaultExtraName, listChannels, listIcalFeeds, listSales, todayOverview } from '@homey/core';
 import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -10,8 +10,11 @@ import { Banner, Btn, Card, Divider, Empty, ListItem, Screen, Section, Txt, mone
 
 export default function TodayScreen() {
   const t = useT();
+  const { lang } = useApp();
   const canBook = useCan('bookings');
   const o = useQuery((ctx) => todayOverview(ctx));
+  // Walk-in sales of the day are listed with the guests who leave today.
+  const sales = useQuery((ctx) => listSales(ctx));
   const backupAge = useQuery((ctx) => backupAgeDays(ctx.db, ctx.now()));
   // Platforms are in use but no calendar is linked yet: offer it once (tapping it also puts it away).
   const { db } = useApp();
@@ -56,6 +59,29 @@ export default function TodayScreen() {
       </Section>
     );
 
+  /** "10:42 · 2 × Cola, Fanta" */
+  const soldText = (s: SaleView) =>
+    `${s.time} · ${s.lines.map((l) => `${l.qtyMilli !== 1000 ? `${l.qtyMilli / 1000} × ` : ''}${defaultExtraName(l.key, l.name, lang) ?? l.name ?? ''}`).join(', ')}`;
+  const departures =
+    o.departures.length + sales.length === 0 ? null : (
+      <Section title={`${sales.length > 0 ? t('today.departures_sales') : t('today.departures')} (${o.departures.length + sales.length})`}>
+        <Card testID="today-departures">
+          {o.departures.map((b, i) => (
+            <View key={b.id}>
+              {i > 0 ? <Divider /> : null}
+              <ListItem testID={`booking-${b.guest_name}`} title={b.guest_name} subtitle={`${b.room_name} · ${t('today.leaves', { date: b.check_out })}`} right={due(b)} rightSub={b.channel_name} tone={b.dueBase > 0 ? 'danger' : undefined} onPress={() => open(b)} />
+            </View>
+          ))}
+          {sales.map((s, i) => (
+            <View key={s.id}>
+              {i > 0 || o.departures.length > 0 ? <Divider /> : null}
+              <ListItem testID={`sale-row-${i}`} left="🛒" title={soldText(s)} right={money(s.totalBase)} rightSub={s.tip > 0 ? t('today.sale_tip', { amount: money(s.tip) }) : null} onPress={() => router.push(`/sale/${s.id}`)} />
+            </View>
+          ))}
+        </Card>
+      </Section>
+    );
+
   const attention = [
     canBook && backupAge !== null && backupAge >= BACKUP_REMINDER_DAYS ? <Banner key="b" tone="danger" text={t('today.backup_due', { days: backupAge })} action={t('common.ok')} onPress={() => router.push('/settings/backup')} /> : null,
     canBook && o.draftExpenses > 0 ? <Banner key="d" text={t('today.drafts', { n: o.draftExpenses })} action={t('common.ok')} onPress={() => router.push('/expenses')} /> : null,
@@ -65,7 +91,7 @@ export default function TodayScreen() {
     !pinSet && Platform.OS !== 'web' ? <Banner key="p" tone="ok" text={t('today.set_pin')} action={t('common.ok')} onPress={() => router.push('/settings/security')} /> : null,
     canBook && o.lowStock > 0 ? <Banner key="s" text={t('today.low_stock', { n: o.lowStock })} action={t('common.ok')} onPress={() => router.push('/inventory')} /> : null,
   ].filter(Boolean);
-  const empty = o.arrivals.length + o.inHouse.length + o.departures.length + o.unpaid.length === 0;
+  const empty = o.arrivals.length + o.inHouse.length + o.departures.length + o.unpaid.length + sales.length === 0;
 
   return (
     <Screen
@@ -88,7 +114,7 @@ export default function TodayScreen() {
       ) : null}
       {attention.length > 0 ? <Section title={t('today.attention')}>{attention}</Section> : null}
       {list(t('today.arrivals'), o.arrivals, (b) => (b.check_in < o.date ? t('today.late_arrival', { date: b.check_in }) : t('today.stays', { from: b.check_in, to: b.check_out })))}
-      {list(t('today.departures'), o.departures, (b) => t('today.leaves', { date: b.check_out }))}
+      {departures}
       {list(t('today.in_house'), o.inHouse, (b) => t('today.leaves', { date: b.check_out }))}
       {list(t('today.unpaid'), o.unpaid, (b) => t('today.stays', { from: b.check_in, to: b.check_out }))}
       {empty ? <Empty text={t('today.nothing')} /> : null}
