@@ -202,7 +202,14 @@ export interface SitePhoto {
   h: number;
 }
 
-/** What the owner fills in. The server checks every field (save_my_site, 0008_sites.sql). */
+/** A room on the website: its name, and its price per night only while prices are shown. */
+export interface SiteRoom {
+  name: string;
+  rate_minor?: number;
+  currency?: string;
+}
+
+/** What the owner fills in, and the rooms. The server checks every field (save_my_site, 0008_sites.sql and 0009_sites_free.sql). */
 export interface SiteContent {
   name: string;
   place: string;
@@ -216,6 +223,8 @@ export interface SiteContent {
   photos: SitePhoto[];
   /** A Google Maps link, or empty. */
   map: string;
+  /** Sent on every save from the rooms in the app (the server has no rooms of a guesthouse without a plan). At most 30. */
+  rooms: SiteRoom[];
 }
 
 export interface MySite {
@@ -226,14 +235,14 @@ export interface MySite {
   published: boolean;
   content: Partial<SiteContent>;
   updated_at: string;
-  /** False while the plan is not active: the page is not shown then. */
+  /** Always true since 0009_sites_free.sql: the website does not depend on a plan. */
   plan_active: boolean;
 }
 
 /** The property's website, or null when none was saved yet. */
 export const getMySite = (cfg: CloudConfig, propertyId: string) => rpc<MySite | null>(cfg, 'get_my_site', { p_property_id: propertyId });
 
-/** Save it; `publish` true puts it online (needs an active plan), false takes it offline. */
+/** Save it; `publish` true puts it online, false takes it offline. Needs a signed-in owner or manager, no plan. */
 export const saveMySite = (cfg: CloudConfig, input: { propertyId: string; design: SiteDesign; content: SiteContent; publish: boolean; slugCandidates: string[] }) =>
   rpc<MySite>(cfg, 'save_my_site', {
     p_property_id: input.propertyId,

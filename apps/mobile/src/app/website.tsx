@@ -1,12 +1,14 @@
-import { type LicenceCheck, SITE_DESIGNS, type SiteDesign, getProperty, isSyncEnabled, slugCandidates, whatsappNumber } from '@homey/core';
-import { Stack, router } from 'expo-router';
+import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, slugCandidates, whatsappNumber } from '@homey/core';
+import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Linking, Platform, Pressable, Switch, View } from 'react-native';
 
 import { useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { CloudError, type MySite, type SiteContent, type SitePhoto, SubscriptionLapsedError, deleteSitePhotos, getMySite, saveMySite, sitePhotoUrl, uploadSitePhoto } from '@/lib/cloud';
-import { cloudConfig, cloudConfigured, getSession, licenceState, siteUrl } from '@/lib/cloudSession';
+import { CloudError, type MySite, type SiteContent, type SitePhoto, type SiteRoom, claimProperty, deleteSitePhotos, getMySite, saveMySite, sitePhotoUrl, uploadSitePhoto } from '@/lib/cloud';
+import { cloudConfig, cloudConfigured, getSession, requestCode, siteUrl, signOut, verifyCode } from '@/lib/cloudSession';
+import { markWebsitePublished } from '@/lib/setupTodo';
 import { random } from '@/platform/database';
+import { isDemo } from '@/platform/demo';
 import { shareLink } from '@/platform/files';
 import { pickSitePhoto } from '@/platform/photo';
 import { Banner, Btn, Card, Empty, Field, Info, Row, Screen, Section, Txt } from '@/ui';
@@ -20,26 +22,49 @@ const PREVIEW: Record<SiteDesign, number> = {
   evening: require('../../assets/site-evening.jpg'),
 };
 const MAX_PHOTOS = 8;
+/** As many rooms as the server takes (save_my_site, 0009_sites_free.sql). */
+const MAX_ROOMS = 30;
 
-type Out = { state: 'loading' } | { state: 'ready' } | { state: 'needs_cloud' } | { state: 'lapsed' };
-type Form = Omit<SiteContent, 'photos' | 'show_prices'>;
+type Out = 'loading' | 'ready' | 'sign_in' | 'other_account' | 'no_connection' | 'unavailable' | 'demo';
+type Form = Omit<SiteContent, 'photos' | 'show_prices' | 'rooms'>;
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 /** Phone numbers as people type them ("077-123 4567") in the one shape the server accepts. */
 const tidyPhone = (v: string) => v.replace(/[-().\/]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /**
- * "My website": the guesthouse's own simple website. Pick one of three designs, fill in a few lines
- * and how guests reach you, add photos, publish. The website shows only this, the photos and the
- * room names (and prices when switched on), read from the server: so it needs Cloud with sync on.
+ * The rooms as the website shows them, from the rooms in the app: the names, and the price per
+ * night only while prices are shown (and only a price the server takes: a whole positive amount).
+ */
+function siteRooms(rooms: Array<{ name: string; base_rate_minor: number; currency: string }>, prices: boolean): SiteRoom[] {
+  return rooms.slice(0, MAX_ROOMS).map((r) => {
+    const name = r.name.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 80) || '–';
+    const priced = prices && Number.isSafeInteger(r.base_rate_minor) && r.base_rate_minor > 0 && r.base_rate_minor < 1e10 && (CURRENCIES as readonly string[]).includes(r.currency);
+    return priced ? { name, rate_minor: r.base_rate_minor, currency: r.currency } : { name };
+  });
+}
+
+/**
+ * "My website": the guesthouse's own simple website, free. Pick one of three designs, fill in a few
+ * lines and how guests reach you, add photos, publish. The website shows only this, the photos and
+ * the rooms the app sends with it (names, and prices when switched on). It needs a signed-in
+ * account, not the Cloud plan: without one, the e-mail code sign-in is right on this screen, and the
+ * guesthouse is linked to the account without asking.
  */
 export default function WebsiteScreen() {
   const t = useT();
   const ctx = useCtx();
   const allowed = useCan('website');
   const property = useQuery((c) => getProperty(c));
-  const syncOn = useQuery((c) => isSyncEnabled(c.db));
-  const [out, setOut] = useState<Out>({ state: 'loading' });
+  const rooms = useQuery((c) => listRooms(c));
+  const [out, setOut] = useState<Out>('loading');
+  /** Bumped to look again: after signing in, signing out, or "Try again". */
+  const [attempt, setAttempt] = useState(0);
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [signInError, setSignInError] = useState<string | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
   const [site, setSite] = useState<MySite | null>(null);
   const [design, setDesign] = useState<SiteDesign>('coast');
   const [form, setForm] = useState<Form>({ name: property.name, place: '', tagline: '', about: '', whatsapp: '', phone: '', email: '', map: '' });
@@ -52,26 +77,34 @@ export default function WebsiteScreen() {
   /** Width of a design picture: its card's inner width. */
   const [card, setCard] = useState(0);
 
-  // Same rule as the server: signed in, sync on, plan active. The rooms on the website come from what has been synced.
+  // Same rule as the server: a signed-in owner or manager of this guesthouse. No plan.
   useEffect(() => {
     let alive = true;
     void (async () => {
-      let next: Out = { state: 'needs_cloud' };
+      let next: Out = 'ready';
       let mine: MySite | null = null;
-      if (cloudConfigured && syncOn && siteUrl() && (await getSession())) {
-        const licence: LicenceCheck = await licenceState(ctx.propertyId);
-        next = licence.cloudWritesAllowed ? { state: 'ready' } : { state: 'lapsed' };
-        if (next.state === 'ready') {
-          try {
-            mine = await getMySite(cloudConfig(), ctx.propertyId);
-          } catch (e) {
-            // Offline or not linked yet: the form starts empty; publishing will say what is wrong.
-            if (e instanceof CloudError && e.code === 'not_a_member') next = { state: 'needs_cloud' };
-          }
+      const session = cloudConfigured && siteUrl() && !isDemo ? await getSession() : null;
+      if (!cloudConfigured || !siteUrl()) next = 'unavailable';
+      // The demo's made-up guesthouse never goes online, and is never linked to an account.
+      else if (isDemo) next = 'demo';
+      else if (!session) next = 'sign_in';
+      else {
+        try {
+          // Not linked to this account yet: link it now (works without a plan). Already linked: nothing changes.
+          await claimProperty(cloudConfig(), ctx.propertyId);
+          mine = await getMySite(cloudConfig(), ctx.propertyId);
+        } catch (e) {
+          const code = e instanceof CloudError ? e.code : '';
+          // The guesthouse is another account's; the sign-in ran out (a refused refresh); or no connection.
+          if (code === 'property_already_claimed' || code === 'not_a_member') next = 'other_account';
+          else if (code === 'not_signed_in' || code === 'not_authenticated' || (e instanceof CloudError && e.status >= 400 && e.status < 500 && /token|session|jwt/i.test(code))) next = 'sign_in';
+          else next = 'no_connection';
         }
       }
       if (!alive) return;
+      setAccount(session?.email ?? null);
       setOut(next);
+      if (mine?.published) markWebsitePublished(ctx.db);
       if (mine) {
         const c = mine.content;
         setSite(mine);
@@ -84,30 +117,73 @@ export default function WebsiteScreen() {
     return () => {
       alive = false;
     };
-  }, [ctx, syncOn]);
+  }, [ctx, attempt]);
 
   if (!allowed) return <Empty text={t('common.none')} />;
 
   const header = <Stack.Screen options={{ title: t('cloud.site_title') }} />;
-  if (out.state !== 'ready') {
+
+  /** Sign-in, step by step: the e-mail address, then the code from the e-mail. */
+  const signIn = async (fn: () => Promise<void>) => {
+    setBusy('publish');
+    setSignInError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setSignInError(e instanceof CloudError && (e.code === 'network' || e.code === 'timeout') ? t('cloud.site_no_connection') : t('cloud.site_sign_in_failed'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (out !== 'ready') {
     return (
       <Screen>
         {header}
-        <Info text={t('cloud.site_intro')} />
-        {out.state === 'loading' ? null : (
-          <Card testID="site-needs-cloud">
-            <Txt>{t(out.state === 'lapsed' ? 'cloud.site_lapsed' : 'cloud.site_needs_cloud')}</Txt>
-            {/* The Cloud screen itself decides whether this build may show a way to pay (never in the Google Play build). */}
-            {cloudConfigured ? <Btn small kind="secondary" testID="site-to-cloud" label={t('cloud.site_to_cloud')} onPress={() => router.push('/cloud')} /> : null}
+        <Txt variant="title">{t('cloud.site_free_title')}</Txt>
+        <Info testID="site-intro" text={t('cloud.site_intro')} />
+        {out === 'sign_in' ? (
+          <Card testID="site-sign-in">
+            <Txt>{t('cloud.site_sign_in')}</Txt>
+            <Field testID="site-sign-in-email" label={t('cloud.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+            {codeSent ? (
+              <>
+                <Txt variant="small">{t('cloud.code_sent', { email })}</Txt>
+                <Field testID="site-sign-in-code" label={t('cloud.code')} value={code} onChangeText={setCode} keyboardType="number-pad" />
+                <Btn testID="site-sign-in-go" label={t('cloud.sign_in')} disabled={busy !== null || code.trim().length < 6} onPress={() => void signIn(async () => (await verifyCode(email, code), setAttempt((n) => n + 1)))} />
+              </>
+            ) : null}
+            <Btn
+              testID="site-send-code"
+              kind={codeSent ? 'ghost' : 'primary'}
+              label={t('cloud.send_code')}
+              disabled={busy !== null || !/.+@.+\..+/.test(email)}
+              onPress={() => void signIn(async () => (await requestCode(email), setCodeSent(true)))}
+            />
+            {signInError ? <Txt color={colors.danger}>{signInError}</Txt> : null}
           </Card>
-        )}
+        ) : out === 'other_account' ? (
+          <Card testID="site-other-account">
+            <Txt>{t('cloud.site_other_account', { email: account ?? '' })}</Txt>
+            <Btn small kind="secondary" label={t('cloud.sign_out')} onPress={() => void signOut().then(() => setAttempt((n) => n + 1))} />
+          </Card>
+        ) : out === 'no_connection' ? (
+          <Card testID="site-no-connection">
+            <Txt>{t('cloud.site_no_connection')}</Txt>
+            <Btn small kind="secondary" label={t('common.try_again')} onPress={() => setAttempt((n) => n + 1)} />
+          </Card>
+        ) : out === 'demo' || out === 'unavailable' ? (
+          <Card testID={`site-${out}`}>
+            <Txt>{t(`cloud.site_${out}`)}</Txt>
+          </Card>
+        ) : null}
       </Screen>
     );
   }
 
   const cfg = cloudConfig();
   const address = site?.slug ? `${siteUrl()}/stay/${site.slug}` : null;
-  const online = !!site?.published && site.plan_active;
+  const online = !!site?.published;
   const set = (key: keyof Form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const content = (): SiteContent => ({
@@ -121,12 +197,13 @@ export default function WebsiteScreen() {
     show_prices: prices,
     photos,
     map: form.map.trim(),
+    // Sent on every save, so the website shows the rooms as they are in the app now.
+    rooms: siteRooms(rooms, prices),
   });
 
   const problem = (e: unknown): string => {
-    if (e instanceof SubscriptionLapsedError) return t('cloud.site_err_lapsed');
     const code = e instanceof CloudError ? e.code : '';
-    const known = ['name', 'place', 'tagline', 'about', 'whatsapp', 'phone', 'email', 'map', 'photos'].find((k) => code === `invalid_${k}`);
+    const known = ['name', 'place', 'tagline', 'about', 'whatsapp', 'phone', 'email', 'map', 'photos', 'rooms'].find((k) => code === `invalid_${k}`);
     if (known) return t(`cloud.site_err_${known}`);
     if (code === 'needs_contact' || code === 'no_free_address') return t(`cloud.site_err_${code}`);
     return t('cloud.site_error', { message: e instanceof Error ? e.message : String(e) });
@@ -140,6 +217,7 @@ export default function WebsiteScreen() {
     try {
       const saved = await saveMySite(cfg, { propertyId: ctx.propertyId, design, content: c, publish, slugCandidates: slugCandidates(c.name, c.place) });
       setSite(saved);
+      if (saved.published) markWebsitePublished(ctx.db);
       setDone(t(publish ? 'cloud.site_published' : 'cloud.site_offline_done'));
       // The website no longer shows these: remove the files. A failure only leaves an unused file behind.
       const gone = dropped.filter((p) => !c.photos.some((x) => x.path === p));
@@ -175,7 +253,9 @@ export default function WebsiteScreen() {
   const first = (path: string) => setPhotos((list) => [...list.filter((p) => p.path === path), ...list.filter((p) => p.path !== path)]);
   const remove = (path: string) => {
     setPhotos((list) => list.filter((p) => p.path !== path));
-    setDropped((d) => [...d, path]);
+    // Never saved: nothing shows it, so the file goes at once (each guesthouse has room for 20 files).
+    if (!site?.content.photos?.some((p) => p.path === path)) void deleteSitePhotos(cfg, [path]).catch(() => undefined);
+    else setDropped((d) => [...d, path]);
   };
 
   const share = async () => {
@@ -196,7 +276,7 @@ export default function WebsiteScreen() {
         />
       }>
       {header}
-      <Info text={t('cloud.site_intro')} />
+      <Info testID="site-intro" text={t('cloud.site_intro')} />
       {done ? <Banner tone="ok" text={done} /> : null}
 
       {address && online ? (
