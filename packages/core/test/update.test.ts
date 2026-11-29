@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markWhatsNewSeen, pickUpdate, postponeUpdate, updateCard, updateCheckDue, updateLaterUntil, whatsNewDue, whatsNewSeen } from '../src';
+import { markWhatsNewSeen, otaManifestResponse, pickUpdate, postponeUpdate, updateCard, updateCheckDue, updateLaterUntil, whatsNewDue, whatsNewSeen } from '../src';
 import { openNodeDb } from '../src/drivers/node';
 
 const sha = 'a'.repeat(64);
@@ -38,6 +38,29 @@ describe('update manifest', () => {
     expect(pickUpdate(http, 6, ['arm64-v8a'])).toEqual({ state: 'invalid', reason: 'url' });
     const zero = { ...response, apks: [{ ...response.apks[0], sha256: '0'.repeat(64) }] };
     expect(pickUpdate(zero, 6, ['arm64-v8a'])).toEqual({ state: 'invalid', reason: 'sha256' });
+  });
+});
+
+describe('two kinds of update', () => {
+  const rt = 'f'.repeat(40);
+  it('offers the APK only when the latest release needs other native code than the phone has', () => {
+    const sameNative = { ...response, latestRuntimeVersion: rt };
+    // Same native code: the release comes over the air, no APK card.
+    expect(pickUpdate(sameNative, 6, ['arm64-v8a'], 'en', rt)).toEqual({ state: 'current' });
+    // Other native code, or a phone without over-the-air updates: the APK, as before.
+    expect(pickUpdate(sameNative, 6, ['arm64-v8a'], 'en', 'e'.repeat(40)).state).toBe('available');
+    expect(pickUpdate(sameNative, 6, ['arm64-v8a'], 'en', null).state).toBe('available');
+    expect(pickUpdate({ ...response, latestRuntimeVersion: null }, 6, ['arm64-v8a'], 'en', rt).state).toBe('available');
+  });
+
+  it('serves the signed manifest byte for byte in one multipart part', () => {
+    const manifest = '{"id":"x","extra":{"n":"\\u0dc1"}}';
+    const sig = 'sig="abc+/=", keyid="main", alg="rsa-v1_5-sha256"';
+    const { body, contentType } = otaManifestResponse(manifest, sig, 'homesty-1');
+    expect(contentType).toBe('multipart/mixed; boundary=homesty-1');
+    expect(body).toBe(`--homesty-1\r\ncontent-disposition: form-data; name="manifest"\r\ncontent-type: application/json; charset=utf-8\r\nexpo-signature: ${sig}\r\n\r\n${manifest}\r\n--homesty-1--\r\n`);
+    expect(() => otaManifestResponse(manifest, 'sig="a"\r\nx: y', 'homesty-1')).toThrow();
+    expect(() => otaManifestResponse(manifest, sig, 'bad boundary')).toThrow();
   });
 });
 

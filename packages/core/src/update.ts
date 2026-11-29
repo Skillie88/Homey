@@ -9,6 +9,8 @@ export interface UpdateResponse {
   mandatory: boolean;
   notes: Partial<Record<'en' | 'si' | 'ta', string>>;
   apks: Array<{ abi: string; url: string; sha256: string; size: number }>;
+  /** Runtime version (native fingerprint) of the latest release; null before over-the-air updates. */
+  latestRuntimeVersion?: string | null;
 }
 
 export interface UpdateManifest {
@@ -27,13 +29,17 @@ export type UpdateDecision = { state: 'current' } | { state: 'available'; manife
 /**
  * Decide whether there is an update for this phone.
  * `abis` is the phone's supported CPU types in order of preference (e.g. ['arm64-v8a', 'armeabi-v7a']).
+ * `runtimeVersion`: the phone's, when it takes updates over the air; a release for the same native
+ * code then comes that way and the APK is not offered.
  * Anything malformed is "invalid", never "available": a broken manifest must not trigger a download.
  */
-export function pickUpdate(body: unknown, currentVersionCode: number, abis: string[], lang: 'en' | 'si' | 'ta' = 'en'): UpdateDecision {
+export function pickUpdate(body: unknown, currentVersionCode: number, abis: string[], lang: 'en' | 'si' | 'ta' = 'en', runtimeVersion: string | null = null): UpdateDecision {
   const r = body as Partial<UpdateResponse> | null;
   if (!r || typeof r !== 'object' || !Number.isInteger(r.latestVersionCode) || !Array.isArray(r.apks)) return { state: 'invalid', reason: 'shape' };
   const latest = r.latestVersionCode as number;
   if (latest <= currentVersionCode) return { state: 'current' };
+  // The latest release fits this phone's native code: it arrives over the air, no APK needed.
+  if (runtimeVersion && r.latestRuntimeVersion === runtimeVersion) return { state: 'current' };
   const apk = abis.map((abi) => r.apks!.find((a) => a?.abi === abi)).find(Boolean);
   if (!apk) return { state: 'invalid', reason: 'no_apk_for_device' };
   if (typeof apk.url !== 'string' || !/^https:\/\/[^\s]+$/.test(apk.url)) return { state: 'invalid', reason: 'url' };
@@ -78,4 +84,26 @@ export function updateCard(offer: { mandatory: boolean } | null, laterUntil: str
  */
 export function whatsNewDue(seen: number | null, current: number, setUp: boolean): boolean {
   return seen === null ? setUp : seen < current;
+}
+
+/**
+ * The manifest endpoint's answer when there is an update (Expo Updates protocol v1): multipart/mixed
+ * with one "manifest" part that carries its `expo-signature`. `manifest` and `signature` are stored
+ * exactly as the release workflow signed them; nothing here may change a byte of `manifest`.
+ * Used by the website (apps/web/src/app/api/updates/manifest) and its tests.
+ */
+export function otaManifestResponse(manifest: string, signature: string, boundary: string): { body: string; contentType: string } {
+  if (!/^[A-Za-z0-9'()+_,.:=?-]{1,70}$/.test(boundary)) throw new Error('invalid multipart boundary');
+  if (/[\r\n]/.test(signature)) throw new Error('signature must be one header line');
+  const body = [
+    `--${boundary}`,
+    'content-disposition: form-data; name="manifest"',
+    'content-type: application/json; charset=utf-8',
+    `expo-signature: ${signature}`,
+    '',
+    manifest,
+    `--${boundary}--`,
+    '',
+  ].join('\r\n');
+  return { body, contentType: `multipart/mixed; boundary=${boundary}` };
 }

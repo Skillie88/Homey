@@ -1,12 +1,18 @@
 // Writes a freshly built release into releases.json, which drives the download button, the
-// checksum list and the in-app update check.
-//   node apps/web/scripts/publish-release.mjs --dir release-files --tag v0.1.0 --repo Owner/Repo [--cert "AA:BB:…"] [--dry]
+// checksum list, the in-app update check and the over-the-air update (apps/web/src/app/api/updates).
+//   node apps/web/scripts/publish-release.mjs --dir release-files --tag v0.1.0 --repo Owner/Repo [--cert "AA:BB:…"] [--dry] [--out file] [--rehearsal]
+// --rehearsal (the release workflow run by hand, throw-away key): this release's update is the only
+// one kept and the key is not compared with the published one; never for a real release.
+// When --dir holds update.json (apps/mobile/scripts/updates/cli.mjs export), the release gets its
+// runtime version and signed update; the signature is checked again here before anything is written.
 // The tag must equal the version in apps/mobile/app.config.ts, and its versionCode must be higher
 // than every release already published (Android refuses an update that is not newer).
-import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { X509Certificate, createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { verifyUpdate } from '../../mobile/scripts/updates/lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const argv = process.argv.slice(2);
@@ -50,6 +56,25 @@ if (versionCode < newest) fail(`versionCode ${versionCode} is not higher than th
 const notes = JSON.parse(readFileSync(join(root, 'apps/mobile/release-notes.json'), 'utf8'));
 for (const lang of ['en', 'si', 'ta']) if (typeof notes[lang] !== 'string' || !notes[lang].trim()) fail(`apps/mobile/release-notes.json has no text for ${lang}`);
 
+// The over-the-air update of this release (made and signed by the release workflow).
+const updatePath = join(args.dir, 'update.json');
+let ota = null;
+if (existsSync(updatePath)) {
+  const u = JSON.parse(readFileSync(updatePath, 'utf8'));
+  const parsed = JSON.parse(u.manifest);
+  if (parsed.id !== u.id || parsed.runtimeVersion !== u.runtimeVersion || parsed.createdAt !== u.createdAt) fail('update.json does not describe its own manifest');
+  if (parsed.extra?.homesty?.versionCode !== versionCode) fail(`the update is for versionCode ${parsed.extra?.homesty?.versionCode}, not ${versionCode}`);
+  const filesUrl = `https://github.com/${args.repo}/releases/download/${args.tag}/`;
+  for (const a of [parsed.launchAsset, ...parsed.assets]) if (!a.url.startsWith(filesUrl)) fail(`update file ${a.url} is not in this release`);
+  // A phone carries the certificate of the APK it was installed from: a different one would make
+  // every phone refuse every update from now on.
+  const keyOf = (pem) => new X509Certificate(pem).publicKey.export({ type: 'spki', format: 'der' }).toString('hex');
+  if (!args.rehearsal && manifest.updateCertificate && keyOf(manifest.updateCertificate) !== keyOf(u.certificate)) fail('the update is signed with a different key than the published ones: phones would refuse it. Put the original keystore back.');
+  const problems = await verifyUpdate({ manifestText: u.manifest, signatureHeader: u.signature, certificatePem: u.certificate, runtimeVersion: u.runtimeVersion });
+  if (problems.length) fail(`phones would refuse the update: ${problems.join('; ')}`);
+  ota = u;
+}
+
 manifest.releases = [
   {
     versionCode,
@@ -59,9 +84,16 @@ manifest.releases = [
     minSupportedVersionCode: Number.isInteger(notes.minSupportedVersionCode) ? notes.minSupportedVersionCode : 1,
     notes: { en: notes.en, si: notes.si, ta: notes.ta },
     apks,
+    ...(ota ? { runtimeVersion: ota.runtimeVersion, update: { id: ota.id, createdAt: ota.createdAt, manifest: ota.manifest, signature: ota.signature } } : {}),
   },
-  ...kept,
+  // Only the newest update of a runtime is ever served: older ones of the same runtime are dropped.
+  ...kept.map((r) => {
+    if (!ota || !r.update || (r.runtimeVersion !== ota.runtimeVersion && !args.rehearsal)) return r;
+    const { update: _superseded, ...rest } = r;
+    return rest;
+  }),
 ];
+if (ota) manifest.updateCertificate = ota.certificate;
 if (typeof args.cert === 'string' && args.cert.trim()) {
   const cert = args.cert.replace(/^.*SHA-?256:?/i, '').replace(/[^0-9a-fA-F]/g, '').toLowerCase();
   if (cert.length !== 64) fail('--cert is not a SHA-256 fingerprint');
@@ -70,6 +102,8 @@ if (typeof args.cert === 'string' && args.cert.trim()) {
 }
 
 const text = `${JSON.stringify(manifest, null, 2)}\n`;
-if (args.dry) console.log(text);
-else writeFileSync(manifestPath, text);
-console.log(`publish-release: ${version} (${versionCode}), ${apks.map((a) => `${a.abi} ${(a.size / 1048576).toFixed(1)} MB`).join(', ')}${args.dry ? ' [dry run, nothing written]' : ''}`);
+// --dry prints; --out writes elsewhere (the rehearsal serves it from a local build of the site).
+if (args.dry) console.log(text.length > 20000 ? `${text.slice(0, 20000)}\n… (${text.length} characters)` : text);
+if (typeof args.out === 'string') writeFileSync(args.out, text);
+else if (!args.dry) writeFileSync(manifestPath, text);
+console.log(`publish-release: ${version} (${versionCode}), ${apks.map((a) => `${a.abi} ${(a.size / 1048576).toFixed(1)} MB`).join(', ')}${ota ? `, over the air: update ${ota.id} for runtime ${ota.runtimeVersion}` : ', no over-the-air update'}${args.dry && typeof args.out !== 'string' ? ' [dry run, nothing written]' : ''}`);
