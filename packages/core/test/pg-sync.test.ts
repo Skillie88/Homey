@@ -11,18 +11,21 @@ import {
   TABLES,
   acct,
   addExtra,
+  addExtraItem,
   addGuest,
   addUser,
   checkIn,
   checkOut,
   createBooking,
   enableSync,
+  extrasMenu,
   getFolio,
   issueReceipt,
   joinProperty,
   pendingCount,
   recordExpense,
   setPassport,
+  stockLevel,
   syncOnce,
   takePayment,
   trialBalance,
@@ -140,7 +143,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
   beforeAll(() => {
     psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; create schema public;');
-    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql']) {
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql']) {
       psql('', { file: resolve(SUPABASE, f) });
     }
     psql(
@@ -153,6 +156,9 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     const a = world('2026-12-01');
     const P = a.ctx.propertyId;
     stockWater(a);
+    // A group with a product that keeps stock by itself (schema 3 columns travel through sync).
+    const softDrinks = addExtraItem(a.ctx, { name: 'Soft drinks', priceMinor: 0, isGroup: true });
+    const cola = addExtraItem(a.ctx, { name: 'Cola', priceMinor: 30_000, estCostMinor: 18_000, parentId: softDrinks, openingStockMilli: 24_000 });
     const staffAppUser = addUser(a.ctx, { name: 'Kumari', role: 'manager' });
     const sharedGuest = guest(a, 'Shared Guest');
     setPassport(a.ctx, sharedGuest, { encrypted: 'ciphertext-of-passport', consent: true });
@@ -186,6 +192,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     await syncOnce(b, tb);
     expect(counts(dbB).rooms).toBe(3);
     expect(fingerprint(b)).toBe(fingerprint(a.ctx));
+    expect(extrasMenu(b, softDrinks).map((x) => x.name)).toEqual(['Cola']);
 
     // ---- Airplane mode: a full day of work on both devices.
     a.setDate('2026-12-02');
@@ -204,6 +211,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     const bookingB = createBooking(b, { guestId: guestB, roomId: a.rooms.usd, channelId: a.channel('direct'), checkIn: '2026-12-02', checkOut: '2026-12-04' });
     checkIn(b, bookingB);
     addExtra(b, { bookingId: shared, extraItemId: a.extra('breakfast'), qty: 2 });
+    addExtra(b, { bookingId: shared, extraItemId: cola });
     recordExpense(b, { accountId: acct(b, 'exp_gas'), amountMinor: 450_000, paid: 'cash' });
     takePayment(b, { bookingId: bookingB, rates: { USD: 300_000_000 }, tenders: [{ amountMinor: 6_000, currency: 'USD', method: 'cash' }] });
     const receiptB = issueReceipt(b, bookingB);
@@ -237,7 +245,11 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(Number(psql(`select count(*) from public.folio_lines where booking_id = ${lit(shared)} and kind = 'night'`))).toBe(3);
     expect(Number(psql(`select count(*) from public.journal_entries e where e.event_type = 'night' and e.source_id in (select id from public.folio_lines where booking_id = ${lit(shared)})`))).toBe(3);
     expect(JSON.stringify(getFolio(b, shared).charges)).toBe(JSON.stringify(getFolio(a.ctx, shared).charges));
-    expect(getFolio(a.ctx, shared).charges).toEqual([{ currency: 'LKR', amount: 3 * 1_200_000 + 2 * 150_000 }]);
+    expect(getFolio(a.ctx, shared).charges).toEqual([{ currency: 'LKR', amount: 3 * 1_200_000 + 2 * 150_000 + 30_000 }]);
+    // The Cola sold on device B took one from the stock on device A too.
+    const colaStock = a.db.scalar<string>('SELECT inventory_item_id FROM extra_items WHERE id = ?', [cola], '');
+    expect(stockLevel(a.ctx, colaStock)).toEqual({ qtyMilli: 23_000, valueMinor: 23 * 18_000, avgCostMinor: 18_000 });
+    expect(psql(`select coalesce(parent_id, '-') || ' ' || coalesce(is_group, 0) from public.extra_items where id in (${lit(softDrinks)}, ${lit(cola)}) order by is_group desc`)).toBe(`- 1\n${softDrinks} 0`);
     expect(psql(`select series || number from public.receipts where property_id = ${lit(P)} order by series`)).toBe('A1\nB1');
 
     // Syncing again changes nothing, on the devices or on the server.
