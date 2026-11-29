@@ -1,0 +1,319 @@
+/**
+ * An update keeps everything an owner has. Each fixture in test/fixtures is a database made by a
+ * released version with its own functions (make-fixture.ts), with the figures that version showed
+ * and a backup file it wrote. This test opens it with the current code, as the updated app does.
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import * as api from '../src';
+import {
+  type Ctx,
+  Db,
+  MIGRATIONS,
+  SCHEMA_VERSION,
+  TABLES,
+  TABLE_BY_NAME,
+  acct,
+  addExtraItem,
+  bookingProfit,
+  changeExpenseTax,
+  correctSale,
+  dashboard,
+  exportBackup,
+  extrasMenu,
+  forecast,
+  getFolio,
+  getSale,
+  groupProducts,
+  importBackup,
+  journal,
+  listBookings,
+  listExpenses,
+  listTaxes,
+  openSession,
+  opportunities,
+  profitBy,
+  recordExpense,
+  sellBasket,
+  setInputTax,
+  setStayUsage,
+  setUtilityContract,
+  stableId,
+  stayUsage,
+  taxSetup,
+  taxSummary,
+  taxesOwed,
+  takePayment,
+  toXlsx,
+  trialBalance,
+  updateExtraItem,
+  utilityContracts,
+  utilityShares,
+  verifyLedger,
+} from '../src';
+import { nodeDriver, nodeRandom, openNodeDb } from '../src/drivers/node';
+import { FIXTURE_NOW, FIXTURE_PASSPHRASE, type Facts, asStored, columnsOf, computeFacts, hashRows, rowsOf } from './fixtures/facts';
+
+/** Every released version with a fixture. Add each new release (see make-fixture.ts). */
+const RELEASED = ['v0.1.1'] as const;
+const DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+
+/** Tables of the app that are not in TABLES (local only, never synced). */
+const LOCAL_TABLES = ['meta', 'sequences', 'sync_outbox', 'sqlite_sequence'];
+
+const facts = (v: string): Facts => JSON.parse(readFileSync(join(DIR, `${v}.facts.json`), 'utf8')) as Facts;
+
+/** The released database as it is on the phone before the update: not opened by the current code yet. */
+function released(v: string): Db {
+  const driver = nodeDriver();
+  driver.exec(readFileSync(join(DIR, `${v}.sql`), 'utf8'));
+  return new Db(driver);
+}
+
+function session(db: Db, at: { now: Date }): Ctx {
+  const ctx = openSession(db, { random: nodeRandom, clock: () => at.now, tzOffsetMin: 330 });
+  if (!ctx) throw new Error('no session in the fixture');
+  return ctx;
+}
+
+/** Per-stay profit since schema 4 also divides electricity and water (utilities.ts): only these fields may differ. */
+const PER_STAY_CHANGES = ['contribution', 'fixedShare', 'profit', 'costs', 'utilities'];
+const withoutPerStayChanges = (rows: unknown): unknown =>
+  (rows as Array<Record<string, unknown>>).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !PER_STAY_CHANGES.includes(k))));
+const byKey = (rows: unknown, key: string): Record<string, unknown> =>
+  Object.fromEntries((rows as Array<Record<string, unknown>>).map((r) => [String(r[key]), r]));
+
+const omit = (x: unknown, keys: string[]): Record<string, unknown> => Object.fromEntries(Object.entries(x as object).filter(([k]) => !keys.includes(k)));
+
+/**
+ * The books and every figure except the cost of extras (see expectSameExtrasCost), old against new;
+ * `now` is what the current code computes. New fields may be added, no old field may change.
+ */
+function expectSameFigures(old: Facts, now: Facts): void {
+  const same = [
+    'ledger',
+    'trialBalance',
+    'months',
+    'profitAndLoss',
+    'profitAndLossAll',
+    'cashSummary',
+    'monthSummary',
+    'channelPerformance',
+    'balanceSheet',
+    'moneyBalances',
+    'openBills',
+    'unpaidExpenses',
+    'platformOpen',
+    'inventory',
+    'today_overview',
+    'forecast',
+    'receipts',
+    'sequences',
+  ] as const;
+  for (const k of same) expect.soft(now[k], k).toMatchObject(old[k] as object);
+  expect.soft(omit(now.dashboard, ['extras']), 'dashboard').toMatchObject(omit(old.dashboard, ['extras']));
+  const pb = now.profitBy as Record<string, { rows: unknown[]; total: Record<string, unknown> }>;
+  const opb = old.profitBy as Record<string, { rows: unknown[]; total: Record<string, unknown> }>;
+  expect.soft(pb.month, 'profitBy month').toMatchObject(opb.month);
+  for (const by of ['guest', 'room']) {
+    expect.soft(byKey(withoutPerStayChanges(pb[by].rows), 'id'), `profitBy ${by}`).toMatchObject(byKey(withoutPerStayChanges(opb[by].rows), 'id'));
+    expect.soft(pb[by].total.revenue, `profitBy ${by} revenue`).toBe(opb[by].total.revenue);
+  }
+  for (const m of old.months) {
+    const strip = (rows: unknown) => (withoutPerStayChanges(rows) as unknown[]).map((r) => omit(r, ['extrasCost']));
+    expect.soft(byKey(strip(now.bookingProfit[m]), 'bookingId'), `bookingProfit ${m}`).toMatchObject(byKey(strip(old.bookingProfit[m]), 'bookingId'));
+  }
+}
+
+describe.each(RELEASED)('upgrade from %s', (version) => {
+  const old = facts(version);
+
+  it('the fixture is the database that version made', () => {
+    const db = released(version);
+    expect(columnsOf(db)).toEqual(old.columns);
+    for (const [table, cols] of Object.entries(old.columns)) expect(hashRows(rowsOf(db, table, cols)), table).toBe(old.rowHashes[table]);
+  });
+
+  it('the current code still has every table and column of that version', () => {
+    for (const [table, cols] of Object.entries(old.columns)) {
+      if (LOCAL_TABLES.includes(table)) continue;
+      expect(TABLE_BY_NAME[table], `table ${table}`).toBeDefined();
+      for (const c of cols) expect(Object.keys(TABLE_BY_NAME[table].cols), `${table}.${c}`).toContain(c);
+    }
+  });
+
+  it('keeps every row in every column, adds the new columns empty', () => {
+    const db = released(version);
+    const before = Object.fromEntries(Object.entries(old.columns).map(([t, cols]) => [t, rowsOf(db, t, cols)]));
+    db.migrate();
+    const after = columnsOf(db);
+    for (const [table, cols] of Object.entries(old.columns)) {
+      expect(after[table], `columns of ${table}`).toEqual(expect.arrayContaining(cols));
+      const rows = rowsOf(db, table, cols);
+      if (table === 'meta') {
+        const ver = (rs: typeof rows) => rs.filter((r) => r.key !== 'schema_version');
+        expect(ver(rows)).toEqual(ver(before.meta));
+        expect(rows.find((r) => r.key === 'schema_version')?.value).toBe(String(SCHEMA_VERSION));
+      } else {
+        expect(rows, table).toEqual(before[table]);
+      }
+      for (const c of after[table].filter((x) => !cols.includes(x))) {
+        expect(db.scalar<number>(`SELECT COUNT(*) FROM ${table} WHERE ${c} IS NOT NULL`, [], 0), `${table}.${c} is new and empty`).toBe(0);
+      }
+    }
+    // Every column of the current schema exists, on old tables and new ones.
+    for (const def of TABLES) expect(after[def.name], def.name).toEqual(expect.arrayContaining(Object.keys(def.cols)));
+  });
+
+  it('shows the same figures after the update', () => {
+    const db = released(version);
+    db.migrate();
+    const ctx = session(db, { now: new Date(FIXTURE_NOW) });
+    const now = asStored(computeFacts(api, ctx, 'current'));
+    expectSameFigures(old, now);
+    const property = now.property as Record<string, unknown>;
+    expect(property).toMatchObject(old.property);
+    for (const c of Object.keys(property).filter((k) => !(k in old.property))) expect(property[c], `property.${c}`).toBeNull();
+    expect(now.meta.filter((r) => r.key !== 'schema_version')).toEqual(old.meta.filter((r) => r.key !== 'schema_version'));
+  });
+
+  it('opening it a second time changes nothing', () => {
+    const db = released(version);
+    db.migrate();
+    const snapshot = () => {
+      const cols = columnsOf(db);
+      return {
+        cols,
+        rows: Object.fromEntries(Object.entries(cols).map(([t, c]) => [t, hashRows(rowsOf(db, t, c))])),
+        objects: db.all("SELECT type, name, sql FROM sqlite_master ORDER BY type, name"),
+      };
+    };
+    const first = snapshot();
+    db.migrate();
+    expect(snapshot()).toEqual(first);
+  });
+
+  it('restoring its backup file gives the same books', () => {
+    const db = openNodeDb();
+    const header = importBackup(db, new Uint8Array(readFileSync(join(DIR, `${version}.hbk`))), FIXTURE_PASSPHRASE);
+    expect(header.schemaVersion).toBe(Number(old.meta.find((r) => r.key === 'schema_version')?.value));
+    const ctx = session(db, { now: new Date(FIXTURE_NOW) });
+    for (const def of TABLES) {
+      expect(hashRows(rowsOf(db, def.name, old.columns[def.name])), def.name).toBe(old.rowHashes[def.name]);
+    }
+    const now = asStored(computeFacts(api, ctx, 'current'));
+    expectSameFigures(old, now);
+    expect(now.property).toMatchObject(old.property);
+    // A backup carries the identity of the property, user and device, the app language and the notice.
+    const travels = ['property_id', 'user_id', 'device_id', 'ui_language', 'notice_ack_at'];
+    expect(now.meta.filter((r) => travels.includes(String(r.key)))).toEqual(old.meta.filter((r) => travels.includes(String(r.key))));
+  });
+
+  it('the current functions work on the upgraded books', () => {
+    const db = released(version);
+    db.migrate();
+    const at = { now: new Date('2026-11-29T05:00:00Z') };
+    const ctx = session(db, at);
+    api.restoreSyncState(db);
+    const extra = (key: string) => stableId(ctx.propertyId, 'extra', key);
+    const inHouse = listBookings(ctx, { status: ['checked_in'] });
+    expect(inHouse.length).toBeGreaterThan(0);
+
+    // Products and groups.
+    const menu = extrasMenu(ctx);
+    expect(menu.length).toBeGreaterThan(5);
+    expect(menu.every((x) => x.is_group !== 1)).toBe(true);
+    const group = addExtraItem(ctx, { name: 'Drinks', icon: 'soft_drink', priceMinor: 0, isGroup: true });
+    updateExtraItem(ctx, extra('water'), { parent_id: group });
+    expect(groupProducts(ctx, group).map((x) => x.id)).toEqual([extra('water')]);
+    expect(extrasMenu(ctx).some((x) => x.id === group)).toBe(true);
+
+    // A walk-in buys and the sale is corrected.
+    const sale = sellBasket(ctx, { lines: [{ extraItemId: extra('water'), qty: 2 }, { extraItemId: extra('beer'), qty: 1 }], tenders: [{ amountMinor: 200_000, currency: 'LKR', method: 'cash' }] });
+    const fixed = correctSale(ctx, sale.saleId, { lines: [{ extraItemId: extra('water'), qty: 1 }, { extraItemId: extra('soft_drink'), qty: 1 }], reason: 'One water less' });
+    expect(getSale(ctx, fixed).lines.length).toBe(2);
+
+    // A guest in the house pays with a tip.
+    const stay = inHouse[0];
+    const due = getFolio(ctx, stay.id).balances.filter((b) => b.currency === 'LKR' && b.txn > 0)[0]?.txn ?? 0;
+    takePayment(ctx, { bookingId: stay.id, tenders: [{ amountMinor: due + 50_000, currency: 'LKR', method: 'cash' }], overpaidAsTip: true });
+
+    // Taxes, also the tax on purchases on a bill made by the old version (tax_minor NULL).
+    expect(listTaxes(ctx).length).toBeGreaterThan(0);
+    expect(taxSetup(ctx).inputTax).toBe(false);
+    setInputTax(ctx, true);
+    const oldBill = listExpenses(ctx).find((e) => e.status === 'posted' && e.tax_minor === null && e.currency === 'LKR' && e.created_at < '2026-11-28');
+    expect(oldBill).toBeDefined();
+    changeExpenseTax(ctx, oldBill!.id, 1_000);
+    recordExpense(ctx, { accountId: acct(ctx, 'exp_repairs'), amountMinor: 118_000, taxMinor: 18_000, paid: 'cash' });
+    expect(taxSummary(ctx, '2026-11-01', '2026-11-30').show).toBe(true);
+    expect(Number.isInteger(taxesOwed(ctx))).toBe(true);
+
+    // Electricity and water: no contract and no usage until the owner enters them.
+    expect(utilityContracts(ctx)).toEqual({ electricity: { fixedMinor: null, unitMinor: null }, water: { fixedMinor: null, unitMinor: null } });
+    expect(stayUsage(ctx, stay.id)).toEqual({ electricityMilli: null, waterMilli: null });
+    expect(utilityShares(ctx, '2026-11-01', '2026-11-30').size).toBeGreaterThan(0);
+    setUtilityContract(ctx, 'electricity', { fixedMinor: 100_000, unitMinor: 6_000 });
+    setStayUsage(ctx, stay.id, { electricityMilli: 42_500 });
+    expect(stayUsage(ctx, stay.id).electricityMilli).toBe(42_500);
+    const october = listBookings(ctx).find((b) => b.check_in < '2026-10-31' && b.status === 'checked_out');
+    expect(() => setStayUsage(ctx, october!.id, { waterMilli: 1_000 })).toThrow(/locked/);
+
+    // Reports, forecast, export.
+    expect(bookingProfit(ctx, '2026-11').length).toBeGreaterThan(0);
+    for (const by of ['guest', 'room', 'extra', 'month'] as const) expect(profitBy(ctx, '2026-10-01', '2026-11-29', by).rows.length).toBeGreaterThan(0);
+    expect(dashboard(ctx).tax.show).toBe(true);
+    expect(forecast(ctx, 3).months.length).toBeGreaterThanOrEqual(3);
+    opportunities(ctx);
+    const entries = journal(ctx, { from: '2026-10-01', to: '2026-11-29', limit: 10_000 });
+    expect(entries.length).toBeGreaterThan(400);
+    const xlsx = toXlsx([{ name: 'Journal', rows: [['Date', 'Memo'], ...entries.map((e) => [e.date, e.memo ?? ''])] }]);
+    expect(xlsx.length).toBeGreaterThan(1000);
+
+    const check = verifyLedger(ctx);
+    expect(check).toMatchObject({ ok: true, total: 0, unbalancedEntries: [], lkrMismatches: 0 });
+
+    // A new backup of the upgraded books restores to the same books.
+    const bytes = exportBackup(db, { passphrase: FIXTURE_PASSPHRASE, random: nodeRandom, now: at.now.toISOString(), logN: 10 });
+    const copy = openNodeDb();
+    importBackup(copy, bytes, FIXTURE_PASSPHRASE);
+    for (const def of TABLES) {
+      const cols = Object.keys(def.cols);
+      expect(hashRows(rowsOf(copy, def.name, cols)), def.name).toBe(hashRows(rowsOf(db, def.name, cols)));
+    }
+    expect(trialBalance(session(copy, at))).toEqual(trialBalance(ctx));
+  });
+});
+
+describe('upgrade hazards', () => {
+  const v = RELEASED[RELEASED.length - 1];
+  const snapshot = (db: Db) => {
+    const cols = columnsOf(db);
+    return {
+      cols,
+      rows: Object.fromEntries(Object.entries(cols).map(([t, c]) => [t, hashRows(rowsOf(db, t, c))])),
+      objects: db.all('SELECT type, name, sql FROM sqlite_master ORDER BY type, name'),
+    };
+  };
+
+  it('every released migration step only adds columns that exist in the schema', () => {
+    for (const step of MIGRATIONS) for (const [table, column] of step.addColumns) expect(TABLE_BY_NAME[table]?.cols[column], `${table}.${column}`).toMatch(/\?$/);
+  });
+
+  it('an upgrade that fails leaves the database as the released version left it', () => {
+    const db = released(v);
+    const first = snapshot(db);
+    MIGRATIONS.push({ version: SCHEMA_VERSION, addColumns: [['property', 'no_such_column']] });
+    try {
+      expect(() => db.migrate()).toThrow(/Unknown column/);
+    } finally {
+      MIGRATIONS.pop();
+    }
+    expect(snapshot(db)).toEqual(first);
+    // And it opens fine once the app is right again.
+    db.migrate();
+    expect(db.getMeta('schema_version')).toBe(String(SCHEMA_VERSION));
+  });
+});
