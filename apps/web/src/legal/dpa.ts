@@ -4,7 +4,7 @@ import type { LegalDocument } from './types';
 
 export const dpa: LegalDocument = {
   title: 'Data processing agreement (template)',
-  updated: '2026-11-27',
+  updated: '2026-11-29',
   intro: [
     `This agreement forms part of the Cloud plan terms between the guesthouse or homestay that subscribes (the "Controller") and ${site.operator} (the "Processor"). It applies when the Processor handles personal data for the Controller through the ${site.name} Cloud plan.`,
     "It is drafted with the Sri Lanka Personal Data Protection Act, No. 9 of 2022, as amended, in mind (the \"Act\"), in particular its provisions on controllers and processors and on processing outside Sri Lanka. Section references and the instruments the Data Protection Authority requires must be checked by counsel against the Act, the commencement orders and the Authority's directives in force at the time of signing.",
@@ -84,8 +84,8 @@ export const dpa: LegalDocument = {
         'Financial records are append-only: they cannot be edited or deleted, only corrected by a new, visible entry. Every change is recorded in an audit log.',
         'Passport details encrypted on the device before upload; the Processor cannot read them.',
         'Administrative access limited to named staff, with multi-factor sign-in, and logged.',
-        'Daily backups, tested restores, 30 days of restore points.',
-        'Secrets kept in the hosting providers\' secret stores, never in source code or app builds.',
+        'Daily backups, each kept for 30 days as a restore point.',
+        'Secrets kept in the hosting providers\' secret stores or in database settings that no app or API access can read, never in source code or app builds.',
       ],
     },
     {

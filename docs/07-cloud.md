@@ -13,6 +13,7 @@ website", section 5).
 | Row level security, role → table rules | Supabase Postgres | `0003_rls.sql` |
 | `sync_push`, `sync_pull`, export, delete-my-data, backups | Supabase Postgres | `0004_sync.sql` |
 | Backup bucket and download policy | Supabase Storage | `0005_storage.sql` |
+| Daily backup schedule (pg_cron, pg_net), cron secret, expiry for every property | Supabase Postgres | `0015_daily_backup.sql` |
 | Guesthouse website: table `sites`, its functions, bucket `site-photos` | Supabase Postgres and Storage | `0008_sites.sql`, `0010_sites_free.sql` (rooms, photo limits), `0014_sites_premium.sql` (plan needed again) |
 | Booking import (LLM), daily backup, delete-my-data | Supabase Edge Functions (Deno) | `supabase/functions/*` |
 | Sync transport, account calls, iCal polling | App | `apps/mobile/src/lib/cloud.ts` (plain `fetch`, no supabase-js) |
@@ -120,9 +121,23 @@ The app's own offline licence check (30 days) is separate; this is the server-si
   `import_drafts` row is stored. It never creates a booking. The app lists drafts
   (`fetchImportDrafts`), the owner confirms, the app calls `createBooking` locally and then
   `resolveImportDraft`. The e-mail body and the image are not stored.
-* **Backups** (`functions/daily-backup`, pg_cron 20:30 UTC): `export_my_data` → gzip → bucket
-  `backups/<property>/<date>.json.gz`; `take_backup` keeps 30 days. The owner can download a
-  restore point with their login.
+* **Backups** (`functions/daily-backup`, pg_cron job `homey-daily-backup` at 20:30 UTC, set up by
+  `0015_daily_backup.sql`): for every property with a live plan and no backup yet that UTC day,
+  oldest backup first, `export_my_data` → gzip → bucket `backups/<property>/<YYYY-MM-DD>.json.gz` →
+  `take_backup`. Restore points are kept 30 days. Every run also removes older ones of any property,
+  including a guesthouse whose plan has ended (`expired_backups`, then `forget_backups` once the files
+  are gone), and files older than 31 days that no row names any more. A run starts no new property
+  after 100 s, so it answers within the platform's limit; the rest are first the next day.
+  **The gate:** the job sends header `x-cron-secret`. The database made that value itself
+  (`private.config` key `cron_secret`, readable by no app or API role); nobody sets or sees it. The
+  function does not know it either: it asks `cron_secret_ok` (service key only). No header, a wrong
+  one, or any error during the check → 403 and nothing is done. The function runs without JWT
+  verification, so this is its only gate.
+  **Restoring:** the owner can download a restore point only through the Storage API with their own
+  login (policy `homey_backups_owner_read`, `0005_storage.sql`). No screen in the app or on the account
+  page offers it, and the app cannot read the file: its restore takes only the encrypted `.hbk` file
+  from the phone's own backup screen. Putting a restore point back is manual work on the database;
+  there is no tool for it and it has not been tested (section 8).
 * **Delete my data** (`functions/delete-my-data` → `delete_my_data`): owner only; removes every row
   of the property including the financial tables, the drafts, the inbound address, the memberships
   and the backup files; keeps a `deletion_requests` row as evidence and the Stripe subscription row
@@ -184,29 +199,31 @@ platforms' calendars, is block 1 and needs no Cloud).
 
 ## 6. Setting up a Supabase project
 
-Nothing in this repository has been applied to a real project yet.
+The steps for a project from scratch.
 
 ```bash
 supabase link --project-ref <ref>
 supabase db push                                   # applies supabase/migrations in order
 supabase functions deploy inbound-email --no-verify-jwt   # authenticated by x-inbound-secret or the user's JWT itself
-supabase functions deploy daily-backup --no-verify-jwt    # authenticated by x-cron-secret
+supabase functions deploy daily-backup --no-verify-jwt    # called by pg_cron; checks x-cron-secret with cron_secret_ok
 supabase functions deploy delete-my-data
-supabase secrets set ANTHROPIC_API_KEY=… INBOUND_WEBHOOK_SECRET=… CRON_SECRET=… IMPORT_MODEL=claude-haiku-5-5
+supabase secrets set ANTHROPIC_API_KEY=… INBOUND_WEBHOOK_SECRET=… IMPORT_MODEL=claude-haiku-5-5
 ```
+
+The daily backup needs no secret from you: `0015_daily_backup.sql` installs `pg_cron` and `pg_net`,
+makes the cron secret inside the database and schedules the job.
 
 Then, once, in the SQL editor:
 
 ```sql
 insert into private.config (key, value) values
   ('data_region', '<region of the project>'),
-  ('functions_url', 'https://<ref>.functions.supabase.co'),
-  ('cron_secret', '<same value as CRON_SECRET>')
+  ('functions_url', 'https://<project-ref>.supabase.co/functions/v1')
 on conflict (key) do update set value = excluded.value;
 ```
 
-Enable the `pg_cron` and `pg_net` extensions before `0004_sync.sql` runs (or re-run its last block)
-to schedule the daily backup. Point the e-mail provider's inbound webhook at
+`functions_url` is the base of the project's function URLs, without a trailing `/daily-backup`; the
+job adds that. Until it is set the job runs and does nothing. Point the e-mail provider's inbound webhook at
 `…/functions/v1/inbound-email` with header `x-inbound-secret`.
 
 **Region.** A Supabase project lives in one region, chosen at creation and not changeable later; the
@@ -227,6 +244,9 @@ PG_TEST_URL=postgres://homey_test:homey_test@localhost:5432/homey_test npm test 
 
 Without `PG_TEST_URL` the test is skipped. `supabase/tests/00_stubs.sql` supplies the few things a
 plain Postgres lacks (`auth.users`, `auth.uid()`, the `anon` / `authenticated` / `service_role` roles).
+The daily-backup schedule is tested only where the test database has pg_cron, e.g.
+`apt-get install postgresql-16-cron`, then `alter system set shared_preload_libraries = 'pg_cron'`,
+`alter system set cron.database_name = 'homey_test'` and a restart; `pg_net` is replaced by a stand-in.
 
 ## 8. Known limits
 
@@ -236,9 +256,14 @@ plain Postgres lacks (`auth.users`, `auth.uid()`, the `anon` / `authenticated` /
   check-in at two different exchange rates) keeps the first version on the server; the second
   device keeps its own local version. Rare, detectable with `ledger_check`, not yet resolved automatically.
 * Receipt and bill photos are not synced (rows carry a local file path only).
-* Restoring a cloud backup onto a phone is not implemented yet (the file can be downloaded).
-* The pg_cron schedule and the edge functions could not be run in this repository's test
-  environment; the SQL functions they call are covered by the Postgres test. The website's photo
+* A restore point cannot be put back yet: no button in the app or on the account page, the app
+  cannot read the file (it restores only its own `.hbk` file), and no restore has been tested. The
+  owner can download the file through the Storage API with their login (section 5).
+* The edge functions are not run in CI (no Deno there; `supabase/functions/tsconfig.json` lets tsc
+  type-check them, but CI has no step for it). The SQL functions they call are covered by the Postgres
+  test. Where the test database has pg_cron, the test also schedules the job and runs its command
+  against a stand-in for `pg_net`; CI's `postgres:16` has neither, so there it checks only that the
+  migration skips the schedule. The website's photo
   policies are tested against a stand-in for Supabase Storage (tables and path helpers copied from
   Supabase), not against Supabase Storage itself.
 * One page per guesthouse, and publishing needs an active plan for that guesthouse. App 0.1.2
