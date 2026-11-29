@@ -129,18 +129,32 @@ function expectSameFigures(old: Facts, now: Facts): void {
 }
 
 /**
- * The cost of extras in the profit figures. Since commit 2f9e3a6 (schema 3) the estimated cost of an
- * extra counts per sale that took nothing from stock, no longer by whether the product is linked to
- * stock today. Not the per-guest exception for electricity and water: reported for a decision.
+ * The cost of extras in the profit figures: the one figure that is meant to differ, accepted on
+ * 29 November 2026. Since schema 3 the estimated cost of an extra counts per sale that took nothing
+ * from stock. v0.1.1 dropped that cost for every earlier sale as soon as the product was linked to
+ * stock, which made old profit look higher than it was. After the update those earlier sales carry
+ * their estimated cost again: the cost can only go up, only for products linked to stock, and sales
+ * and revenue stay as they were. The books are not touched (see the test above).
  */
-function expectSameExtrasCost(old: Facts, now: Facts): void {
-  for (const m of old.months) {
-    expect.soft(now.extrasPerformance[m], `extrasPerformance ${m}`).toMatchObject(old.extrasPerformance[m] as object);
-    const cost = (rows: unknown) => Object.fromEntries((rows as Array<Record<string, unknown>>).map((r) => [String(r.bookingId), r.extrasCost]));
-    expect.soft(cost(now.bookingProfit[m]), `bookingProfit ${m} extrasCost`).toEqual(cost(old.bookingProfit[m]));
+function expectExtrasCostOnlyRestored(old: Facts, now: Facts, linked: string[], restoredMinor: number): void {
+  type Row = { key: string; count: number; revenue: number; costs: number; profit: number };
+  const rows = (f: Facts) => (f.profitBy as { extra: { rows: Row[] } }).extra.rows;
+  let restored = 0;
+  for (const was of rows(old)) {
+    const is = rows(now).find((r) => r.key === was.key);
+    expect(is, was.key).toBeDefined();
+    expect.soft({ count: is!.count, revenue: is!.revenue }, was.key).toEqual({ count: was.count, revenue: was.revenue });
+    expect.soft(is!.revenue - is!.costs, `${was.key} profit`).toBe(is!.profit);
+    if (linked.includes(was.key)) expect.soft(is!.costs, `${was.key} costs`).toBeGreaterThanOrEqual(was.costs);
+    else expect.soft(is!.costs, `${was.key} costs`).toBe(was.costs);
+    restored += is!.costs - was.costs;
   }
-  expect.soft((now.dashboard as Record<string, unknown>).extras, 'dashboard extras').toMatchObject((old.dashboard as Record<string, object>).extras);
-  expect.soft((now.profitBy as Record<string, unknown>).extra, 'profitBy extra').toMatchObject((old.profitBy as Record<string, object>).extra);
+  expect.soft(restored, 'estimated cost restored on sales made before the stock link').toBe(restoredMinor);
+  for (const m of old.months) {
+    const cost = (list: unknown) => new Map((list as Array<{ bookingId: string; extrasCost: number }>).map((r) => [r.bookingId, r.extrasCost]));
+    const before = cost(old.bookingProfit[m]);
+    for (const [bookingId, extrasCost] of cost(now.bookingProfit[m])) expect.soft(extrasCost, `${m} ${bookingId}`).toBeGreaterThanOrEqual(before.get(bookingId) ?? 0);
+  }
 }
 
 describe.each(RELEASED)('upgrade from %s', (version) => {
@@ -195,11 +209,12 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
     expect(now.meta.filter((r) => r.key !== 'schema_version')).toEqual(old.meta.filter((r) => r.key !== 'schema_version'));
   });
 
-  it('shows the same cost of extras after the update', () => {
+  it('only puts back the estimated cost of extras sold before their stock link', () => {
     const db = released(version);
     db.migrate();
     const now = asStored(computeFacts(api, session(db, { now: new Date(FIXTURE_NOW) }), 'current'));
-    expectSameExtrasCost(old, now);
+    // Water and beer were sold for weeks and linked to stock later: LKR 34,080.00 of estimated cost.
+    expectExtrasCostOnlyRestored(old, now, ['water', 'beer'], 3_408_000);
   });
 
   it('opening it a second time changes nothing', () => {
