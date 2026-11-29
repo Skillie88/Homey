@@ -1,4 +1,4 @@
-import { type CashSummary, type JournalEntryView, type ProfitAndLoss, type TrialBalance, type XlsxSheet, formatAmount } from '@homey/core';
+import { type CashSummary, type JournalEntryView, type ProfitAndLoss, type TaxSummary, type TrialBalance, type XlsxSheet, formatAmount } from '@homey/core';
 
 /** Pure builders for the accountant exports (CSV and the monthly HTML/PDF report). No I/O here. */
 
@@ -97,6 +97,8 @@ export interface MonthlyReportInput {
   cash: CashSummary;
   trialBalance: TrialBalance;
   outstanding: { guests: number; platforms: Array<{ name: string; amount: number }>; unpaidBills: number; heldForOthers: number };
+  /** Tax charged, tax on purchases and the difference for the same days as the P&L; left out while taxes are off. */
+  tax?: TaxSummary;
   nameOf: NameOf;
   /** Looks up `dash.*` / `settings.*` labels in the report language. */
   t: Translate;
@@ -113,6 +115,14 @@ export function monthlyReportHtml(r: MonthlyReportInput): string {
     .map((x) => `<tr><td>${x.code}</td><td>${esc(r.nameOf(x))}</td><td class="n">${x.debit ? lkr(x.debit) : ''}</td><td class="n">${x.credit ? lkr(x.credit) : ''}</td></tr>`)
     .join('');
   const platforms = r.outstanding.platforms.map((p) => row(t('dash.from_platform', { name: p.name }), lkr(p.amount))).join('');
+  const tax = r.tax?.show
+    ? `<h2>${esc(t('dash.tax'))}</h2>
+<table><tbody>
+${row(t('dash.tax_charged'), lkr(r.tax.charged))}${row(t('dash.tax_purchases'), lkr(r.tax.onPurchases))}${row(r.tax.toPay < 0 ? t('dash.tax_to_get_back') : t('dash.tax_to_pay'), lkr(Math.abs(r.tax.toPay)), 'total')}
+</tbody></table>
+<p class="note">${esc(t('dash.tax_hint'))}</p>
+`
+    : '';
   return `<!doctype html><html lang="${esc(r.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 body{font-family:'Noto Sans Sinhala','Noto Sans Tamil','Noto Sans',sans-serif;color:#1a1a1a;margin:28px;font-size:12px;line-height:1.45}
@@ -138,7 +148,7 @@ ${row(t('dash.received'), lkr(r.cash.received))}${row(t('dash.paid'), lkr(r.cash
 </tbody></table>
 <p class="note">${esc(t('dash.report_basis_note'))}</p>
 
-<h2>${esc(t('dash.outstanding'))}</h2>
+${tax}<h2>${esc(t('dash.outstanding'))}</h2>
 <table><tbody>
 ${row(t('dash.from_guests'), lkr(r.outstanding.guests))}${platforms}${row(t('dash.unpaid_bills'), lkr(r.outstanding.unpaidBills))}${row(t('dash.held_total'), lkr(r.outstanding.heldForOthers))}
 </tbody></table>

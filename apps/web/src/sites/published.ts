@@ -9,7 +9,7 @@ import { cloudEnv, service } from '@/lib/supabase-server';
 
 import type { GuesthouseSite, Picture } from './types';
 
-/** What public.site_page returns (supabase/migrations/0008_sites.sql, rooms since 0009_sites_free.sql: the ones the app sent). */
+/** What public.site_page returns (supabase/migrations/0008_sites.sql, rooms since 0010_sites_free.sql: the ones the app sent). */
 interface SitePage {
   slug: string;
   design: string;
@@ -39,7 +39,7 @@ export function photoUrl(supabaseUrl: string, path: string): string {
 
 /**
  * A guesthouse's published website, read with the secret key. Null when the address is unknown,
- * the page is offline, or this site has no Supabase. No plan is needed (0009_sites_free.sql). Called by the page
+ * the page is offline, or this site has no Supabase. No plan is needed (0010_sites_free.sql). Called by the page
  * and its metadata; `cache` makes that one request.
  */
 export const publishedSite = cache(async (slug: string, lang: Lang): Promise<GuesthouseSite | null> => {

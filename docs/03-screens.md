@@ -60,7 +60,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 | S2 | Extras and prices | 1 | Icon, price, revenue category, stock link (2), estimated cost |
 | S3 | Channels | 1 | Default commission, payment model, payout delay; iCal URL (2) |
 | S4 | Fixed monthly costs | 1 | Recurring drafts |
-| S5 | Taxes and service charge | 1 | All off by default |
+| S5 | Taxes and service charge | 1 | All off by default. Switch **I charge tax to my guests**: one field **Tax percentage** (18 for a new tax: the IRD standard VAT rate, “usual rate in Sri Lanka, change it if yours differs”) and one choice **Tax comes on top of my prices** / **My prices already include the tax**, **Save**. Only then a second switch **I take the tax on my purchases off** (explanation behind “i”): costs get the field **Tax in this amount** (prefilled from amount and percentage, may be 0; also on monthly drafts and to correct a recorded cost). Service charge as before. Several taxes, “charged on”, tax on service charge: under **More options** (opens by itself when more than one tax exists). Month screen and dashboard: block **Tax** (charged, on purchases, to pay / to get back) for the screen's period. |
 | S6 | Chart of accounts | 1 | Rename, fixed/variable switch, add account |
 | S7 | Backup and restore | 1 | Export encrypted file → share; 7-day reminder; restore |
 | S8 | Security | 1 | PIN, fingerprint, auto-lock |

@@ -6,6 +6,7 @@ import {
   dashboard,
   formatAmount,
   generalLedger,
+  taxSummary,
   getProperty,
   journal,
   listAccounts,
@@ -97,6 +98,7 @@ export default function AccountantScreen() {
         cash: cashSummary(ctxExport, from, minDate(to, asOf)),
         trialBalance: tb,
         outstanding: { guests: d.outstandingGuests, platforms: d.outstandingPlatforms, unpaidBills: d.unpaidBills, heldForOthers: d.heldForOthers },
+        tax: taxSummary(ctxExport, from, minDate(to, asOf)),
         nameOf,
         t,
       });

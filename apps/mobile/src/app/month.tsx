@@ -1,4 +1,4 @@
-import { type MonthSummary, accountName, dashboard, defaultExtraName, monthOf } from '@homey/core';
+import { type MonthSummary, accountName, dashboard, defaultExtraName, monthOf, taxSetup } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { useApp, useCan, useQuery } from '@/lib/app';
 import { Bar, Btn, Card, Divider, Empty, Info, Line, money, Row, Screen, Section, Stat, Txt } from '@/ui';
 import { MonthPicker } from '@/ui/MonthPicker';
+import { TaxBlock } from '@/ui/TaxBlock';
 import { colors, icon, space } from '@/ui/theme';
 
 const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 1)}%`;
@@ -20,6 +21,7 @@ export default function MonthScreen() {
   const thisMonth = useQuery((ctx) => monthOf(ctx.today()));
   const [month, setMonth] = useState(thisMonth);
   const d = useQuery((ctx) => dashboard(ctx, month), [month]);
+  const inputTax = useQuery((ctx) => taxSetup(ctx).inputTax);
 
   if (!allowed) {
     return (
@@ -125,6 +127,8 @@ export default function MonthScreen() {
           {compare(d.netProfit, d.lastYear, (m) => m.netProfit, 'vs_year')}
         </Card>
       </Section>
+
+      <TaxBlock tax={d.tax} inputTax={inputTax} />
 
       <Section title={t('dash.rooms')}>
         <Card testID="dash-rooms">

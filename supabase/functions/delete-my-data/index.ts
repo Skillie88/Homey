@@ -10,9 +10,25 @@
  * The data on the owner's phone is not touched; the Stripe subscription is cancelled separately on
  * the website (billing records are kept as the law requires).
  */
-import { bearer, env, json, rest, RestError } from '../_shared/http.ts';
+import { bearer, env, json as plain, rest, RestError } from '../_shared/http.ts';
+
+/**
+ * The website's account page and the app in the browser call this from a web page, so the browser
+ * first asks whether that is allowed. Access is by the caller's own login token, never by cookie.
+ */
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type',
+  'access-control-allow-methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200): Response => {
+  const res = plain(body, status);
+  for (const [name, value] of Object.entries(CORS)) res.headers.set(name, value);
+  return res;
+};
 
 Deno.serve(async (req: Request): Promise<Response> => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   const token = bearer(req);
   if (!token) return json({ error: 'not_authenticated' }, 401);

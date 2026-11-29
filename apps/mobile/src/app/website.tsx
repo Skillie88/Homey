@@ -22,7 +22,7 @@ const PREVIEW: Record<SiteDesign, number> = {
   evening: require('../../assets/site-evening.jpg'),
 };
 const MAX_PHOTOS = 8;
-/** As many rooms as the server takes (save_my_site, 0009_sites_free.sql). */
+/** As many rooms as the server takes (save_my_site, 0010_sites_free.sql). */
 const MAX_ROOMS = 30;
 
 type Out = 'loading' | 'ready' | 'sign_in' | 'other_account' | 'no_connection' | 'unavailable' | 'demo';

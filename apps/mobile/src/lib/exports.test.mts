@@ -102,5 +102,18 @@ describe('accountant exports', () => {
     expect(html).toContain('dash.from_platform:Booking.com');
     expect(html).toContain('1,234.00');
     expect(html).toContain('dash.tb_difference:0.00');
+    expect(html).not.toContain('dash.tax_charged'); // taxes off: no tax section
+  });
+
+  it('monthly report lists the tax figures when taxes are on', () => {
+    const ctx = sample();
+    const t = (key: string) => key;
+    const base = { propertyName: 'Palm Rest', periodLabel: 'December 2026', generatedAt: '2026-12-31', lang: 'en', pnl: profitAndLoss(ctx, '2026-12-01', '2026-12-31'), cash: cashSummary(ctx, '2026-12-01', '2026-12-31'), trialBalance: trialBalance(ctx, '2026-12-31'), outstanding: { guests: 0, platforms: [], unpaidBills: 0, heldForOthers: 0 }, nameOf, t };
+    const html = monthlyReportHtml({ ...base, tax: { from: '2026-12-01', to: '2026-12-31', show: true, charged: 360_000, onPurchases: 180_000, toPay: 180_000 } });
+    expect(html).toMatch(/dash\.tax_charged<\/td><td class="n">3,600\.00/);
+    expect(html).toMatch(/dash\.tax_purchases<\/td><td class="n">1,800\.00/);
+    expect(html).toMatch(/dash\.tax_to_pay<\/td><td class="n">1,800\.00/);
+    const back = monthlyReportHtml({ ...base, tax: { from: '2026-12-01', to: '2026-12-31', show: true, charged: 0, onPurchases: 180_000, toPay: -180_000 } });
+    expect(back).toMatch(/dash\.tax_to_get_back<\/td><td class="n">1,800\.00/);
   });
 });

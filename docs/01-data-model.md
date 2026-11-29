@@ -9,6 +9,11 @@ One SQLite schema on the device (`packages/core/src/schema.ts`), mirrored 1:1 in
   Stored on **every** foreign-currency ledger line, payment, expense and booking.
 * Dates – business dates are `YYYY-MM-DD` text in the property's timezone (Asia/Colombo); timestamps are UTC ISO-8601.
 * **A** = append-only (triggers abort UPDATE/DELETE). **M** = master data (last-write-wins + audit log).
+* Schema changes: a new database gets the whole schema from `TABLES`. A database made by an older app is
+  brought up to `SCHEMA_VERSION` by the steps in `MIGRATIONS` (schema.ts), run by `Db.migrate()` at every
+  start: only nullable columns are added, never an old step edited. Every added column also needs a
+  hand-written server migration (`alter table … add column if not exists` + the sync whitelist), e.g.
+  `0009_simple_taxes.sql`; a test checks that it exists.
 
 ## Ledger
 
@@ -56,7 +61,7 @@ received goes to **FX gain/loss**.
 
 | Table | Class | Columns |
 |---|---|---|
-| `property` | M | `id`, `name`, `base_currency` (LKR), `tz_offset_min` (330), `default_language`, `receipt_footer`, `service_charge_bps` (0 = off), `locked_through` (period lock), `passport_retention_days`, `created_at` |
+| `property` | M | `id`, `name`, `base_currency` (LKR), `tz_offset_min` (330), `default_language`, `receipt_footer`, `service_charge_bps` (0 = off), `locked_through` (period lock), `passport_retention_days`, `created_at`, `input_tax` (1 = tax on purchases is taken off; null/0 = off; schema 2) |
 | `taxes` | M | `id`, `name`, `rate_bps`, `applies_to` rooms/extras/all, `inclusive` 0/1, `on_service_charge` 0/1, `enabled` (**default 0**), `sort` |
 | `users` | M | `id`, `name`, `role` owner/manager/staff, `pin_hash`, `active` |
 | `devices` | M | `id`, `name`, `series` (receipt series letter) |
@@ -101,7 +106,7 @@ Stock on hand = `SUM(qty_milli)`, stock value = `SUM(value_minor)`, moving avera
 | Table | Class | Columns |
 |---|---|---|
 | `suppliers` | M | `id`, `name`, `phone` |
-| `expenses` | M (header) | `id`, `expense_date`, `account_id`, `amount_minor`, `currency`, `fx_rate_e6`, `supplier_id`, `memo`, `photo_uri`, `status` draft/posted/void, `recurring_id`, `entry_id`. The amounts are frozen once `status = posted`; changing a posted expense = void + new. |
+| `expenses` | M (header) | `id`, `expense_date`, `account_id`, `amount_minor`, `currency`, `fx_rate_e6`, `supplier_id`, `memo`, `photo_uri`, `status` draft/posted/void, `recurring_id`, `entry_id`, `tax_minor` (reclaimable tax inside `amount_minor`, null = none; schema 2). The amounts are frozen once `status = posted`; changing a posted expense = void + new. Only the tax part can be corrected (`changeExpenseTax`, an extra entry). |
 | `recurring_expenses` | M | `id`, `name`, `account_id`, `amount_minor`, `currency`, `day_of_month`, `active` – the app creates one **draft** expense per month |
 | `cash_counts` | A | `id`, `account_id`, `count_date`, `expected_minor`, `counted_minor`, `entry_id` |
 

@@ -1,11 +1,11 @@
-import { type PayMethod, acct, moneyAccount } from '../accounts';
-import { type Ctx, DomainError, audit, stamp } from '../db';
+import { type PayMethod, acct, ensureAccount, moneyAccount } from '../accounts';
+import { type Ctx, DomainError, type Row, audit, stamp } from '../db';
 import { type MonthStr, daysInMonth, monthOf } from '../dates';
 import { stableId } from '../ids';
-import { bucket, cr, dr, post, relieve, reverse } from '../ledger';
+import { bucket, cr, dr, post, relieve, reverse, reversalDate } from '../ledger';
 import { BASE_CURRENCY, assertMinor, isCurrency, toBase } from '../money';
 import { moneyOutBase } from './payments';
-import { requireRate } from './setup';
+import { requireRate, taxSetup } from './setup';
 import { fxLines } from './settle';
 
 export interface SupplierRow {
@@ -47,6 +47,11 @@ export interface ExpenseInput {
   photoUri?: string | null;
   /** Paid now with this method, or null = pay later (supplier payable). */
   paid: PayMethod | null;
+  /**
+   * Tax inside `amountMinor` that the owner takes off the tax owed ("tax to reclaim"). Only while the
+   * tax on purchases is switched on; 0 or left out = the whole amount is the cost.
+   */
+  taxMinor?: number | null;
 }
 
 export interface ExpenseRow {
@@ -64,6 +69,8 @@ export interface ExpenseRow {
   period: string | null;
   entry_id: string | null;
   created_at: string;
+  /** Reclaimable tax inside amount_minor; null = none recorded. */
+  tax_minor: number | null;
 }
 
 export interface ExpenseView extends ExpenseRow {
@@ -74,11 +81,38 @@ export interface ExpenseView extends ExpenseRow {
   open_minor: number;
 }
 
-function postExpense(ctx: Ctx, id: string, e: Required<Pick<ExpenseInput, 'accountId' | 'amountMinor' | 'paid'>> & { date: string; currency: string; rateE6: number; supplierId: string | null; memo: string | null }): string {
+/** Checks the tax part of a cost: whole minor units, not negative, less than the amount, and only while the tax on purchases is on. */
+function checkTax(ctx: Ctx, taxMinor: number | null | undefined, amountMinor: number): number {
+  const tax = taxMinor ?? 0;
+  assertMinor(tax, 'tax');
+  if (tax < 0) throw new DomainError('invalid_amount');
+  if (tax === 0) return 0;
+  if (tax >= amountMinor) throw new DomainError('tax_too_large');
+  if (!taxSetup(ctx).inputTax) throw new DomainError('input_tax_off');
+  return tax;
+}
+
+/**
+ * The debit side of a cost: the cost without the reclaimable tax, and the tax to "tax to reclaim".
+ * The tax is a claim in LKR, so that line is in LKR at the expense rate; the cost line is the rest.
+ */
+function costDebits(ctx: Ctx, e: { accountId: string; amountMinor: number; taxMinor: number; currency: string; rateE6: number; supplierId: string | null }, base: number) {
+  const dims = { currency: e.currency, rateE6: e.rateE6, supplierId: e.supplierId };
+  if (e.taxMinor === 0) return [dr(e.accountId, e.amountMinor, { ...dims, base })];
+  const taxBase = toBase(e.taxMinor, e.currency, e.rateE6);
+  return [dr(e.accountId, e.amountMinor - e.taxMinor, { ...dims, base: base - taxBase }), dr(ensureAccount(ctx, 'tax_reclaim'), taxBase, { supplierId: e.supplierId })];
+}
+
+function postExpense(
+  ctx: Ctx,
+  id: string,
+  e: Required<Pick<ExpenseInput, 'accountId' | 'amountMinor' | 'paid'>> & { date: string; currency: string; rateE6: number; supplierId: string | null; memo: string | null; taxMinor: number },
+): string {
   const account = ctx.db.get<{ type: string }>('SELECT type FROM accounts WHERE id = ?', [e.accountId]);
   if (!account || account.type !== 'expense') throw new DomainError('invalid_category');
   const base = toBase(e.amountMinor, e.currency, e.rateE6);
   const dims = { currency: e.currency, rateE6: e.rateE6, supplierId: e.supplierId };
+  const debits = costDebits(ctx, e, base);
   if (e.paid === null) {
     return post(ctx, {
       date: e.date,
@@ -86,7 +120,7 @@ function postExpense(ctx: Ctx, id: string, e: Required<Pick<ExpenseInput, 'accou
       memo: e.memo,
       sourceTable: 'expenses',
       sourceId: id,
-      lines: [dr(e.accountId, e.amountMinor, { ...dims, base }), cr(acct(ctx, 'supplier_payable'), e.amountMinor, { ...dims, base })],
+      lines: [...debits, cr(acct(ctx, 'supplier_payable'), e.amountMinor, { ...dims, base })],
     });
   }
   const money = moneyAccount(ctx, e.paid, e.currency);
@@ -98,7 +132,7 @@ function postExpense(ctx: Ctx, id: string, e: Required<Pick<ExpenseInput, 'accou
     sourceTable: 'expenses',
     sourceId: id,
     lines: [
-      dr(e.accountId, e.amountMinor, { ...dims, base }),
+      ...debits,
       cr(money, e.amountMinor, { currency: e.currency, base: out, cash: 'expense_payment', cashRef: e.accountId, supplierId: e.supplierId }),
       ...fxLines(ctx, base - out),
     ],
@@ -134,6 +168,7 @@ function validate(input: ExpenseInput): void {
 /**
  * Event 9. The cost counts on the bill date. Paid now: Dr expense / Cr cash.
  * Pay later: Dr expense / Cr supplier payables, cleared by `payExpense`.
+ * With tax on purchases: the tax inside the amount goes to Dr Tax to reclaim, the cost is the rest.
  */
 export function recordExpense(ctx: Ctx, input: ExpenseInput): string {
   validate(input);
@@ -142,7 +177,8 @@ export function recordExpense(ctx: Ctx, input: ExpenseInput): string {
     const date = input.date ?? ctx.today();
     const currency = input.currency ?? BASE_CURRENCY;
     const rateE6 = requireRate(ctx, currency, input.rateE6, date);
-    const entryId = postExpense(ctx, id, { ...input, date, currency, rateE6, supplierId: input.supplierId ?? null, memo: input.memo ?? null });
+    const taxMinor = checkTax(ctx, input.taxMinor, input.amountMinor);
+    const entryId = postExpense(ctx, id, { ...input, date, currency, rateE6, supplierId: input.supplierId ?? null, memo: input.memo ?? null, taxMinor });
     ctx.db.insert('expenses', {
       id,
       property_id: ctx.propertyId,
@@ -159,6 +195,7 @@ export function recordExpense(ctx: Ctx, input: ExpenseInput): string {
       period: null,
       entry_id: entryId,
       created_at: ctx.now(),
+      tax_minor: input.taxMinor == null ? null : taxMinor,
       ...stamp(ctx),
     });
     audit(ctx, 'create', 'expense', id, { ...input, photoUri: undefined });
@@ -218,6 +255,37 @@ export function payExpense(ctx: Ctx, expenseId: string, input: { method: PayMeth
       created_at: ctx.now(),
     });
     audit(ctx, 'pay', 'expense', expenseId, { amount, method: input.method, date });
+    return entryId;
+  });
+}
+
+/**
+ * Correct the tax inside a recorded cost (the amount and what was paid stay as they are). Posts the
+ * difference between the cost and "tax to reclaim" on the bill date (first open day if that month is
+ * locked). Returns the entry id, or null when nothing changes.
+ */
+export function changeExpenseTax(ctx: Ctx, expenseId: string, taxMinor: number): string | null {
+  return ctx.db.tx(() => {
+    const e = ctx.db.get<ExpenseRow>('SELECT * FROM expenses WHERE id = ?', [expenseId]);
+    if (!e) throw new DomainError('expense_not_found');
+    if (e.status !== 'posted') throw new DomainError('invalid_status');
+    const tax = checkTax(ctx, taxMinor, e.amount_minor);
+    const old = e.tax_minor ?? 0;
+    const diff = tax - old;
+    if (diff === 0) return null;
+    const diffBase = toBase(tax, e.currency, e.fx_rate_e6) - toBase(old, e.currency, e.fx_rate_e6);
+    const dims = { currency: e.currency, rateE6: e.fx_rate_e6, supplierId: e.supplier_id };
+    const reclaim = ensureAccount(ctx, 'tax_reclaim');
+    const entryId = post(ctx, {
+      date: reversalDate(ctx, e.expense_date),
+      eventType: 'expense_tax_change',
+      memo: e.memo,
+      sourceTable: 'expenses',
+      sourceId: expenseId,
+      lines: diff > 0 ? [dr(reclaim, diffBase, { supplierId: e.supplier_id }), cr(e.account_id, diff, { ...dims, base: diffBase })] : [dr(e.account_id, diff, { ...dims, base: diffBase }), cr(reclaim, diffBase, { supplierId: e.supplier_id })],
+    });
+    ctx.db.update('expenses', expenseId, { tax_minor: tax, ...stamp(ctx) });
+    audit(ctx, 'change_tax', 'expense', expenseId, { before: old, after: tax });
     return entryId;
   });
 }
@@ -352,7 +420,7 @@ export function ensureRecurringDrafts(ctx: Ctx, month?: MonthStr): number {
 }
 
 /** Turn a draft into a posted expense, optionally correcting amount or date. */
-export function confirmDraft(ctx: Ctx, expenseId: string, input: { amountMinor?: number; date?: string; paid: PayMethod | null; rateE6?: number }): void {
+export function confirmDraft(ctx: Ctx, expenseId: string, input: { amountMinor?: number; date?: string; paid: PayMethod | null; rateE6?: number; taxMinor?: number | null }): void {
   ctx.db.tx(() => {
     const e = ctx.db.get<ExpenseRow>('SELECT * FROM expenses WHERE id = ?', [expenseId]);
     if (!e) throw new DomainError('expense_not_found');
@@ -361,9 +429,11 @@ export function confirmDraft(ctx: Ctx, expenseId: string, input: { amountMinor?:
     validate({ accountId: e.account_id, amountMinor, currency: e.currency, paid: input.paid });
     const date = input.date ?? e.expense_date;
     const rateE6 = requireRate(ctx, e.currency, input.rateE6, date);
-    const entryId = postExpense(ctx, expenseId, { accountId: e.account_id, amountMinor, paid: input.paid, date, currency: e.currency, rateE6, supplierId: e.supplier_id, memo: e.memo });
-    ctx.db.update('expenses', expenseId, { status: 'posted', amount_minor: amountMinor, expense_date: date, fx_rate_e6: rateE6, entry_id: entryId, ...stamp(ctx) });
-    audit(ctx, 'confirm_draft', 'expense', expenseId, { amountMinor, date, paid: input.paid });
+    const taxMinor = checkTax(ctx, input.taxMinor, amountMinor);
+    const entryId = postExpense(ctx, expenseId, { accountId: e.account_id, amountMinor, paid: input.paid, date, currency: e.currency, rateE6, supplierId: e.supplier_id, memo: e.memo, taxMinor });
+    const tax: Row = input.taxMinor == null ? {} : { tax_minor: taxMinor };
+    ctx.db.update('expenses', expenseId, { status: 'posted', amount_minor: amountMinor, expense_date: date, fx_rate_e6: rateE6, entry_id: entryId, ...tax, ...stamp(ctx) });
+    audit(ctx, 'confirm_draft', 'expense', expenseId, { amountMinor, date, paid: input.paid, ...(input.taxMinor == null ? {} : { taxMinor }) });
   });
 }
 

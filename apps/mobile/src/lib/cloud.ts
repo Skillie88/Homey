@@ -209,7 +209,7 @@ export interface SiteRoom {
   currency?: string;
 }
 
-/** What the owner fills in, and the rooms. The server checks every field (save_my_site, 0008_sites.sql and 0009_sites_free.sql). */
+/** What the owner fills in, and the rooms. The server checks every field (save_my_site, 0008_sites.sql and 0010_sites_free.sql). */
 export interface SiteContent {
   name: string;
   place: string;
@@ -235,7 +235,7 @@ export interface MySite {
   published: boolean;
   content: Partial<SiteContent>;
   updated_at: string;
-  /** Always true since 0009_sites_free.sql: the website does not depend on a plan. */
+  /** Always true since 0010_sites_free.sql: the website does not depend on a plan. */
   plan_active: boolean;
 }
 

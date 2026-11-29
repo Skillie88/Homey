@@ -153,6 +153,41 @@ export function cashSummary(ctx: Ctx, from: string, to: string): CashSummary {
   };
 }
 
+// ------------------------------------------------------------------- tax
+
+export interface TaxSummary {
+  from: string;
+  to: string;
+  /** True while a tax is switched on, or when the period has tax figures (shown even after switching off). */
+  show: boolean;
+  /** Tax charged to guests on what they were charged in the period (by service date). */
+  charged: number;
+  /** Tax inside the costs of the period that is taken off ("tax to reclaim"), by bill date. */
+  onPurchases: number;
+  /** charged − onPurchases: positive = tax to pay, negative = tax to get back. */
+  toPay: number;
+}
+
+/**
+ * Tax figures for a stretch of days, on the same "earned" basis as profit: guest tax by the day it was
+ * charged, purchase tax by the bill date. Payments of tax to the authority do not change them.
+ */
+export function taxSummary(ctx: Ctx, from: string, to: string): TaxSummary {
+  const sum = (key: string, extra = '') =>
+    ctx.db.scalar<number>(
+      `SELECT COALESCE(SUM(l.base_minor), 0) FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+        WHERE l.property_id = ? AND l.account_id = ? AND l.entry_date BETWEEN ? AND ? ${extra}`,
+      [ctx.propertyId, acct(ctx, key), from, to],
+      0,
+    );
+  // A tax payment clears both accounts; it is not tax charged or tax on purchases.
+  const notPayment = "AND e.event_type NOT IN ('tax_payment', 'tax_payment_reversal')";
+  const charged = neg(sum('taxes_payable', notPayment));
+  const onPurchases = sum('tax_reclaim', notPayment);
+  const enabled = ctx.db.scalar<number>('SELECT COUNT(*) FROM taxes WHERE property_id = ? AND enabled = 1', [ctx.propertyId], 0) > 0;
+  return { from, to, show: enabled || charged !== 0 || onPurchases !== 0, charged, onPurchases, toPay: charged - onPurchases };
+}
+
 // ---------------------------------------------------------- balance sheet
 
 export interface BalanceSheet {
@@ -333,6 +368,8 @@ export interface Dashboard extends MonthSummary {
     nightsSold: number;
   };
   cash: MoneyBalance[];
+  /** Tax charged, tax on purchases and the difference for the same days as `earned`. */
+  tax: TaxSummary;
 }
 
 function activeRooms(ctx: Ctx): number {
@@ -513,6 +550,7 @@ export function dashboard(ctx: Ctx, month?: MonthStr): Dashboard {
     channels: channelPerformance(ctx, from, to),
     breakEven: { fixedCosts: fixedForBreakEven, contributionPerNight, nightsNeeded, nightsSold: summary.roomNights },
     cash: moneyBalances(ctx),
+    tax: taxSummary(ctx, from, to),
   };
 }
 

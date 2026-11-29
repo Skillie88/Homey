@@ -290,7 +290,11 @@ interface PayoutInput {
   memo?: string;
 }
 
-function payLiability(ctx: Ctx, key: string, cash: CashCategory, eventType: string, input: PayoutInput): string {
+/**
+ * `offsetKey`: an asset that is taken off what is owed in the same entry (tax on purchases against the
+ * tax charged), as far as the liability still has room after the payment.
+ */
+function payLiability(ctx: Ctx, key: string, cash: CashCategory, eventType: string, input: PayoutInput, offsetKey?: string): string {
   assertMinor(input.amountMinor, 'amount');
   if (!(input.amountMinor > 0)) throw new DomainError('invalid_amount');
   return ctx.db.tx(() => {
@@ -304,11 +308,19 @@ function payLiability(ctx: Ctx, key: string, cash: CashCategory, eventType: stri
     if (value > owed) throw new DomainError('exceeds_balance', 'Amount is larger than what is owed');
     const account = moneyAccount(ctx, method, currency);
     const out = moneyOutBase(ctx, account, currency, input.amountMinor, rateE6);
+    const offsetAccount = offsetKey ? acct(ctx, offsetKey) : null;
+    const available = offsetAccount ? buckets(ctx, { account: offsetAccount }).reduce((s, b) => s + b.base, 0) : 0;
+    const offset = Math.max(0, Math.min(available, owed - value));
     const entryId = post(ctx, {
       date,
       eventType,
       memo: input.memo ?? null,
-      lines: [dr(liability, value), cr(account, input.amountMinor, { currency, base: out, cash }), ...fxLines(ctx, value - out)],
+      lines: [
+        dr(liability, value + offset),
+        ...(offsetAccount && offset > 0 ? [cr(offsetAccount, offset)] : []),
+        cr(account, input.amountMinor, { currency, base: out, cash }),
+        ...fxLines(ctx, value - out),
+      ],
     });
     insertPayment(ctx, { bookingId: null, kind: eventType, date, method, account, amountMinor: -input.amountMinor, currency, rateE6, baseMinor: -out, entryId });
     audit(ctx, eventType, 'account', liability, input);
@@ -326,8 +338,18 @@ export const payOutServiceCharge = (ctx: Ctx, input: PayoutInput) =>
 /** Event 4, mode B: hand the driver their share. */
 export const payPartner = (ctx: Ctx, input: PayoutInput) => payLiability(ctx, 'partner_payable', 'pass_through_out', 'partner_payout', input);
 
-/** Pay collected taxes to the authority. */
-export const payTaxes = (ctx: Ctx, input: PayoutInput) => payLiability(ctx, 'taxes_payable', 'tax_payment', 'tax_payment', input);
+/**
+ * Pay collected taxes to the authority. Tax on purchases booked to "tax to reclaim" is taken off in the
+ * same entry: `Dr Taxes payable (paid + taken off) / Cr Tax to reclaim / Cr Bank`.
+ */
+export const payTaxes = (ctx: Ctx, input: PayoutInput) => payLiability(ctx, 'taxes_payable', 'tax_payment', 'tax_payment', input, 'tax_reclaim');
+
+/** Tax still to hand over: tax charged and not paid, less tax on purchases not yet taken off. Negative = to get back. */
+export function taxesOwed(ctx: Ctx): number {
+  const sum = (key: string) => buckets(ctx, { account: acct(ctx, key) }).reduce((s, b) => s + b.base, 0);
+  const owed = -sum('taxes_payable') - sum('tax_reclaim');
+  return owed === 0 ? 0 : owed;
+}
 
 /** Event 4, mode A: the driver hands over commission that was recorded as owed. */
 export function collectPartnerCommission(ctx: Ctx, input: { amountMinor: number; method?: PayMethod; date?: string }): string {

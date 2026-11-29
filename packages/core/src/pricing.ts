@@ -88,3 +88,9 @@ export function chargeCredits(
   for (const t of priced.taxes) lines.push(signed(acct(ctx, 'taxes_payable'), t.amount, { taxId: t.taxId, extraItemId: null }));
   return lines;
 }
+
+/** The tax inside an amount that includes it, rounded like an inclusive tax on a charge (11 800 at 18 % → 1 800). */
+export function taxInside(amountMinor: number, rateBps: number): number {
+  if (!(rateBps > 0) || !(amountMinor > 0)) return 0;
+  return amountMinor - mulDiv(amountMinor, 10_000, 10_000 + rateBps);
+}

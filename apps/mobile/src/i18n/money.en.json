@@ -140,5 +140,10 @@
   "item_settings": "Item details",
   "archive_item": "Remove item",
   "archive_ask": "Remove this item from the stock list?",
-  "rate_typed": "typed"
+  "rate_typed": "typed",
+  "cost_tax": "Tax in this amount",
+  "cost_tax_hint": "Filled in from your tax percentage. Change it to what the bill says, or 0 if the bill has no tax.",
+  "tax_inside": "tax {{amount}}",
+  "save_tax": "Save tax",
+  "taxes_back": "Tax to get back"
 }

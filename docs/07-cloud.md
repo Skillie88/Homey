@@ -13,7 +13,7 @@ multi-device sync, staff logins, daily backups and booking import. The guesthous
 | Row level security, role → table rules | Supabase Postgres | `0003_rls.sql` |
 | `sync_push`, `sync_pull`, export, delete-my-data, backups | Supabase Postgres | `0004_sync.sql` |
 | Backup bucket and download policy | Supabase Storage | `0005_storage.sql` |
-| Guesthouse website: table `sites`, its functions, bucket `site-photos` | Supabase Postgres and Storage | `0008_sites.sql`, made free by `0009_sites_free.sql` |
+| Guesthouse website: table `sites`, its functions, bucket `site-photos` | Supabase Postgres and Storage | `0008_sites.sql`, made free by `0010_sites_free.sql` |
 | Booking import (LLM), daily backup, delete-my-data | Supabase Edge Functions (Deno) | `supabase/functions/*` |
 | Sync transport, account calls, iCal polling | App | `apps/mobile/src/lib/cloud.ts` (plain `fetch`, no supabase-js) |
 | Merge rules, outbox, iCal parser, import validator | `packages/core` | `sync.ts`, `ical.ts`, `importer.ts` |
@@ -27,7 +27,8 @@ npm run gen:functions -w @homey/core    # supabase/functions/_shared/core/
 ```
 
 The generator only emits `create table if not exists`. Adding a **column** to an existing table
-later needs a hand-written follow-up migration (`alter table … add column`) next to the regenerated file.
+later needs a hand-written follow-up migration (`alter table … add column` plus the `private.sync_tables` whitelist) next to the
+regenerated file, e.g. `0009_simple_taxes.sql`; the phones add the same column with a step in `MIGRATIONS` (schema.ts).
 
 ## 2. Sync protocol
 
@@ -91,7 +92,7 @@ One login is a member of a property with a role (`property_members`). The owner 
 
 `subscriptions` is written only by the Stripe webhook (service key). Status `active`, `trialing` or
 `past_due` allows `sync_push` and `register_device`. The guesthouse website does not look at it
-(since `0009_sites_free.sql`). Anything else:
+(since `0010_sites_free.sql`). Anything else:
 
 * `sync_push` fails with HTTP 402, message `subscription_lapsed` (`SubscriptionLapsedError` in the app).
   The outbox keeps the rows; they sync after renewal.
@@ -115,7 +116,7 @@ The app's own offline licence check (30 days) is separate; this is the server-si
   and the backup files; keeps a `deletion_requests` row as evidence and the Stripe subscription row
   as a billing record. The phone keeps its local data.
 * **Export** (`export_my_data`): the whole property as one JSON document, for portability.
-* **My website** (migrations `0008_sites.sql` and `0009_sites_free.sql`, screen `/website`, page
+* **My website** (migrations `0008_sites.sql` and `0010_sites_free.sql`, screen `/website`, page
   `/<lang>/stay/<slug>`): free. It needs a signed-in owner or manager of the guesthouse, no plan; the
   app signs in by e-mail code on the screen itself and links the guesthouse with `claim_property`.
   Table `sites` (server only) holds the design, what the owner typed, the photo paths and the rooms;

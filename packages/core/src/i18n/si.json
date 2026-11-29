@@ -9,6 +9,7 @@
     "platform_receivable": "{{channel}} වෙතින් ලැබිය යුතු",
     "inventory": "තොග",
     "prepayments": "කලින් ගෙවූ මුදල්",
+    "tax_reclaim": "ආපසු ලැබිය යුතු බදු",
     "guest_deposits": "අමුත්තන්ගේ අත්තිකාරම් (තවම උපයා නැති)",
     "tips_payable": "සේවකයින්ට ගෙවිය යුතු ටිප්",
     "service_charge_payable": "සේවකයින්ට ගෙවිය යුතු සේවා ගාස්තු",
