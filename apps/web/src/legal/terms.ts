@@ -7,7 +7,7 @@ const price = (n: number) => `${site.prices.currency} ${n.toLocaleString('en-LK'
 
 export const terms: LegalDocument = {
   title: 'Terms of use',
-  updated: '2026-11-28',
+  updated: '2026-11-29',
   intro: [
     `These terms are the agreement between you and ${operator} ("we", "us") for the use of ${site.name}: the app for Android, the app in the browser, the website ${SITE_URL} and the optional paid Cloud plan.`,
     `By installing the app, opening an account or using the website you accept these terms. If you use ${site.name} for a business, you accept them for that business as well. If you do not agree, please do not use ${site.name}.`,
@@ -44,6 +44,7 @@ export const terms: LegalDocument = {
         'You are responsible for the device, for making and keeping backups, and for the guest data you record.',
         'If the device is lost, broken or reset, or the app or the browser\'s data is removed, and there is no backup, the records are gone.',
         'The free version is free of charge and may be used for as long as we offer it.',
+        'With a free account you can also make a simple website for your guesthouse ("My website"). It costs nothing and needs no Cloud plan. What you put on it (texts, contact details, photos, the names of your rooms and, if you show them, their prices) is public once you publish it, and stays stored until you remove it in the app, delete your Cloud records or delete your account; taking the website offline hides it. Put on it only what you may publish, and keep it true.',
       ],
     },
     {
@@ -53,7 +54,7 @@ export const terms: LegalDocument = {
         'Payment is taken in advance through Stripe, and the subscription renews automatically for the same period until you cancel.',
         'You can cancel at any time from your account page. The plan stays active until the end of the period already paid. Amounts already paid are not refunded, unless the law gives you a right to a refund or we stop the service (section 12).',
         'If we change the price, we tell you by e-mail at least 30 days before your next renewal. If you do not agree, you can cancel before it.',
-        'If a payment fails or the subscription ends, your data is not locked: the app keeps working on your device and you can read and export everything. The Cloud features (synchronisation between devices, automatic backup, staff accounts, the browser version of your guesthouse) pause until the subscription is active again.',
+        'If a payment fails or the subscription ends, your data is not locked: the app keeps working on your device and you can read and export everything. The Cloud features (synchronisation between devices, automatic backup, staff accounts, the browser version of your guesthouse) pause until the subscription is active again. Your guesthouse website is not part of the plan and stays as it is.',
         'The app keeps working without internet. For the Cloud features it needs to reach us at least once every 30 days to confirm the subscription.',
         'We handle Cloud records on your behalf, under the data processing agreement published on this website, which forms part of these terms.',
       ],

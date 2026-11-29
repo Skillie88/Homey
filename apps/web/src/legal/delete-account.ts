@@ -5,7 +5,7 @@ import type { LegalDocument } from './types';
 /** The page app stores ask for: how someone deletes their account and data, and what happens then. */
 export const deleteAccount: LegalDocument = {
   title: `Delete your ${site.name} account and data`,
-  updated: '2026-11-28',
+  updated: '2026-11-29',
   intro: [
     `This page explains how to delete what ${site.name} (provided by ${site.operator}) keeps about you. You can do it yourself or ask us; it costs nothing.`,
     `If you use ${site.name} without an account, we hold nothing about you: all records are on your own phone. Removing the app removes them.`,
@@ -31,6 +31,7 @@ export const deleteAccount: LegalDocument = {
       li: [
         'Your sign-in: e-mail address and, if you signed in with Google, the name, profile picture and identifier received from Google.',
         'The Cloud records of every guesthouse you own: bookings, guests, bills, payments, costs, receipts, staff accounts and connected devices.',
+        'The website of every guesthouse you own, with its texts and photos.',
         'Your membership of guesthouses owned by someone else. Their records stay with their owner.',
       ],
     },

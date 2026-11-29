@@ -10,9 +10,9 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 
 | # | Screen | Phase | Notes |
 |---|---|---|---|
-| F1 | Language choice | 1 | English / සිංහල (/ தமிழ் in phase 2) |
+| F1 | Language (no screen) | 1 | No question: the app starts in the language of the phone (`Intl` locale) or the browser (the website's `?lang=` first, then `navigator.languages`) when that is English, Sinhala or Tamil, else English. The language button in the header of every set-up step changes it with one tap. |
 | F2 | Data-responsibility notice | 1 | Free plan: data lives only on this phone, we cannot recover it, you are responsible for device, backups and guest data. Must tick + accept. |
-| F3 | Setup wizard (5 steps, 6 with a platform, < 3 min) | 1 | 1 Property name, currency you mostly price in · 2 Rooms (names, rate + currency) · 3 Booking platforms in use (Booking.com, Airbnb, Agoda) with their commission · 4 Extras template (pre-ticked, editable prices) + monthly fixed costs · 5 Opening cash per currency · 6 only when a platform is ticked: “Bring in your bookings”, one button per platform (“Connect Booking.com calendar”) that finishes the set-up and opens Platform calendars on that platform and the first room, or “Later”. Exchange rates are fetched; they are only asked when there is no internet. |
+| F3 | Setup wizard (5 to 8 steps, < 3 min; “Step n of m” counts only the steps that apply) | 1 | 1 Property name, currency you mostly price in · 2 Rooms (names, rate + currency) · *Today's exchange rates*, only without internet and when a price is in USD or EUR · 3 Booking platforms in use (Booking.com, Airbnb, Agoda) with their commission · 4 Extras template (pre-ticked, editable prices) + monthly fixed costs · 5 “Do you charge tax to your guests?” **No** (default) / **Yes**: one percentage and “Is the tax already in your prices?”, stored as one tax on rooms and extras (`addTax`); no advice, no preset rate · 6 “Do you want a free website for your guesthouse?” **Yes, set it up after this** / **Later**, only in a build that can reach the server · 7 only when a platform is ticked: “Connect your rooms with the calendar of your booking platforms”, one button per platform (“Connect Booking.com calendar”) that finishes the set-up and opens Platform calendars on that platform, or “Later”. No opening cash (entered later on M4). Every optional step is passed with one tap. |
 | F4 | Create PIN / enable fingerprint | 1 | Skippable, reminded later |
 | F5 | Restore from backup | 1 | Alternative to F3: pick file, enter passphrase |
 
@@ -20,7 +20,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 
 | # | Screen | Phase | Role | Notes |
 |---|---|---|---|---|
-| T1 | **Today** | 1 | O M S | Arrivals, in-house, departures, unpaid balances, "needs attention" (arrivals not checked in, draft fixed costs, backup overdue, low stock) |
+| T1 | **Today** | 1 | O M S | **Finish setting up** card while something chosen in the set-up is not done yet (one button per item: connect that platform's calendar, until a calendar of it is linked; make the free website, until it is published; **Hide this**). Arrivals, in-house, departures, unpaid balances, "needs attention" (arrivals not checked in, draft fixed costs, backup overdue, low stock) |
 | C1 | **Calendar** (rooms × days grid) | 1 | O M | Tap empty cell → new booking; tap booking → folio. Double-booking shown in red. iCal blocks hatched (phase 2). |
 | B1 | Booking form | 1 | O M | Guest (search / new, repeat-guest badge), dates, room, rate (prefilled from seasonal/base), guests, channel, ref, commission % or amount, payment model, expected payout date, deposit. "Same as last booking" prefill. |
 | B2 | **Folio** | 1 | O M S | Running bill: nights, extras, discounts, deposits, payments, balance per currency. Actions: check in, add extra, add ride, discount, take deposit, checkout, change dates, cancel / no-show. |
@@ -37,7 +37,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 | M1 | **Money** home | 1 | O M | Drawer balance per currency, bank, card clearing; unpaid bills; platform payouts expected |
 | M2 | Expense quick entry | 1 | O M | Category grid, amount, currency, paid now / later, supplier, photo |
 | M3 | Expenses list (drafts · unpaid · all) | 1 | O M | Confirm monthly drafts, pay bill, void with reason |
-| M4 | Cash actions | 1 | O | Bank deposit / transfer, owner took money, owner put money in, cash count, card settlement, pay out tips / service charge, pay driver |
+| M4 | Cash actions | 1 | O | **Cash you started with** (only until it is given; per currency, dated on the first day in the books), bank deposit / transfer, owner took money, owner put money in, cash count (says to enter the starting cash first while there is none), card settlement, pay out tips / service charge, pay driver |
 | M5 | Platform payouts | 1 | O | Per channel: open bookings, record payout (amount, date, fee), pay commission invoice |
 | M6 | Exchange rates | 1 | O M | Fetched automatically for every day (website `/api/rates`, one history for everybody); the owner can still type today's rate, which then wins for that day. History with typed days marked. |
 | I1 | Inventory list / item | 2 | O M | Stock level, low-stock flag, purchase, count |
@@ -68,7 +68,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 | S10 | About, updates, checksums | 1 | Version, update check, SHA-256 of installed build |
 | S11 | Cloud plan (`/cloud`) | 2 | Sign in by e-mail code, subscribe (Stripe, on the website), sync status, staff and roles, inbound e-mail address, import drafts, delete my cloud data |
 | S11b | Platform calendars (`/ical`) | 2 | Per room and platform: 1. their iCal link into the app (read at once after pasting, with one line “Stays found · new”, then every hour); 2. the room's own calendar link for the platform (Cloud with sync on). Each unknown stay: **Add as booking** (one tap: that room, dates and platform, the room's rate, guest “Booking.com guest”; editable afterwards; never a second booking for the same nights) or Add details; several: **Add all N**. Opens on a platform with `?channel=booking_com&room=…`. |
-| S11c | My website (`/website`, More) | 2 | Owner or manager, Cloud with sync on and an active plan (otherwise one sentence and **Open Cloud**). Three design cards with a picture, fields prefilled with the guesthouse name (place, one line, a few lines, WhatsApp, phone, e-mail, optional Google Maps link), **Show room prices** switch, up to 8 photos (**Add photo**, **Make first**, **Remove**). One button **Publish my website** / **Publish changes**; once online: the address, **Open**, **Copy/Share link**, **Take offline**. |
+| S11c | My website (`/website`, More) | 2 | Free. Owner or manager with a signed-in account, no Cloud plan: not signed in, the e-mail code sign-in is on this screen (one field, then the code); the guesthouse is linked to the account without asking (`claimProperty`). Another account's guesthouse, no connection, the demo or a build without a server: one sentence. Three design cards with a picture, fields prefilled with the guesthouse name (place, one line, a few lines, WhatsApp, phone, e-mail, optional Google Maps link), **Show room prices** switch, up to 8 photos (**Add photo**, **Make first**, **Remove**). One button **Publish my website** / **Publish changes**, which also sends the rooms (names, prices only while shown; at most 30); once online: the address, **Open**, **Copy/Share link**, **Take offline**. |
 | S12 | Import drafts | 2 | LLM-extracted bookings awaiting one-tap confirmation |
 | S13 | Printer | 2 | 58 mm Bluetooth pairing, test print |
 | S14 | Properties switcher | 3 | Pro plan |
@@ -91,7 +91,7 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
   ("coast"): big picture with name and place, three points, rooms with their price, extras, a few
   facts, and a button that stays in reach to book direct on WhatsApp. Filled today with the example
   guesthouse (`apps/web/src/sites/example.ts`, drawn stand-ins for photos, marked as an example);
-  for Cloud properties the same shape will be filled from the app plus the owner's own photos. The
+  a guesthouse's own page is filled from My website (free, no Cloud plan) with the owner's own photos. The
   address is the name, or name plus place when the name is taken (`guesthouseSlug` in
   `packages/core/src/sites.ts`).
 * **The app in the browser** (`/app?account=1`; signing in on the site lands here): the same build as

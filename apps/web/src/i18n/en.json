@@ -65,7 +65,7 @@
       },
       {
         "q": "What does it cost?",
-        "a": "Free on one phone, with everything in it. Cloud costs {{monthly}} a month or {{yearly}} a year: automatic backup, and one guesthouse on several devices."
+        "a": "Free on one phone, with everything in it, and your own website for your guesthouse. Cloud costs {{monthly}} a month or {{yearly}} a year: automatic backup, and one guesthouse on several devices."
       },
       {
         "q": "Where is my data?",
@@ -73,7 +73,7 @@
       },
       {
         "q": "What if I stop paying for Cloud?",
-        "a": "Nothing is locked. The app keeps working on your phone and your records stay yours."
+        "a": "Nothing is locked. The app keeps working on your phone, your records stay yours, and your website stays online."
       }
     ],
     "end_title": "Start today",
@@ -114,7 +114,8 @@
     "free_items": [
       "One phone",
       "All features, offline",
-      "Your own backup file"
+      "Your own backup file",
+      "Your own website"
     ],
     "cloud_name": "Cloud",
     "cloud_items": [
@@ -137,7 +138,7 @@
     "template_notice": "TEMPLATE. This text has not yet been reviewed by a lawyer qualified in Sri Lanka. It must be reviewed and completed before it is relied on.",
     "summary_title": "In short",
     "privacy_points": [
-      "Free version: your data is stored only on your phone. We do not receive it.",
+      "Free version: your records are stored only on your phone. We do not receive them. If you make a website, we receive what you put on it (texts, photos, room names and, if you show them, prices); once you publish it, that is public.",
       "Cloud version: we store your data for you so it can be backed up and shared between your phones. It remains your data.",
       "Passport details are optional, need the guest's agreement, are stored encrypted and are deleted automatically after the period you set.",
       "We do not sell data and we do not use guest data for advertising.",

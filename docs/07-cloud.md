@@ -1,7 +1,8 @@
 # Cloud plan: database, sync and server functions
 
 Everything here is optional. The app works fully offline on one phone; the Cloud plan adds
-multi-device sync, staff logins, daily backups and booking import.
+multi-device sync, staff logins, daily backups and booking import. The guesthouse website
+("My website") uses the same server but needs only a free account, no plan (section 5).
 
 ## 1. What runs where
 
@@ -12,6 +13,7 @@ multi-device sync, staff logins, daily backups and booking import.
 | Row level security, role → table rules | Supabase Postgres | `0003_rls.sql` |
 | `sync_push`, `sync_pull`, export, delete-my-data, backups | Supabase Postgres | `0004_sync.sql` |
 | Backup bucket and download policy | Supabase Storage | `0005_storage.sql` |
+| Guesthouse website: table `sites`, its functions, bucket `site-photos` | Supabase Postgres and Storage | `0008_sites.sql`, made free by `0009_sites_free.sql` |
 | Booking import (LLM), daily backup, delete-my-data | Supabase Edge Functions (Deno) | `supabase/functions/*` |
 | Sync transport, account calls, iCal polling | App | `apps/mobile/src/lib/cloud.ts` (plain `fetch`, no supabase-js) |
 | Merge rules, outbox, iCal parser, import validator | `packages/core` | `sync.ts`, `ical.ts`, `importer.ts` |
@@ -88,7 +90,8 @@ One login is a member of a property with a role (`property_members`). The owner 
 ## 4. Subscription
 
 `subscriptions` is written only by the Stripe webhook (service key). Status `active`, `trialing` or
-`past_due` allows `sync_push` and `register_device`. Anything else:
+`past_due` allows `sync_push` and `register_device`. The guesthouse website does not look at it
+(since `0009_sites_free.sql`). Anything else:
 
 * `sync_push` fails with HTTP 402, message `subscription_lapsed` (`SubscriptionLapsedError` in the app).
   The outbox keeps the rows; they sync after renewal.
@@ -112,14 +115,26 @@ The app's own offline licence check (30 days) is separate; this is the server-si
   and the backup files; keeps a `deletion_requests` row as evidence and the Stripe subscription row
   as a billing record. The phone keeps its local data.
 * **Export** (`export_my_data`): the whole property as one JSON document, for portability.
-* **My website** (migration `0008_sites.sql`, screen `/website`, page `/<lang>/stay/<slug>`): table `sites`
-  (server only) holds the design, what the owner typed and the photo paths; `save_my_site` (owner or
-  manager) checks every field, gives the address on the first publish (first free one of the app's
-  `slugCandidates`, never a reserved one, kept from then on) and needs an active plan to publish;
-  the website reads `site_page` / `published_sites` with the secret key and shows nothing while the plan
-  is not active. Photos are JPEGs of at most 1.5 MB in the public bucket `site-photos/<property>/`
-  (in the browser resized to 1600 px; on the phone compressed and stripped of Exif, not resized:
-  the image picker of SDK 58 cannot). "Delete my data" removes the row (trigger) and the photos (edge function).
+* **My website** (migrations `0008_sites.sql` and `0009_sites_free.sql`, screen `/website`, page
+  `/<lang>/stay/<slug>`): free. It needs a signed-in owner or manager of the guesthouse, no plan; the
+  app signs in by e-mail code on the screen itself and links the guesthouse with `claim_property`.
+  Table `sites` (server only) holds the design, what the owner typed, the photo paths and the rooms;
+  `save_my_site` (owner or manager) checks every field, gives the address on the first publish (first
+  free one of the app's `slugCandidates`, never a reserved one, kept from then on). The rooms are not
+  read from the synced table `rooms` (a guesthouse without a plan has nothing there): the app sends
+  them as `content.rooms` on every save, at most 30, each `{name}` or `{name, rate_minor, currency}`;
+  a price is refused while `show_prices` is off. The website reads `site_page` / `published_sites`
+  with the secret key; `site_page` returns the content without the rooms and the rooms separately,
+  prices only while `show_prices` is on. Photos are JPEGs of at most 1.5 MB in the public bucket
+  `site-photos/<property>/` (in the browser resized to 1600 px; on the phone compressed and stripped
+  of Exif, not resized: the image picker of SDK 58 cannot). Upload policy: only into the folder of a
+  guesthouse the caller owns or manages, no sub-folders, `.jpg` only, and at most 20 files per
+  guesthouse and 60 per account over all its guesthouses (`private.site_photo_room`), so that
+  claiming many guesthouses gives no extra room. Photos removed before they were ever saved are
+  deleted by the app at once; the others once the website no longer shows them. Taking the website
+  offline hides the page; a photo stays reachable at its address until it is deleted. "Delete my
+  data" (the `delete-my-data` function, also from the account page) removes the row (trigger) and
+  the photos.
 
 ### Calendar links (iCal export)
 
@@ -207,5 +222,9 @@ plain Postgres lacks (`auth.users`, `auth.uid()`, the `anon` / `authenticated` /
   device keeps its own local version. Rare, detectable with `ledger_check`, not yet resolved automatically.
 * Receipt and bill photos are not synced (rows carry a local file path only).
 * Restoring a cloud backup onto a phone is not implemented yet (the file can be downloaded).
-* The Storage policy, pg_cron schedule and the edge functions could not be run in this repository's
-  test environment; the SQL functions they call are covered by the Postgres test.
+* The pg_cron schedule and the edge functions could not be run in this repository's test
+  environment; the SQL functions they call are covered by the Postgres test. The website's photo
+  policies are tested against a stand-in for Supabase Storage (tables and path helpers copied from
+  Supabase), not against Supabase Storage itself.
+* Publishing a website needs no plan, so an account can publish one page per guesthouse it claims.
+  There is no limit on the number of pages per account yet (photos are limited, see section 5).
