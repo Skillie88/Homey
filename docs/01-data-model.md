@@ -30,6 +30,10 @@ An owner who updates the app keeps all data and settings exactly as they were; a
   (`0013_sync_keep_unsent.sql`).
 * `Db.migrate()` runs in one transaction (a failure leaves the old database untouched), adds columns before
   indexes, and refuses a database from a newer app (`database_newer_than_app`) without changing it.
+* An update over the air never runs older JavaScript on newer records: the database is opened and migrated
+  only after the first screen is on view (expo-updates falls back to an older version only for a crash
+  before it), and a phone that still meets `database_newer_than_app` can fetch the newest version from
+  that screen ([06-distribution.md](06-distribution.md), "Never brick a phone, never lose data").
 * Every released version gets a fixture made with its own code (`packages/core/test/fixtures/make-fixture.ts`):
   `test/upgrade.test.ts` must pass for all of them before a release.
 
