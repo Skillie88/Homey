@@ -42,7 +42,7 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   await click('wizard-next'); // extras
   assert.equal(await text('setup-step'), 'Step 5 of 6');
   await click('wizard-next'); // tax: "No" is the answer unless the owner changes it
-  assert.equal(await text('setup-step'), 'Step 6 of 6'); // no website step: this build has no server
+  assert.equal(await text('setup-step'), 'Step 6 of 6'); // no website step: the website is part of Cloud
   await click('wizard-later'); // "Connect your rooms with the calendar of your booking platforms": not now
   await wait('new-booking');
   assert.equal(await page.locator(id('setup-todo')).count(), 0, 'nothing was chosen to do later');

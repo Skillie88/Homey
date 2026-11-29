@@ -32,19 +32,19 @@ import { connectProperty, joinMembership } from '@/lib/join';
 import { fetchOnlineRates } from '@/lib/rates';
 import { type SetupTodo, saveSetupTodo } from '@/lib/setupTodo';
 import { pickFileBytes } from '@/platform/files';
-import { isDemo } from '@/platform/demo';
 import { Btn, Card, Chips, Field, Info, MoneyField, Row, Screen, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { LangButton } from '@/ui/LangButton';
 import { colors, icon, space } from '@/ui/theme';
 
-type Step = 'notice' | 'property' | 'rooms' | 'rates' | 'platforms' | 'extras' | 'tax' | 'website' | 'bookings' | 'restore' | 'join';
+type Step = 'notice' | 'property' | 'rooms' | 'rates' | 'platforms' | 'extras' | 'tax' | 'bookings' | 'restore' | 'join';
 /**
  * The steps in order. Some are there only when they apply: "rates" without internet when a price is
- * in dollars or euros, "website" where this build can reach the server, and the last one, "Connect
- * your rooms with the calendar of your booking platforms", when a platform is ticked.
+ * in dollars or euros, and the last one, "Connect your rooms with the calendar of your booking
+ * platforms", when a platform is ticked. There is no website step: the website is part of the paid
+ * Cloud plan, so it is not asked in the free set-up; it is under More, "My website".
  */
-const WIZARD: Step[] = ['property', 'rooms', 'rates', 'platforms', 'extras', 'tax', 'website', 'bookings'];
+const WIZARD: Step[] = ['property', 'rooms', 'rates', 'platforms', 'extras', 'tax', 'bookings'];
 /** The booking platforms asked about in the set-up, with their usual commission from the channel defaults. */
 const PLATFORMS = ['booking_com', 'airbnb', 'agoda'].map((key) => {
   const c = DEFAULT_CHANNELS.find((x) => x.key === key)!;
@@ -101,7 +101,6 @@ export function Onboarding() {
   const [platforms, setPlatforms] = useState<Record<string, { on: boolean; pct: string }>>(() => Object.fromEntries(PLATFORMS.map((p) => [p.key, { on: true, pct: p.pct }])));
   /** "Do you charge tax to your guests?": no, unless the owner says yes and gives the percentage. */
   const [tax, setTax] = useState<{ on: boolean; pct: string; inclusive: boolean | null }>({ on: false, pct: '', inclusive: null });
-  const [website, setWebsite] = useState(false);
   // Exchange rates come from the website, for every day. Only without internet does the owner type them once.
   const [fetchedRates, setFetchedRates] = useState<OnlineRate[] | null>(null);
   useEffect(() => {
@@ -127,7 +126,6 @@ export function Onboarding() {
     platforms: true,
     extras: true,
     tax: true,
-    website: cloudConfigured,
     bookings: ticked.length > 0,
     notice: false,
     restore: false,
@@ -146,7 +144,7 @@ export function Onboarding() {
    * Set everything up. What the owner said yes to and has not done yet goes on the Today screen as
    * "Finish setting up"; with `calendarOf` the Platform calendars open right away on that platform.
    */
-  const finish = (calendarOf?: string, wantsWebsite = website) => {
+  const finish = (calendarOf?: string) => {
     const stockMilli = (text: string): number | null => (text.trim() ? Math.round(Number(text.trim().replace(',', '.')) * 1000) : null);
     if (extras.some((e) => e.on && e.keepsStock && stockMilli(e.stock) !== null && !(stockMilli(e.stock)! >= 0))) {
       setStep('extras');
@@ -169,7 +167,6 @@ export function Onboarding() {
           todo.open = `calendar:${calendarOf}`;
           db.setMeta('calendar_offer_seen', '1');
         }
-        if (wantsWebsite && present.website) todo.items.push('website');
         saveSetupTodo(db, todo);
         const names = Object.fromEntries(DEFAULT_EXTRAS.map((e) => [e.key, t(`extras.${e.key}`)]));
         seedExtras(
@@ -212,13 +209,6 @@ export function Onboarding() {
     const problem = step === 'tax' ? taxProblem() : null;
     if (problem) return void notify(problem);
     if (last) return finish();
-    setStep(wizard[index + 1]);
-  };
-
-  /** One tap answers the website question and goes on (or finishes, when it is the last step). */
-  const answerWebsite = (yes: boolean) => {
-    setWebsite(yes);
-    if (last) return finish(undefined, yes);
     setStep(wizard[index + 1]);
   };
 
@@ -377,26 +367,16 @@ export function Onboarding() {
   }
 
   const back = index > 0 ? <Btn kind="ghost" label={t('common.back')} onPress={() => setStep(wizard[index - 1])} style={{ flex: 1 }} /> : null;
-  const footer =
-    step === 'website' ? (
-      // The question is the step: each answer is one tap and goes on.
-      <>
-        <Btn testID="website-yes" label={t('setup.site_yes')} disabled={busy} onPress={() => answerWebsite(true)} />
-        <Row>
-          {back}
-          <Btn testID="website-later" kind="secondary" label={t('setup.site_later')} disabled={busy} onPress={() => answerWebsite(false)} style={{ flex: 2 }} />
-        </Row>
-      </>
-    ) : (
-      <Row>
-        {back}
-        {step === 'bookings' ? (
-          <Btn testID="wizard-later" kind="secondary" label={t('setup.bookings_later')} disabled={busy} onPress={() => finish()} style={{ flex: 2 }} />
-        ) : (
-          <Btn testID="wizard-next" label={last ? t('setup.finish') : t('common.next')} disabled={busy} onPress={next} style={{ flex: 2 }} />
-        )}
-      </Row>
-    );
+  const footer = (
+    <Row>
+      {back}
+      {step === 'bookings' ? (
+        <Btn testID="wizard-later" kind="secondary" label={t('setup.bookings_later')} disabled={busy} onPress={() => finish()} style={{ flex: 2 }} />
+      ) : (
+        <Btn testID="wizard-next" label={last ? t('setup.finish') : t('common.next')} disabled={busy} onPress={next} style={{ flex: 2 }} />
+      )}
+    </Row>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -534,15 +514,6 @@ export function Onboarding() {
               </Card>
             ) : null}
             <Info text={t('setup.tax_hint')} />
-          </>
-        ) : null}
-
-        {step === 'website' ? (
-          <>
-            <Txt style={{ fontSize: 48, textAlign: 'center', marginTop: space.md }}>🌐</Txt>
-            <Txt variant="title">{t('setup.site_title')}</Txt>
-            <Txt>{t(isDemo ? 'setup.site_text_demo' : 'setup.site_text')}</Txt>
-            <Info text={t('setup.site_hint')} />
           </>
         ) : null}
 

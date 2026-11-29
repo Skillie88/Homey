@@ -4,7 +4,7 @@ import { type Ctx, type Db, listIcalFeeds, stableId } from '@homey/core';
  * "Finish setting up": what the owner said yes to in the set-up and has not done yet, shown as one
  * card on the Today screen. Kept on this device only (a local key, not synced).
  *   calendar:<platform>  connect that platform's calendar   done once a calendar of it is linked
- *   website              make the free website              done once it has been published
+ *   website              make the website (older set-ups asked; it needs Cloud)   done once it has been published
  */
 export interface SetupTodo {
   items: string[];

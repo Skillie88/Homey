@@ -1,11 +1,26 @@
 import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, slugCandidates, whatsappNumber } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Linking, Platform, Pressable, Switch, View } from 'react-native';
+import { AppState, Image, Linking, Platform, Pressable, Switch, View } from 'react-native';
 
-import { useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { CloudError, type MySite, type SiteContent, type SitePhoto, type SiteRoom, claimProperty, deleteSitePhotos, getMySite, saveMySite, sitePhotoUrl, uploadSitePhoto } from '@/lib/cloud';
-import { cloudConfig, cloudConfigured, getSession, requestCode, siteUrl, signOut, verifyCode } from '@/lib/cloudSession';
+import { useApp, useCan, useCtx, useQuery, useT } from '@/lib/app';
+import {
+  CloudError,
+  type MySite,
+  type SiteContent,
+  type SitePhoto,
+  type SiteRoom,
+  claimProperty,
+  deleteSitePhotos,
+  fetchSubscription,
+  getMySite,
+  planActive,
+  saveMySite,
+  siteNeedsCloud,
+  sitePhotoUrl,
+  uploadSitePhoto,
+} from '@/lib/cloud';
+import { cloudConfig, cloudConfigured, getSession, playBuild, requestCode, siteUrl, signOut, verifyCode } from '@/lib/cloudSession';
 import { markWebsitePublished } from '@/lib/setupTodo';
 import { random } from '@/platform/database';
 import { isDemo } from '@/platform/demo';
@@ -25,7 +40,13 @@ const MAX_PHOTOS = 8;
 /** As many rooms as the server takes (save_my_site, 0010_sites_free.sql). */
 const MAX_ROOMS = 30;
 
-type Out = 'loading' | 'ready' | 'sign_in' | 'other_account' | 'no_connection' | 'unavailable' | 'demo';
+/**
+ * What the screen shows. Without an active Cloud plan it only explains, with one way forward:
+ * 'sign_in' first (the plan belongs to the guesthouse of an account), then 'needs_cloud' with the
+ * button to get Cloud, or 'plan_ended' when the page was online and is now hidden until Cloud is
+ * active again. Only 'ready' has the form.
+ */
+type Out = 'loading' | 'ready' | 'sign_in' | 'needs_cloud' | 'plan_ended' | 'other_account' | 'no_connection' | 'unavailable' | 'demo';
 type Form = Omit<SiteContent, 'photos' | 'show_prices' | 'rooms'>;
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -45,14 +66,17 @@ function siteRooms(rooms: Array<{ name: string; base_rate_minor: number; currenc
 }
 
 /**
- * "My website": the guesthouse's own simple website, free. Pick one of three designs, fill in a few
- * lines and how guests reach you, add photos, publish. The website shows only this, the photos and
- * the rooms the app sends with it (names, and prices when switched on). It needs a signed-in
- * account, not the Cloud plan: without one, the e-mail code sign-in is right on this screen, and the
- * guesthouse is linked to the account without asking.
+ * "My website": the guesthouse's own simple website, part of the Cloud plan. Pick one of three
+ * designs, fill in a few lines and how guests reach you, add photos, publish. The website shows only
+ * this, the photos and the rooms the app sends with it (names, and prices when switched on).
+ * Without a signed-in account the e-mail code sign-in is right on this screen, and the guesthouse is
+ * linked to the account without asking. Without an active plan the screen explains what the website
+ * is and has one button to get Cloud (none in the Google Play build, which may not lead to a
+ * payment page); the server refuses publishing and photos then too (0014_sites_premium.sql).
  */
 export default function WebsiteScreen() {
   const t = useT();
+  const { lang } = useApp();
   const ctx = useCtx();
   const allowed = useCan('website');
   const property = useQuery((c) => getProperty(c));
@@ -77,7 +101,7 @@ export default function WebsiteScreen() {
   /** Width of a design picture: its card's inner width. */
   const [card, setCard] = useState(0);
 
-  // Same rule as the server: a signed-in owner or manager of this guesthouse. No plan.
+  // Same rule as the server: a signed-in owner or manager of this guesthouse, with an active Cloud plan.
   useEffect(() => {
     let alive = true;
     void (async () => {
@@ -93,6 +117,9 @@ export default function WebsiteScreen() {
           // Not linked to this account yet: link it now (works without a plan). Already linked: nothing changes.
           await claimProperty(cloudConfig(), ctx.propertyId);
           mine = await getMySite(cloudConfig(), ctx.propertyId);
+          // The server's own answer when a website was saved; otherwise the guesthouse's subscription.
+          const plan = mine ? mine.plan_active : planActive(await fetchSubscription(cloudConfig(), ctx.propertyId));
+          if (!plan) next = mine?.published ? 'plan_ended' : 'needs_cloud';
         } catch (e) {
           const code = e instanceof CloudError ? e.code : '';
           // The guesthouse is another account's; the sign-in ran out (a refused refresh); or no connection.
@@ -119,6 +146,15 @@ export default function WebsiteScreen() {
     };
   }, [ctx, attempt]);
 
+  // Waiting for Cloud: look again when the owner comes back to the app (from paying on the website).
+  useEffect(() => {
+    if (out !== 'needs_cloud' && out !== 'plan_ended') return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setAttempt((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, [out]);
+
   if (!allowed) return <Empty text={t('common.none')} />;
 
   const header = <Stack.Screen options={{ title: t('cloud.site_title') }} />;
@@ -136,14 +172,63 @@ export default function WebsiteScreen() {
     }
   };
 
+  /** The three designs side by side: to choose one in the form, or only to look at (no `onChange`). */
+  const designs = (onChange?: (d: SiteDesign) => void) => (
+    // Measured, so each picture gets its exact size (aspectRatio is not applied to an Image in the browser build).
+    <Row style={{ alignItems: 'flex-start' }}>
+      {SITE_DESIGNS.map((d) => {
+        const on = !!onChange && d === design;
+        return (
+          <Pressable
+            key={d}
+            testID={`site-design-${d}`}
+            disabled={!onChange}
+            accessibilityRole={onChange ? 'radio' : 'image'}
+            accessibilityState={onChange ? { checked: on } : undefined}
+            onPress={() => onChange?.(d)}
+            onLayout={(e) => setCard(Math.floor(e.nativeEvent.layout.width) - 14)}
+            style={{ flex: 1, gap: space.xs, padding: 4, borderRadius: radius, borderWidth: 3, borderColor: on ? colors.primary : 'transparent', backgroundColor: colors.card }}>
+            {card > 0 ? (
+              <Image source={PREVIEW[d]} style={{ width: card, height: Math.round((card * 300) / 240), borderRadius: radius - 4, backgroundColor: colors.border }} resizeMode="cover" accessibilityIgnoresInvertColors />
+            ) : null}
+            <Txt center bold={on} variant="small" color={on ? colors.primaryDark : colors.text}>
+              {on ? '✓ ' : ''}
+              {t(`cloud.site_design_${d}`)}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </Row>
+  );
+
+  /** One button straight to getting Cloud: the account page of the website, where the owner subscribes. Never in the Google Play build. */
+  const getCloud = playBuild ? (
+    <Txt variant="small">{t('cloud.site_after_cloud')}</Txt>
+  ) : (
+    <Btn testID="site-get-cloud" label={t('cloud.site_get_cloud')} onPress={() => void Linking.openURL(`${siteUrl()}/${lang}/${isDemo ? 'pricing' : 'account'}`)} />
+  );
+
   if (out !== 'ready') {
     return (
       <Screen>
         {header}
-        <Txt variant="title">{t('cloud.site_free_title')}</Txt>
+        <Txt variant="title">{t('cloud.site_heading')}</Txt>
         <Info testID="site-intro" text={t('cloud.site_intro')} />
-        {out === 'sign_in' ? (
+        {out === 'unavailable' || out === 'loading' ? null : designs()}
+        {out === 'needs_cloud' || out === 'plan_ended' ? (
+          <Card testID="site-needs-cloud">
+            <Txt bold>{t(out === 'plan_ended' ? 'cloud.site_plan_ended' : 'cloud.site_part_of_cloud')}</Txt>
+            {getCloud}
+          </Card>
+        ) : out === 'demo' ? (
+          <Card testID="site-demo">
+            <Txt bold>{t('cloud.site_part_of_cloud')}</Txt>
+            <Txt>{t('cloud.site_demo')}</Txt>
+            {getCloud}
+          </Card>
+        ) : out === 'sign_in' ? (
           <Card testID="site-sign-in">
+            <Txt bold>{t('cloud.site_part_of_cloud')}</Txt>
             <Txt>{t('cloud.site_sign_in')}</Txt>
             <Field testID="site-sign-in-email" label={t('cloud.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
             {codeSent ? (
@@ -172,9 +257,9 @@ export default function WebsiteScreen() {
             <Txt>{t('cloud.site_no_connection')}</Txt>
             <Btn small kind="secondary" label={t('common.try_again')} onPress={() => setAttempt((n) => n + 1)} />
           </Card>
-        ) : out === 'demo' || out === 'unavailable' ? (
-          <Card testID={`site-${out}`}>
-            <Txt>{t(`cloud.site_${out}`)}</Txt>
+        ) : out === 'unavailable' ? (
+          <Card testID="site-unavailable">
+            <Txt>{t('cloud.site_unavailable')}</Txt>
           </Card>
         ) : null}
       </Screen>
@@ -183,7 +268,7 @@ export default function WebsiteScreen() {
 
   const cfg = cloudConfig();
   const address = site?.slug ? `${siteUrl()}/stay/${site.slug}` : null;
-  const online = !!site?.published;
+  const online = !!site?.published && site.plan_active;
   const set = (key: keyof Form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const content = (): SiteContent => ({
@@ -223,7 +308,9 @@ export default function WebsiteScreen() {
       const gone = dropped.filter((p) => !c.photos.some((x) => x.path === p));
       if (gone.length > 0) void deleteSitePhotos(cfg, gone).then(() => setDropped((d) => d.filter((p) => !gone.includes(p))), () => undefined);
     } catch (e) {
-      await notify(problem(e));
+      // The plan ended since the screen opened: show why, with the button to get Cloud.
+      if (siteNeedsCloud(e)) setOut(site?.published ? 'plan_ended' : 'needs_cloud');
+      else await notify(problem(e));
     } finally {
       setBusy(null);
     }
@@ -297,32 +384,7 @@ export default function WebsiteScreen() {
         </Txt>
       ) : null}
 
-      <Section title={t('cloud.site_design')}>
-        {/* Measured, so each picture gets its exact size (aspectRatio is not applied to an Image in the browser build). */}
-        <Row style={{ alignItems: 'flex-start' }}>
-          {SITE_DESIGNS.map((d) => {
-            const on = d === design;
-            return (
-              <Pressable
-                key={d}
-                testID={`site-design-${d}`}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                onPress={() => setDesign(d)}
-                onLayout={(e) => setCard(Math.floor(e.nativeEvent.layout.width) - 14)}
-                style={{ flex: 1, gap: space.xs, padding: 4, borderRadius: radius, borderWidth: 3, borderColor: on ? colors.primary : 'transparent', backgroundColor: colors.card }}>
-                {card > 0 ? (
-                  <Image source={PREVIEW[d]} style={{ width: card, height: Math.round((card * 300) / 240), borderRadius: radius - 4, backgroundColor: colors.border }} resizeMode="cover" accessibilityIgnoresInvertColors />
-                ) : null}
-                <Txt center bold={on} variant="small" color={on ? colors.primaryDark : colors.text}>
-                  {on ? '✓ ' : ''}
-                  {t(`cloud.site_design_${d}`)}
-                </Txt>
-              </Pressable>
-            );
-          })}
-        </Row>
-      </Section>
+      <Section title={t('cloud.site_design')}>{designs(setDesign)}</Section>
 
       <Section title={t('cloud.site_about_title')}>
         <Card>

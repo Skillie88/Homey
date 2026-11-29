@@ -209,7 +209,7 @@ export interface SiteRoom {
   currency?: string;
 }
 
-/** What the owner fills in, and the rooms. The server checks every field (save_my_site, 0008_sites.sql and 0010_sites_free.sql). */
+/** What the owner fills in, and the rooms. The server checks every field (save_my_site, 0008_sites.sql, 0010_sites_free.sql and 0014_sites_premium.sql). */
 export interface SiteContent {
   name: string;
   place: string;
@@ -223,7 +223,7 @@ export interface SiteContent {
   photos: SitePhoto[];
   /** A Google Maps link, or empty. */
   map: string;
-  /** Sent on every save from the rooms in the app (the server has no rooms of a guesthouse without a plan). At most 30. */
+  /** Sent on every save from the rooms in the app, so the page shows them as they are on the phone. At most 30. */
   rooms: SiteRoom[];
 }
 
@@ -235,14 +235,29 @@ export interface MySite {
   published: boolean;
   content: Partial<SiteContent>;
   updated_at: string;
-  /** Always true since 0010_sites_free.sql: the website does not depend on a plan. */
+  /** False while the Cloud plan is not active (0014_sites_premium.sql): the page is not shown then, and comes back with the plan. */
   plan_active: boolean;
 }
+
+/**
+ * The refusal of save_my_site when publishing without an active Cloud plan (0014_sites_premium.sql).
+ * A plain sentence on purpose: the released app 0.1.2 shows the server's message as it is.
+ */
+export const SITE_NEEDS_CLOUD = 'Your own website is now part of the Cloud plan.';
+
+/** True when the server refused because the Cloud plan is not active (also the older "subscription_lapsed"). */
+export const siteNeedsCloud = (e: unknown) => e instanceof SubscriptionLapsedError || (e instanceof CloudError && e.code === SITE_NEEDS_CLOUD);
+
+/** The same rule as private.subscription_allows_push on the server: a plan that is active, in its trial, or with a payment still being retried. */
+export const planActive = (s: Subscription | null) => !!s && ['active', 'trialing', 'past_due'].includes(s.status);
 
 /** The property's website, or null when none was saved yet. */
 export const getMySite = (cfg: CloudConfig, propertyId: string) => rpc<MySite | null>(cfg, 'get_my_site', { p_property_id: propertyId });
 
-/** Save it; `publish` true puts it online, false takes it offline. Needs a signed-in owner or manager, no plan. */
+/**
+ * Save it; `publish` true puts it online and needs an active Cloud plan, false saves it without
+ * putting it online (or takes it offline) and works without a plan. Needs a signed-in owner or manager.
+ */
 export const saveMySite = (cfg: CloudConfig, input: { propertyId: string; design: SiteDesign; content: SiteContent; publish: boolean; slugCandidates: string[] }) =>
   rpc<MySite>(cfg, 'save_my_site', {
     p_property_id: input.propertyId,
@@ -255,7 +270,7 @@ export const saveMySite = (cfg: CloudConfig, input: { propertyId: string; design
 /** Where anyone can see a photo of the website. */
 export const sitePhotoUrl = (cfg: Pick<CloudConfig, 'url'>, path: string) => `${cfg.url.replace(/\/+$/, '')}/storage/v1/object/public/site-photos/${path}`;
 
-/** Upload one JPEG to <property_id>/<name>.jpg. The bucket refuses anything over 1.5 MB. */
+/** Upload one JPEG to <property_id>/<name>.jpg. Needs an active Cloud plan (0014); the bucket refuses anything over 1.5 MB. */
 export async function uploadSitePhoto(cfg: CloudConfig, path: string, jpeg: Uint8Array): Promise<void> {
   await request(cfg, `/storage/v1/object/site-photos/${path}`, {
     method: 'POST',
