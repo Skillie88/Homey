@@ -785,6 +785,19 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(taken.expired_paths).toEqual([path(G, 31)]);
     expect(psql(`select string_agg(storage_path, ',' order by taken_at) from public.backups where property_id = ${lit(G)}`)).toBe(`${path(G, 29)},backups/${G}/today.json.gz`);
     expect(due()).toEqual([N, H, K]);
+    // A guesthouse whose plan ended is no longer backed up, and its old restore points still expire:
+    // listed (any property), the files removed by the function, then the rows forgotten.
+    asService(`update public.subscriptions set status = 'canceled' where property_id = ${lit(H)}`);
+    old(H, 40);
+    expect(due()).toEqual([N, K]);
+    const expired = () => asService('select * from public.expired_backups()');
+    expect(expired()).toBe(path(H, 40));
+    expect(asService(`select public.forget_backups(array[${lit(path(H, 40))}, ${lit(path(H, 5))}, ${lit(path(G, 29))}])`)).toBe('1');
+    expect(expired()).toBe('');
+    expect(psql(`select string_agg(storage_path, ',') from public.backups where property_id = ${lit(H)}`)).toBe(path(H, 5));
+    for (const sql of ['select * from public.expired_backups()', `select public.forget_backups(array[${lit(path(H, 5))}])`]) {
+      expect(() => asUser(owner, sql)).toThrow(/permission denied/);
+    }
     // The owner sees only the restore points of their own guesthouse.
     psql(`insert into public.property_members (property_id, user_id, role) values (${lit(G)}, ${lit(owner)}, 'owner')`);
     expect(asUser(owner, `select count(*) from public.backups where property_id in (${[G, H, K, N].map(lit).join(', ')})`)).toBe('2');

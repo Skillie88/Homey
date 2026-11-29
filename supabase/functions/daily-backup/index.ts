@@ -10,6 +10,8 @@
  * For every property with a live subscription and no backup yet today (UTC), oldest backup first:
  *   export_my_data → gzip → Storage "backups/<property>/<YYYY-MM-DD>.json.gz" → take_backup()
  * take_backup() expires restore points older than 30 days and returns their files for deletion.
+ * Then, for every property (also those whose plan has ended): expired_backups() → remove the files
+ * → forget_backups(), so a file that could not be removed is tried again the next day.
  * The owner may download a restore point with their login (Storage policy in 0005_storage.sql);
  * there is no screen for it yet, and the app cannot load this file (docs/07-cloud.md, section 8).
  */
@@ -76,6 +78,19 @@ async function removeOld(propertyId: string, expired: string[], today: string): 
   await res.body?.cancel();
 }
 
+/** Restore points older than 30 days of any property: files first, rows after. Returns how many went. */
+async function expireAll(service: Rest): Promise<number> {
+  const paths = await service.rpc<string[]>('expired_backups');
+  let gone = 0;
+  for (let i = 0; i < paths.length; i += 100) {
+    const chunk = paths.slice(i, i + 100);
+    const res = await storage('DELETE', BUCKET, JSON.stringify({ prefixes: chunk.map((p) => p.replace(/^backups\//, '')) }), { 'content-type': 'application/json' });
+    await res.body?.cancel();
+    gone += await service.rpc<number>('forget_backups', { p_paths: chunk });
+  }
+  return gone;
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   const service = await authorised(req);
   if (!service) return json({ error: 'forbidden' }, 403);
@@ -117,5 +132,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
       cleanupFailed++;
     }
   }
-  return json({ date, backed_up: done, failed, cleanup_failed: cleanupFailed, not_reached: candidates.length - i });
+  let expiredAll = 0;
+  try {
+    expiredAll = await expireAll(service);
+  } catch (e) {
+    console.error('daily-backup: expired restore points not removed:', e instanceof Error ? e.message : 'unknown');
+    cleanupFailed++;
+  }
+  return json({ date, backed_up: done, failed, expired: expiredAll, cleanup_failed: cleanupFailed, not_reached: candidates.length - i });
 });

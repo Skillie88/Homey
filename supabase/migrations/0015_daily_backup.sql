@@ -8,6 +8,8 @@
 --   3. cron_secret_ok(): the daily-backup function asks the database whether the header it received
 --      is that secret, with the service key; the function itself never knows the value;
 --   4. backup_candidates(): oldest backup first, and "today" is the UTC day the function uses;
+--      expired_backups() / forget_backups(): restore points older than 30 days also expire for a
+--      property whose plan has ended;
 --   5. (re)schedules job "homey-daily-backup" at 20:30 UTC (02:00 in Sri Lanka).
 -- The one value to set per project is private.config 'functions_url' (not a secret), e.g.
 --   insert into private.config values ('functions_url', 'https://<project-ref>.supabase.co/functions/v1')
@@ -104,6 +106,44 @@ begin
               s.property_id;
 end;
 $$;
+
+-- 4b. Expiry for every property -----------------------------------------------------------------
+-- take_backup expires old restore points only for a property that is still backed up. When a plan
+-- ends, nothing would remove its restore points any more. The daily run therefore asks for every
+-- restore point older than 30 days, removes the files, and only then forgets the rows, so a file
+-- that could not be removed is tried again the next day.
+create or replace function public.expired_backups(p_limit int default 500) returns setof text
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_service_role() then
+    raise exception 'service_only' using errcode = 'PT403';
+  end if;
+  return query
+    select b.storage_path from public.backups b
+     where b.taken_at < now() - interval '30 days'
+     order by b.taken_at
+     limit least(greatest(coalesce(p_limit, 500), 1), 1000);
+end;
+$$;
+
+create or replace function public.forget_backups(p_paths text[]) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_n bigint;
+begin
+  if not private.is_service_role() then
+    raise exception 'service_only' using errcode = 'PT403';
+  end if;
+  delete from public.backups b
+   where b.storage_path = any (coalesce(p_paths, '{}'))
+     and b.taken_at < now() - interval '30 days';
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+
+revoke execute on function public.expired_backups(int), public.forget_backups(text[]) from public, anon, authenticated;
+grant execute on function public.expired_backups(int), public.forget_backups(text[]) to service_role;
 
 -- 5. The schedule -------------------------------------------------------------------------------
 -- The command only refers to private.config, so cron.job holds no secret. pg_net keeps the request,
