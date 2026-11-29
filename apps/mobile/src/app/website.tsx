@@ -213,7 +213,8 @@ export default function WebsiteScreen() {
       <Screen>
         {header}
         <Txt variant="title">{t('cloud.site_heading')}</Txt>
-        <Info testID="site-intro" text={t('cloud.site_intro')} />
+        {/* Open, not behind the "i": without the plan, what the website is, is the whole screen. */}
+        <Txt testID="site-intro">{t('cloud.site_intro')}</Txt>
         {out === 'unavailable' || out === 'loading' ? null : designs()}
         {out === 'needs_cloud' || out === 'plan_ended' ? (
           <Card testID="site-needs-cloud">
