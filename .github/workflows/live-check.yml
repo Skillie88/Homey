@@ -101,6 +101,8 @@ jobs:
           say "licence (LICENCE_SIGNING_KEY, Supabase secret key)" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$SITE/api/licence?property=00000000-0000-4000-8000-000000000000")" 401
           echo "--- prices for a visitor from another country (this check runs from outside Sri Lanka)"
           curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="price-about">[^<]*' || echo "::warning::no price in the visitor's own money on the home page"
+          echo "--- server function behind 'Delete my data' (must be deployed: 401 without a login, never 404)"
+          echo "delete-my-data: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST -H 'content-type: application/json' -d '{}' https://iegmrtehbnppelbuomsy.supabase.co/functions/v1/delete-my-data)"
           echo "--- home page"
           curl -sS --max-time 30 "$SITE/en" | grep -o '<h1>[^<]*<span[^>]*>[^<]*</span>' | head -1
           curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="hero-download"[^>]*>[^<]*' | head -1
