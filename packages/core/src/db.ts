@@ -35,6 +35,11 @@ export class Db {
       const hasMeta = this.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meta'").length > 0;
       const row = hasMeta ? this.get<{ value: string }>("SELECT value FROM meta WHERE key = 'schema_version'") : undefined;
       const from = row ? Number(row.value) : null;
+      // Written by a newer app (a browser copy, a phone that was not updated): this app does not know
+      // what the newer columns mean, so it does not touch them. The owner updates the app.
+      if (from !== null && from > SCHEMA_VERSION) {
+        throw new DomainError('database_newer_than_app', 'This data was saved by a newer version of Homesty. Update the app to open it; nothing has been changed.', { version: from });
+      }
       // Tables first, then the columns an older app did not have, then indexes and triggers, which may
       // be on such a column. CREATE TABLE IF NOT EXISTS leaves the tables of an older app as they were.
       const ddl = sqliteDDL();

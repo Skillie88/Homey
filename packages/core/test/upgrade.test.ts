@@ -11,6 +11,7 @@ import * as api from '../src';
 import {
   type Ctx,
   Db,
+  DomainError,
   MIGRATIONS,
   SCHEMA_VERSION,
   TABLES,
@@ -331,5 +332,24 @@ describe('upgrade hazards', () => {
     // And it opens fine once the app is right again.
     db.migrate();
     expect(db.getMeta('schema_version')).toBe(String(SCHEMA_VERSION));
+  });
+
+  it('a database from a newer app is refused with its own message and left as it is', () => {
+    const db = released(v);
+    db.migrate();
+    db.run("UPDATE meta SET value = ? WHERE key = 'schema_version'", [String(SCHEMA_VERSION + 1)]);
+    db.driver.exec('ALTER TABLE property ADD COLUMN from_a_newer_app TEXT');
+    db.run("UPDATE property SET from_a_newer_app = 'kept'");
+    const first = snapshot(db);
+    let error: unknown;
+    try {
+      db.migrate();
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(DomainError);
+    expect((error as DomainError).code).toBe('database_newer_than_app');
+    expect((error as DomainError).message).toMatch(/newer version/);
+    expect(snapshot(db)).toEqual(first);
   });
 });
