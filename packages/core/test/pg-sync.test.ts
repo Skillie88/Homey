@@ -145,7 +145,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
   beforeAll(() => {
     psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; create schema public;');
-    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql', 'migrations/0014_sites_premium.sql']) {
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql', 'migrations/0014_sites_premium.sql', 'migrations/0015_daily_backup.sql']) {
       psql('', { file: resolve(SUPABASE, f) });
     }
     psql(
@@ -694,5 +694,99 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(() => upload(host, file(F2, 20)), 'plan ended').toThrow(refused);
     plan(F2, 'active');
     upload(host, file(F2, 20));
+  }, 60_000);
+
+  /**
+   * The daily backup (0015). The cron secret is made inside the database, once, and handed to no one:
+   * the daily-backup function can only ask whether the header it got is that secret. Where pg_cron is
+   * installed the job is scheduled and its command is run here against a stand-in for pg_net's
+   * net.http_post. Restore points older than 30 days expire; the oldest backup is due first.
+   */
+  it('daily backup: the secret stays in the database, the job sends it, restore points expire after 30 days', () => {
+    const migration = resolve(SUPABASE, 'migrations/0015_daily_backup.sql');
+    const secret = () => psql(`select coalesce((select value from private.config where key = 'cron_secret'), '')`);
+    const ok = (guess: string | null) => asService(`select public.cron_secret_ok(${guess === null ? 'null' : lit(guess)})`);
+
+    // Made once, at least 32 random bytes, and a second run keeps it.
+    const first = secret();
+    expect(first).toMatch(/^[0-9a-f]{96}$/);
+    psql('', { file: migration });
+    expect(secret()).toBe(first);
+
+    // Only the stored value passes; only the service key may ask; nobody can read it.
+    expect(ok(first)).toBe('t');
+    for (const wrong of [`${first.slice(0, -1)}${first.endsWith('0') ? '1' : '0'}`, first.toUpperCase(), `${first} `, first.slice(0, 64), '', null]) {
+      expect(ok(wrong), String(wrong)).toBe('f');
+    }
+    expect(() => asUser(owner, `select public.cron_secret_ok(${lit(first)})`)).toThrow(/permission denied/);
+    expect(() => psql(`set role anon;\nselect public.cron_secret_ok(${lit(first)})`)).toThrow(/permission denied/);
+    for (const role of ['anon', 'authenticated', 'service_role']) {
+      expect(() => psql(`set role ${role};\nselect value from private.config where key = 'cron_secret'`), role).toThrow(/permission denied/);
+    }
+    // A placeholder is no secret: refused, and replaced by the next run.
+    psql(`update private.config set value = 'unset' where key = 'cron_secret'`);
+    expect(ok('unset')).toBe('f');
+    psql('', { file: migration });
+    const current = secret();
+    expect(current).toMatch(/^[0-9a-f]{96}$/);
+    expect(current).not.toBe(first);
+    expect(ok(current)).toBe('t');
+
+    // The schedule, where this Postgres has pg_cron (CI's plain postgres:16 has not: skipped there, as on any server without it).
+    const hasCron = psql(`select coalesce(current_setting('cron.database_name', true), '') = current_database()`) === 't';
+    if (!hasCron) {
+      expect(psql(`select count(*) from pg_extension where extname = 'pg_cron'`)).toBe('0');
+    } else {
+      // Stand-in for pg_net: records what would be sent (a real pg_net is used as it is when present).
+      const stub = psql(`select to_regprocedure('net.http_post(text, jsonb, jsonb, jsonb, integer)') is null`) === 't';
+      if (stub) {
+        psql(`create schema if not exists net;
+          create table net.sent (url text, headers jsonb, body jsonb, timeout_milliseconds int);
+          create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 2000)
+            returns bigint language sql as $f$ insert into net.sent values (url, headers, body, timeout_milliseconds) returning 1::bigint $f$;`);
+      }
+      psql('', { file: migration });
+      psql('', { file: migration }); // rescheduling replaces the job, it does not add one
+      expect(psql(`select count(*) || ' ' || min(schedule) from cron.job where jobname = 'homey-daily-backup'`)).toBe('1 30 20 * * *');
+      const command = psql(`select command from cron.job where jobname = 'homey-daily-backup'`);
+      expect(command).not.toContain(current);
+      if (stub) {
+        // Without functions_url the job does nothing.
+        psql(command);
+        expect(psql('select count(*) from net.sent')).toBe('0');
+        psql(`insert into private.config values ('functions_url', 'https://project-ref.supabase.co/functions/v1/') on conflict (key) do update set value = excluded.value`);
+        psql(command);
+        const sent = JSON.parse(psql(`select row_to_json(s) from net.sent s`));
+        expect(sent).toMatchObject({ url: 'https://project-ref.supabase.co/functions/v1/daily-backup', body: {}, timeout_milliseconds: 150_000 });
+        expect(sent.headers['content-type']).toBe('application/json');
+        expect(ok(sent.headers['x-cron-secret'])).toBe('t');
+        psql(`delete from private.config where key = 'functions_url'; drop schema net cascade`);
+      }
+      psql(`select cron.unschedule('homey-daily-backup')`);
+    }
+
+    // Restore points: due oldest first, taken, and expired after 30 days.
+    const [G, H, K, N] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    for (const id of [G, H, K, N]) {
+      psql(`insert into public.property (id, property_id, name, base_currency, tz_offset_min, default_language, service_charge_bps, passport_retention_days, created_at, updated_at, updated_by_device)
+            values (${lit(id)}, ${lit(id)}, 'Backup test', 'LKR', 330, 'en', 0, 365, '2026-11-01', '2026-11-01', 'test')`);
+      asService(`insert into public.subscriptions (property_id, plan, status) values (${lit(id)}, 'cloud', 'active')`);
+    }
+    const path = (id: string, daysAgo: number) => `backups/${id}/${daysAgo}-days-ago.json.gz`;
+    const old = (id: string, daysAgo: number) =>
+      psql(`insert into public.backups (property_id, storage_path, size_bytes, taken_at) values (${lit(id)}, ${lit(path(id, daysAgo))}, 1, now() - interval '${daysAgo} days')`);
+    old(H, 5);
+    old(K, 2);
+    old(G, 31);
+    old(G, 29);
+    const due = () => asService('select * from public.backup_candidates()').split('\n').filter((p) => [G, H, K, N].includes(p));
+    expect(due()).toEqual([N, G, H, K]); // never backed up first, then the oldest last backup: 29, 5, 2 days ago
+    const taken = JSON.parse(asService(`select public.take_backup(${lit(G)}, ${lit(`backups/${G}/today.json.gz`)}, 2048)`));
+    expect(taken.expired_paths).toEqual([path(G, 31)]);
+    expect(psql(`select string_agg(storage_path, ',' order by taken_at) from public.backups where property_id = ${lit(G)}`)).toBe(`${path(G, 29)},backups/${G}/today.json.gz`);
+    expect(due()).toEqual([N, H, K]);
+    // The owner sees only the restore points of their own guesthouse.
+    psql(`insert into public.property_members (property_id, user_id, role) values (${lit(G)}, ${lit(owner)}, 'owner')`);
+    expect(asUser(owner, `select count(*) from public.backups where property_id in (${[G, H, K, N].map(lit).join(', ')})`)).toBe('2');
   }, 60_000);
 });
