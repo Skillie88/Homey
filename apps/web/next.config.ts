@@ -22,6 +22,13 @@ const config: NextConfig = {
     return [
       { source: '/:path*', headers: securityHeaders },
       { source: '/fonts/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      // The app in the browser: its page (and every screen address, which gets the same page) is
+      // asked again on each load, so a new deployment is picked up by one reload. The script files
+      // it names carry a hash of their contents and never change under the same name. The later
+      // rule wins for the same header.
+      { source: '/app', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
+      { source: '/app/:path*', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
+      { source: '/app/_expo/static/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
     ];
   },
   async redirects() {
