@@ -1,6 +1,6 @@
 import { businessDate } from './dates';
 import { randomId, type RandomBytes } from './ids';
-import { SCHEMA_VERSION, TABLE_BY_NAME, sqliteDDL } from './schema';
+import { MIGRATIONS, SCHEMA_VERSION, TABLE_BY_NAME, sqliteAddColumn, sqliteDDL } from './schema';
 
 export type SqlValue = string | number | null;
 export type Row = Record<string, SqlValue>;
@@ -30,7 +30,20 @@ export class Db {
     this.tx(() => {
       for (const stmt of sqliteDDL()) this.driver.exec(stmt);
       const row = this.get<{ value: string }>("SELECT value FROM meta WHERE key = 'schema_version'");
-      if (!row) this.run("INSERT INTO meta (key, value) VALUES ('schema_version', ?)", [String(SCHEMA_VERSION)]);
+      if (!row) {
+        this.run("INSERT INTO meta (key, value) VALUES ('schema_version', ?)", [String(SCHEMA_VERSION)]);
+        return;
+      }
+      // A database made by an older app: CREATE TABLE IF NOT EXISTS left its tables as they were.
+      const from = Number(row.value);
+      for (const step of MIGRATIONS) {
+        if (step.version <= from) continue;
+        for (const [table, column] of step.addColumns) {
+          const has = this.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === column);
+          if (!has) this.driver.exec(sqliteAddColumn(table, column));
+        }
+      }
+      if (from < SCHEMA_VERSION) this.run("UPDATE meta SET value = ? WHERE key = 'schema_version'", [String(SCHEMA_VERSION)]);
     });
   }
 

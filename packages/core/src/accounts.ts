@@ -11,6 +11,8 @@ export interface AccountSeed {
   currency?: string;
   behavior?: CostBehavior;
   money?: boolean;
+  /** Created the first time it is needed (`ensureAccount`), not on a new property. */
+  onDemand?: boolean;
 }
 
 /** Default chart of accounts. Display names come from i18n (`accounts.<key>`) unless the owner renames one. */
@@ -23,6 +25,8 @@ export const DEFAULT_ACCOUNTS: AccountSeed[] = [
   { code: 1200, key: 'guest_receivable', type: 'asset' },
   { code: 1300, key: 'inventory', type: 'asset' },
   { code: 1400, key: 'prepayments', type: 'asset' },
+  // Tax paid on purchases that the owner takes off the tax owed. Only when "tax on purchases" is on.
+  { code: 1450, key: 'tax_reclaim', type: 'asset', onDemand: true },
   { code: 2000, key: 'guest_deposits', type: 'liability' },
   { code: 2100, key: 'tips_payable', type: 'liability' },
   { code: 2110, key: 'service_charge_payable', type: 'liability' },
@@ -84,23 +88,39 @@ export function platformReceivableKey(channelId: string): AccountKey {
   return `platform_receivable:${channelId}`;
 }
 
+function insertSeed(ctx: Ctx, a: AccountSeed): void {
+  ctx.db.insert('accounts', {
+    id: acct(ctx, a.key),
+    property_id: ctx.propertyId,
+    code: a.code,
+    key: a.key,
+    name: null,
+    type: a.type,
+    currency: a.currency ?? null,
+    cost_behavior: a.behavior ?? null,
+    channel_id: null,
+    is_money: a.money ? 1 : 0,
+    archived: 0,
+    ...stamp(ctx),
+  });
+}
+
 export function seedAccounts(ctx: Ctx): void {
-  for (const a of DEFAULT_ACCOUNTS) {
-    ctx.db.insert('accounts', {
-      id: acct(ctx, a.key),
-      property_id: ctx.propertyId,
-      code: a.code,
-      key: a.key,
-      name: null,
-      type: a.type,
-      currency: a.currency ?? null,
-      cost_behavior: a.behavior ?? null,
-      channel_id: null,
-      is_money: a.money ? 1 : 0,
-      archived: 0,
-      ...stamp(ctx),
-    });
+  for (const a of DEFAULT_ACCOUNTS) if (!a.onDemand) insertSeed(ctx, a);
+}
+
+/**
+ * Creates an on-demand account of the default chart (e.g. `tax_reclaim`) if this property does not
+ * have it yet. The id is derived from the key, so two devices that both create it agree.
+ */
+export function ensureAccount(ctx: Ctx, key: AccountKey): string {
+  const id = acct(ctx, key);
+  if (!ctx.db.get('SELECT id FROM accounts WHERE id = ?', [id])) {
+    const seed = DEFAULT_ACCOUNTS.find((a) => a.key === key);
+    if (!seed) throw new Error(`No default account ${key}`);
+    insertSeed(ctx, seed);
   }
+  return id;
 }
 
 /** Creates the per-channel platform receivable account if it does not exist yet. */

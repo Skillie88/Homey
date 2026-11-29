@@ -20,7 +20,7 @@ export interface TableDef {
   unique?: string[][];
 }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const t = (name: string, kind: TableKind, cols: Record<string, ColType>, extra: Partial<TableDef> = {}): TableDef => ({
   name,
@@ -45,6 +45,8 @@ export const TABLES: TableDef[] = [
     locked_through: 'text?',
     passport_retention_days: 'int',
     created_at: 'text',
+    /** 1 = the tax on purchases is taken off what is owed (booked to "tax to reclaim"). Null or 0 = off. Schema 2. */
+    input_tax: 'int?',
   }),
   t('taxes', 'M', {
     name: 'text',
@@ -298,6 +300,8 @@ export const TABLES: TableDef[] = [
       period: 'text?',
       entry_id: 'text?',
       created_at: 'text',
+      /** Reclaimable tax inside amount_minor, same currency. Null = none. Schema 2. */
+      tax_minor: 'int?',
     },
     { indexes: [['status', 'expense_date']] },
   ),
@@ -351,11 +355,29 @@ export const TABLES: TableDef[] = [
   ),
 ];
 
+/**
+ * Steps that bring a database made by an older app up to SCHEMA_VERSION. A fresh database gets the
+ * full schema from TABLES and skips them. Never edit a released step; add the next one. Only nullable
+ * columns are added, so rows written by older devices, older backups and the server stay valid.
+ * The server needs the same change as a hand-written migration (see supabase/migrations).
+ */
+export const MIGRATIONS: Array<{ version: number; addColumns: Array<[table: string, column: string]> }> = [
+  { version: 2, addColumns: [['property', 'input_tax'], ['expenses', 'tax_minor']] },
+];
+
 export const TABLE_BY_NAME: Record<string, TableDef> = Object.fromEntries(TABLES.map((d) => [d.name, d]));
 
 function sqliteType(c: ColType): string {
   const base = c.startsWith('int') ? 'INTEGER' : 'TEXT';
   return c.endsWith('?') ? base : `${base} NOT NULL`;
+}
+
+/** `ALTER TABLE … ADD COLUMN` for one column of TABLES (the column must be nullable). */
+export function sqliteAddColumn(table: string, column: string): string {
+  const type = TABLE_BY_NAME[table]?.cols[column];
+  if (!type) throw new Error(`Unknown column ${table}.${column}`);
+  if (!type.endsWith('?')) throw new Error(`${table}.${column}: only nullable columns can be added to an existing table`);
+  return `ALTER TABLE ${table} ADD COLUMN ${column} ${sqliteType(type)}`;
 }
 
 /** SQLite DDL statements for a fresh database. */

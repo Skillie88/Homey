@@ -1,5 +1,5 @@
 -- GENERATED FILE. Do not edit by hand.
--- Source of truth: packages/core/src/schema.ts (TABLES), schema version 1.
+-- Source of truth: packages/core/src/schema.ts (TABLES), schema version 2.
 -- Generator:       packages/core/scripts/gen-postgres.ts
 -- Regenerate:      npm run gen:postgres -w @homey/core
 --
@@ -37,6 +37,7 @@ create table if not exists public."property" (
   "locked_through" text,
   "passport_retention_days" bigint not null,
   "created_at" text not null,
+  "input_tax" bigint,
   "updated_at" text not null,
   "updated_by_device" text not null,
   "server_seq" bigint not null default nextval('public.homey_server_seq')
@@ -463,6 +464,7 @@ create table if not exists public."expenses" (
   "period" text,
   "entry_id" text,
   "created_at" text not null,
+  "tax_minor" bigint,
   "updated_at" text not null,
   "updated_by_device" text not null,
   "server_seq" bigint not null default nextval('public.homey_server_seq')
@@ -570,7 +572,7 @@ create table if not exists private.sync_tables (
   staff_masked text[] not null default '{}'
 );
 insert into private.sync_tables (table_name, kind, cols, ord) values
-  ('property', 'M', array['id', 'property_id', 'name', 'base_currency', 'tz_offset_min', 'default_language', 'receipt_footer', 'service_charge_bps', 'locked_through', 'passport_retention_days', 'created_at', 'updated_at', 'updated_by_device'], 1),
+  ('property', 'M', array['id', 'property_id', 'name', 'base_currency', 'tz_offset_min', 'default_language', 'receipt_footer', 'service_charge_bps', 'locked_through', 'passport_retention_days', 'created_at', 'input_tax', 'updated_at', 'updated_by_device'], 1),
   ('taxes', 'M', array['id', 'property_id', 'name', 'rate_bps', 'applies_to', 'inclusive', 'on_service_charge', 'enabled', 'sort', 'updated_at', 'updated_by_device'], 2),
   ('users', 'M', array['id', 'property_id', 'name', 'role', 'pin_hash', 'active', 'updated_at', 'updated_by_device'], 3),
   ('devices', 'M', array['id', 'property_id', 'name', 'series', 'updated_at', 'updated_by_device'], 4),
@@ -591,7 +593,7 @@ insert into private.sync_tables (table_name, kind, cols, ord) values
   ('inventory_items', 'M', array['id', 'property_id', 'name', 'unit', 'low_stock_milli', 'archived', 'updated_at', 'updated_by_device'], 19),
   ('stock_movements', 'A', array['id', 'property_id', 'item_id', 'move_date', 'qty_milli', 'value_minor', 'reason', 'entry_id', 'ref_table', 'ref_id', 'created_at'], 20),
   ('suppliers', 'M', array['id', 'property_id', 'name', 'phone', 'archived', 'updated_at', 'updated_by_device'], 21),
-  ('expenses', 'M', array['id', 'property_id', 'expense_date', 'account_id', 'amount_minor', 'currency', 'fx_rate_e6', 'supplier_id', 'memo', 'photo_uri', 'status', 'recurring_id', 'period', 'entry_id', 'created_at', 'updated_at', 'updated_by_device'], 22),
+  ('expenses', 'M', array['id', 'property_id', 'expense_date', 'account_id', 'amount_minor', 'currency', 'fx_rate_e6', 'supplier_id', 'memo', 'photo_uri', 'status', 'recurring_id', 'period', 'entry_id', 'created_at', 'tax_minor', 'updated_at', 'updated_by_device'], 22),
   ('recurring_expenses', 'M', array['id', 'property_id', 'name', 'account_id', 'amount_minor', 'currency', 'day_of_month', 'active', 'updated_at', 'updated_by_device'], 23),
   ('cash_counts', 'A', array['id', 'property_id', 'account_id', 'count_date', 'expected_minor', 'counted_minor', 'entry_id', 'user_id', 'created_at'], 24),
   ('audit_log', 'A', array['id', 'property_id', 'at', 'user_id', 'device_id', 'action', 'entity', 'entity_id', 'detail_json'], 25),

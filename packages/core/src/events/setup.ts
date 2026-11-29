@@ -1,4 +1,4 @@
-import { acct, ensurePlatformReceivable, seedAccounts, cashAccountKey } from '../accounts';
+import { acct, ensureAccount, ensurePlatformReceivable, seedAccounts, cashAccountKey } from '../accounts';
 import { type Ctx, type CtxOptions, type Db, DomainError, audit, createCtx, stamp } from '../db';
 import { assertDate, isDate } from '../dates';
 import { type RandomBytes, randomId, stableId } from '../ids';
@@ -94,6 +94,7 @@ export function createProperty(db: Db, host: CtxHost, input: CreatePropertyInput
       locked_through: null,
       passport_retention_days: 90,
       created_at: ctx.now(),
+      input_tax: 0,
       ...stamp(ctx),
     });
     db.insert('users', {
@@ -165,6 +166,8 @@ export interface PropertyRow {
   service_charge_bps: number;
   locked_through: string | null;
   passport_retention_days: number;
+  /** 1 = tax on purchases is taken off (see `setInputTax`). Null on databases from before schema 2. */
+  input_tax: number | null;
 }
 
 export function getProperty(ctx: Ctx): PropertyRow {
@@ -555,6 +558,60 @@ export function updateTax(ctx: Ctx, id: string, patch: Partial<Pick<TaxRow, 'nam
 
 export function listTaxes(ctx: Ctx): TaxRow[] {
   return ctx.db.all<TaxRow>('SELECT * FROM taxes WHERE property_id = ? ORDER BY sort', [ctx.propertyId]);
+}
+
+export interface TaxSetup {
+  /** "I charge tax to my guests": at least one tax is switched on. */
+  guestTax: boolean;
+  /** The tax the one-screen setup shows and edits: the first switched-on tax, else the first tax. */
+  main: TaxRow | null;
+  /** How many taxes are switched on (more than one is set up under "More options"). */
+  enabledCount: number;
+  /** "I take the tax on my purchases off": only counts while a tax is charged to guests. */
+  inputTax: boolean;
+}
+
+export function taxSetup(ctx: Ctx): TaxSetup {
+  const taxes = listTaxes(ctx);
+  const enabled = taxes.filter((x) => x.enabled);
+  const flag = ctx.db.scalar<number | null>('SELECT input_tax FROM property WHERE id = ?', [ctx.propertyId], null);
+  return { guestTax: enabled.length > 0, main: enabled[0] ?? taxes[0] ?? null, enabledCount: enabled.length, inputTax: enabled.length > 0 && flag === 1 };
+}
+
+/**
+ * One-screen setup: charge guests one tax at this rate, on top of the prices or inside them.
+ * Changes the main tax (other taxes stay as they are) or creates it, and switches it on.
+ */
+export function setGuestTax(ctx: Ctx, input: { rateBps: number; inclusive: boolean; name: string }): string {
+  if (!Number.isInteger(input.rateBps) || !(input.rateBps > 0 && input.rateBps <= 10_000)) throw new DomainError('invalid_rate');
+  return ctx.db.tx(() => {
+    const { main } = taxSetup(ctx);
+    if (!main) return addTax(ctx, { name: input.name, rateBps: input.rateBps, appliesTo: 'all', inclusive: input.inclusive, enabled: true });
+    updateTax(ctx, main.id, { rate_bps: input.rateBps, inclusive: input.inclusive ? 1 : 0, enabled: 1 });
+    return main.id;
+  });
+}
+
+/** "I charge tax to my guests" off: every tax and the tax on purchases are switched off. Nothing is deleted. */
+export function switchOffGuestTax(ctx: Ctx): void {
+  ctx.db.tx(() => {
+    for (const x of listTaxes(ctx)) if (x.enabled) updateTax(ctx, x.id, { enabled: 0 });
+    if (getProperty(ctx).input_tax) setInputTax(ctx, false);
+  });
+}
+
+/**
+ * "I take the tax on my purchases off". While on, a cost can carry the tax inside its amount; that
+ * part is booked to "tax to reclaim" instead of the cost. Needs a tax charged to guests.
+ */
+export function setInputTax(ctx: Ctx, on: boolean): void {
+  ctx.db.tx(() => {
+    if (on && !taxSetup(ctx).guestTax) throw new DomainError('guest_tax_off');
+    if (on) ensureAccount(ctx, 'tax_reclaim');
+    const before = getProperty(ctx).input_tax;
+    ctx.db.update('property', ctx.propertyId, { input_tax: on ? 1 : 0, ...stamp(ctx) });
+    audit(ctx, 'update', 'property', ctx.propertyId, { before: { input_tax: before }, after: { input_tax: on ? 1 : 0 } });
+  });
 }
 
 // ------------------------------------------------------------ fx rates

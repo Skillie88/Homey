@@ -9,6 +9,7 @@
     "platform_receivable": "Owed by {{channel}}",
     "inventory": "Stock",
     "prepayments": "Paid in advance",
+    "tax_reclaim": "Tax to reclaim",
     "guest_deposits": "Guest deposits (not yet earned)",
     "tips_payable": "Tips to pay to staff",
     "service_charge_payable": "Service charge to pay to staff",
