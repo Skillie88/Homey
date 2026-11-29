@@ -23,6 +23,8 @@ export function sameSecret(a: string | null, b: string): boolean {
 
 export interface Rest {
   rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T>;
+  /** The RPC's JSON answer as an unparsed stream, for large results that are passed on as they are. */
+  rpcBody(fn: string, args?: Record<string, unknown>): Promise<ReadableStream<Uint8Array>>;
   select<T>(pathAndQuery: string): Promise<T[]>;
   insert<T>(table: string, row: Record<string, unknown>): Promise<T[]>;
 }
@@ -39,23 +41,29 @@ export class RestError extends Error {
 /** PostgREST client. `token` is the service key, or a user's JWT to act with that user's rights (RLS applies). */
 export function rest(token: string, apikey = token): Rest {
   const base = env('SUPABASE_URL').replace(/\/+$/, '');
-  const call = async (path: string, init: RequestInit): Promise<unknown> => {
+  const parse = (text: string): unknown => {
+    try {
+      return text ? JSON.parse(text) : null;
+    } catch {
+      return text;
+    }
+  };
+  const send = async (path: string, init: RequestInit): Promise<Response> => {
     const res = await fetch(`${base}${path}`, {
       ...init,
       headers: { apikey, authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(init.headers ?? {}) },
     });
-    const text = await res.text();
-    let body: unknown = null;
-    try {
-      body = text ? JSON.parse(text) : null;
-    } catch {
-      body = text;
-    }
-    if (!res.ok) throw new RestError(res.status, (body as { message?: string } | null)?.message ?? `HTTP ${res.status}`);
-    return body;
+    if (!res.ok) throw new RestError(res.status, (parse(await res.text()) as { message?: string } | null)?.message ?? `HTTP ${res.status}`);
+    return res;
   };
+  const call = async (path: string, init: RequestInit): Promise<unknown> => parse(await (await send(path, init)).text());
   return {
     rpc: <T>(fn: string, args: Record<string, unknown> = {}) => call(`/rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) }) as Promise<T>,
+    rpcBody: async (fn: string, args: Record<string, unknown> = {}) => {
+      const res = await send(`/rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
+      if (!res.body) throw new RestError(res.status, 'empty_response');
+      return res.body;
+    },
     select: <T>(pathAndQuery: string) => call(`/rest/v1/${pathAndQuery}`, { method: 'GET' }) as Promise<T[]>,
     insert: <T>(table: string, row: Record<string, unknown>) =>
       call(`/rest/v1/${table}`, { method: 'POST', body: JSON.stringify(row), headers: { prefer: 'return=representation' } }) as Promise<T[]>,
