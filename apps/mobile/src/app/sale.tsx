@@ -1,7 +1,7 @@
 import { type ExtraItemRow, type PayMethod, addExtra, defaultExtraName, extrasMenu, listAllExtraItems } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Chips, Info, money, Screen, Txt } from '@/ui';
@@ -24,7 +24,7 @@ export default function SaleScreen() {
   const [last, setLast] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || Platform.OS === 'web') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => (setGroupId(null), true));
     return () => sub.remove();
   }, [groupId]);

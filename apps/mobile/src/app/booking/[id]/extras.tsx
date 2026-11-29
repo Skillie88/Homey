@@ -1,7 +1,7 @@
 import { type ExtraItemRow, addExtra, defaultExtraName, extrasMenu, getBooking, listAllExtraItems } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Screen, Txt, amountOf } from '@/ui';
@@ -28,7 +28,7 @@ export default function ExtrasGrid() {
 
   // Android back inside a group goes back to all products first.
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || Platform.OS === 'web') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => (setGroupId(null), true));
     return () => sub.remove();
   }, [groupId]);
