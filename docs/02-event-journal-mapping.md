@@ -217,3 +217,34 @@ date, **tax on purchases** = debits to Tax to reclaim by bill date, **tax to pay
 dashboard and in the monthly report while a tax is on or the period has tax figures.
 
 Tax filing itself is out of scope; the Taxes payable and Tax to reclaim ledgers give the accountant the numbers.
+
+## Electricity and water in the profit per guest (`utilityShares`, tests: `utilities.test.ts`)
+
+No journal entry. The bills are booked as any cost (9, categories Electricity 6100 and Water 6110); this
+rule only decides which stay carries how much of them in the profit per guest and per room (`profitBy`,
+`bookingProfit`). The month figures, the P&L and the month totals do not change: it is the same money,
+divided differently. Both categories are left out of the general fixed-cost share, also when marked
+fixed, so they are never counted twice.
+
+Per calendar month (the part of it inside the period asked for) and per utility, each on its own:
+
+* **Nothing set up** (no contract, no usage): the month's bills on that category are spread over the
+  month's stays by nights.
+* **Optional contract** (`property.elec_*` / `water_*`, screen S4a): a fixed price per month and a price per
+  unit, either may be empty. For part of a month the fixed price counts for those days only.
+* **Optional usage per stay** (`bookings.*_used_milli`, folio B2). A stay with its usage entered, while the
+  contract has a price per unit, costs **usage × price per unit + its share by nights of the fixed price**.
+  Usage belongs to the whole stay: a stay that crosses months puts each month's part by its nights there.
+* **The rest** of the month's cost goes by nights to the stays without usage entered, never below 0. The
+  month's cost is its bills on that category, or the contract's fixed price while the month has no bill
+  (yet). When every stay of the month has its usage entered, what is left of the bills stays with the
+  month and no guest carries it.
+* Usage without a price per unit is not used; the stay counts as one without usage.
+
+Example (tested): 30,000 electricity in a month, stays of 10, 5 and 5 nights. Nothing set up: 15,000,
+7,500, 7,500. Contract 6,000 + 50 per kWh and the first stay used 200 kWh: 10,000 + 3,000 = 13,000, the
+other two (17,000 left) 8,500 each.
+
+Behind the “i” on S4a: “A guest whose use you enter pays that use × the price per unit, plus a share of
+the fixed price by nights. The rest of the month's bill goes to the other guests by nights.”
+

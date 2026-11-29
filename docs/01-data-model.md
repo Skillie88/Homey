@@ -14,7 +14,10 @@ One SQLite schema on the device (`packages/core/src/schema.ts`), mirrored 1:1 in
   start: only nullable columns are added, never an old step edited. Every added column also needs a
   hand-written server migration (`alter table … add column if not exists` + the sync whitelist), e.g.
   `0009_simple_taxes.sql`, `0011_product_groups.sql`; a test checks that it exists. Versions: 2 = simple
-  taxes (`property.input_tax`, `expenses.tax_minor`), 3 = product groups (`extra_items.parent_id`, `is_group`).
+  taxes (`property.input_tax`, `expenses.tax_minor`), 3 = product groups (`extra_items.parent_id`, `is_group`),
+  4 = electricity and water in the profit per guest (`property.elec_fixed_minor`, `elec_unit_minor`,
+  `water_fixed_minor`, `water_unit_minor`, `bookings.elec_used_milli`, `water_used_milli`; server:
+  `0012_utilities.sql`).
 
 ## Ledger
 
@@ -62,7 +65,7 @@ received goes to **FX gain/loss**.
 
 | Table | Class | Columns |
 |---|---|---|
-| `property` | M | `id`, `name`, `base_currency` (LKR), `tz_offset_min` (330), `default_language`, `receipt_footer`, `service_charge_bps` (0 = off), `locked_through` (period lock), `passport_retention_days`, `created_at`, `input_tax` (1 = tax on purchases is taken off; null/0 = off; schema 2) |
+| `property` | M | `id`, `name`, `base_currency` (LKR), `tz_offset_min` (330), `default_language`, `receipt_footer`, `service_charge_bps` (0 = off), `locked_through` (period lock), `passport_retention_days`, `created_at`, `input_tax` (1 = tax on purchases is taken off; null/0 = off; schema 2), `elec_fixed_minor` / `elec_unit_minor` (electricity contract: fixed price per month, price per kWh, LKR minor units; null = none; schema 4), `water_fixed_minor` / `water_unit_minor` (water contract, price per unit, usually m³; schema 4) |
 | `taxes` | M | `id`, `name`, `rate_bps`, `applies_to` rooms/extras/all, `inclusive` 0/1, `on_service_charge` 0/1, `enabled` (**default 0**), `sort` |
 | `users` | M | `id`, `name`, `role` owner/manager/staff, `pin_hash`, `active` |
 | `devices` | M | `id`, `name`, `series` (receipt series letter) |
@@ -76,7 +79,7 @@ received goes to **FX gain/loss**.
 | `seasonal_rates` | M | `id`, `room_id` (null = all), `name`, `start_date`, `end_date`, `rate_minor`, `currency` |
 | `channels` | M | `id`, `key` (direct, walk_in, whatsapp, booking_com, agoda, airbnb, other), `name`, `kind` direct/ota, `default_commission_bps`, `default_payment_model`, `payout_delay_days`, `ical_url` |
 | `guests` | M | `id`, `name`, `country`, `phone`, `email`, `notes`, `language` (receipt language), `passport_enc`, `passport_photo_uri`, `consent_at`, `sensitive_purge_after` |
-| `bookings` | M | `id`, `guest_id`, `room_id`, `channel_id`, `booking_ref`, `check_in`, `check_out`, `rate_minor`, `currency`, `fx_rate_e6`, `adults`, `children`, `commission_bps`, `commission_minor` (fixed amount, optional), `payment_model` pay_at_property/platform_collects, `expected_payout_date`, `status` confirmed/checked_in/checked_out/cancelled/no_show, `stay_rev` (bumped when dates/rate are re-posted), `notes` |
+| `bookings` | M | `id`, `guest_id`, `room_id`, `channel_id`, `booking_ref`, `check_in`, `check_out`, `rate_minor`, `currency`, `fx_rate_e6`, `adults`, `children`, `commission_bps`, `commission_minor` (fixed amount, optional), `payment_model` pay_at_property/platform_collects, `expected_payout_date`, `status` confirmed/checked_in/checked_out/cancelled/no_show, `stay_rev` (bumped when dates/rate are re-posted), `notes`, `elec_used_milli` / `water_used_milli` (what the stay used, thousandths of a kWh / unit; null = not entered; only for the profit per guest, never on the bill or in the books; schema 4) |
 | `ical_blocks` (phase 2) | M | `id`, `channel_id`, `room_id`, `uid`, `start_date`, `end_date`, `summary`, `matched_booking_id` |
 | `import_drafts` (phase 2) | M | `id`, `source` email/screenshot/whatsapp, `raw_ref`, `extracted_json`, `status` draft/confirmed/discarded |
 
