@@ -18,6 +18,7 @@ Each mapping has a unit test in `packages/core/test/events.test.ts` that ends wi
 | 121x | `platform_receivable:<channel>` | Platform receivable – Booking.com / Agoda / Airbnb … | Asset | |
 | 1300 | `inventory` | Inventory | Asset | |
 | 1400 | `prepayments` | Prepayments | Asset | |
+| 1450 | `tax_reclaim` | Tax to reclaim (tax on purchases) — created when the owner switches tax on purchases on | Asset | |
 | 2000 | `guest_deposits` | Guest deposits (unearned) | Liability | |
 | 2100 | `tips_payable` | Tips payable to staff | Liability | |
 | 2110 | `service_charge_payable` | Service charge payable to staff | Liability | |
@@ -118,6 +119,14 @@ Service charge (optional %): added to each charge as `Cr Service charge payable 
 * paid now: `Dr <expense account> / Cr Cash | Bank` · `expense_payment`
 * paid later: `Dr <expense account> / Cr Supplier payables` (cost on the bill date); then
   `Dr Supplier payables / Cr Cash | Bank` · `supplier_payment`, `cash_ref_account_id` = the expense account.
+* with tax on purchases on and a tax in the amount (`taxMinor`, also on `confirmDraft`): the debit is split,
+  `Dr <expense account> amount − tax + Dr Tax to reclaim tax / Cr Cash | Bank | Supplier payables amount`.
+  The tax line is in LKR at the cost's rate (a claim on the tax authority), the cost line carries the rest.
+  The bill, the payment and "paid" stay the full amount. Example: 11 800 with 1 800 tax →
+  `Dr Repairs 10 000 + Dr Tax to reclaim 1 800 / Cr Cash 11 800`.
+* correcting the tax — `changeExpenseTax`: the difference, `Dr Tax to reclaim / Cr <expense account>` (or the
+  reverse when it goes down) · `expense_tax_change`, on the bill date (first open day if locked), source = the expense.
+* void — `voidExpense`: reverses every entry of the expense (cost, payments, tax corrections), so nothing is left.
 
 ### 10. Stock — `purchaseStock`, `countStock`
 Purchase: `Dr Inventory / Cr Cash | Bank | Supplier payables` · `stock_purchase`.
@@ -140,7 +149,9 @@ Count lower than book: `Dr Stock shrinkage / Cr Inventory` at average cost (high
   foreign drawer the carrying value is relieved at average rate; difference → FX.
 * Card settlement — `settleCard`: `Dr Bank + Dr Bank & card fees / Cr Card clearing` · `card_settlement`.
 * Cash count — `countCash`: difference `Dr/Cr Cash over/short / Cash drawer` · `cash_count`.
-* Tax payment: `Dr Taxes payable / Cr Bank` · `tax_payment`.
+* Tax payment — `payTaxes`: `Dr Taxes payable / Cr Bank` · `tax_payment`. When Tax to reclaim has a balance it
+  is taken off in the same entry, as far as Taxes payable still has room after the payment:
+  `Dr Taxes payable (paid + taken off) / Cr Tax to reclaim (taken off) / Cr Bank (paid)`.
 
 ## Taxes (off by default)
 
@@ -151,4 +162,16 @@ one (e.g. VAT 18 %, service charge 10 %), each charge is split at posting time:
 * inclusive tax: guest is charged the listed price; `Cr revenue price − tax`, `Cr Taxes payable tax`.
 * `on_service_charge = 1` computes the tax on `net + service charge` (the usual Sri Lankan sequence).
 
-Tax filing itself is out of scope; the Taxes payable ledger gives the accountant the numbers.
+### Tax on purchases (off by default)
+
+`property.input_tax = 1` ("I take the tax on my purchases off", needs a tax switched on) lets a cost carry
+the tax inside its amount (see 9). With it off, `taxMinor` is refused and nothing changes.
+
+### Tax figures (`taxSummary`)
+
+For a stretch of days, on the earned basis like profit: **tax charged** = credits to Taxes payable by service
+date, **tax on purchases** = debits to Tax to reclaim by bill date, **tax to pay** = charged − on purchases
+(negative = to get back). `tax_payment` entries are left out of both. Shown on the month screen, the
+dashboard and in the monthly report while a tax is on or the period has tax figures.
+
+Tax filing itself is out of scope; the Taxes payable and Tax to reclaim ledgers give the accountant the numbers.

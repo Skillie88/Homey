@@ -25,7 +25,7 @@ per extra. Double-entry underneath, plain language on top. English, Sinhala, Tam
 ```bash
 npm install
 
-npm test                                   # ledger: every event mapping + the 9 acceptance tests
+npm test                                   # ledger: every event mapping + the 10 acceptance tests
 npm run typecheck
 
 cd apps/mobile

@@ -25,7 +25,8 @@ npm run gen:functions -w @homey/core    # supabase/functions/_shared/core/
 ```
 
 The generator only emits `create table if not exists`. Adding a **column** to an existing table
-later needs a hand-written follow-up migration (`alter table … add column`) next to the regenerated file.
+later needs a hand-written follow-up migration (`alter table … add column` plus the `private.sync_tables` whitelist) next to the
+regenerated file, e.g. `0009_simple_taxes.sql`; the phones add the same column with a step in `MIGRATIONS` (schema.ts).
 
 ## 2. Sync protocol
 
