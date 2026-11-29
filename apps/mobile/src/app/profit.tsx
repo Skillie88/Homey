@@ -15,7 +15,7 @@ export default function ProfitScreen() {
   const [month, setMonth] = useState(typeof params.month === 'string' && /^\d{4}-\d{2}$/.test(params.month) ? params.month : thisMonth);
   const rows = useQuery((ctx) => bookingProfit(ctx, month), [month]);
   const total = rows.reduce((s, r) => s + r.profit, 0);
-  /** The fixed-cost share is an allocation; whole rupees are precise enough. */
+  /** The fixed-cost share and electricity and water are allocations; whole rupees are precise enough. */
   const whole = (minor: number) => money(Math.round(minor / 100) * 100);
 
   return (
@@ -37,6 +37,7 @@ export default function ProfitScreen() {
               <Line label={t('dash.p_revenue')} value={money(r.revenue)} />
               {r.commission !== 0 ? <Line label={`− ${t('dash.p_commission')}`} value={money(r.commission)} /> : null}
               {r.extrasCost !== 0 ? <Line label={`− ${t('dash.p_extras_cost')}`} value={money(r.extrasCost)} /> : null}
+              {r.utilities !== 0 ? <Line label={`− ${t('dash.p_utilities')}`} value={whole(r.utilities)} /> : null}
               <Divider />
               <Line bold label={`= ${t('dash.p_contribution')}`} value={money(r.contribution)} />
               <Line label={`− ${t('dash.p_fixed_share')}`} value={whole(r.fixedShare)} />

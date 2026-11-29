@@ -181,5 +181,12 @@
   "sale_cancelled": "The sale is cancelled.",
   "sale_not_live": "This sale was changed or cancelled.",
   "sale_locked": "This month is closed. The sale cannot be changed.",
-  "tip_label": "Tip"
+  "tip_label": "Tip",
+  "usage_title": "Electricity and water used",
+  "usage_hint": "Optional, for example from a meter. With a price per unit set (More, Electricity and water), this stay then pays its own use in the profit per guest. The bill does not change.",
+  "usage_elec": "Electricity (kWh)",
+  "usage_water": "Water (units)",
+  "usage_water_hint": "Usually m³, as on your water bill.",
+  "usage_kwh": "{{n}} kWh",
+  "usage_units": "{{n}} units"
 }

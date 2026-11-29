@@ -55,6 +55,7 @@ export default function MoreScreen() {
     { id: 'channels', glyph: '🌍', label: t('settings.channels_title'), href: '/settings/channels' },
     { id: 'ical', glyph: '🗓', label: t('booking.ical_title'), href: '/ical' },
     { id: 'fixed-costs', glyph: '📅', label: t('settings.fixed_title'), href: '/settings/fixed-costs' },
+    { id: 'utilities', glyph: '⚡', label: t('settings.util_title'), href: '/settings/utilities' },
     { id: 'taxes', glyph: '％', label: t('settings.taxes_title'), sub: t('settings.taxes_menu_hint'), href: '/settings/taxes' },
     { id: 'accounts', glyph: '🗂', label: t('settings.accounts_title'), href: '/settings/accounts' },
   ];

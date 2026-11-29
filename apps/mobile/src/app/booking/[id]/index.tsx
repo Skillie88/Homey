@@ -22,6 +22,9 @@ import {
   rateToDecimal,
   receiveDeposit,
   refund,
+  setStayUsage,
+  unitsFromText,
+  unitsToText,
   updateGuest,
   voidFolioLine,
   voidPayment,
@@ -31,13 +34,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Banner, Btn, Card, Chips, DateField, Divider, Field, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
+import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, promptText } from '@/ui/dialogs';
 import { colors, icon } from '@/ui/theme';
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
 const METHODS: PayMethod[] = ['cash', 'card', 'bank'];
-type Panel = null | 'deposit' | 'refund' | 'stay';
+type Panel = null | 'deposit' | 'refund' | 'stay' | 'usage';
 
 export default function FolioScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -59,6 +62,8 @@ export default function FolioScreen() {
   const [newIn, setNewIn] = useState(b.check_in);
   const [newOut, setNewOut] = useState(b.check_out);
   const [newRate, setNewRate] = useState(String(b.rate_minor / 100));
+  const [elecUsed, setElecUsed] = useState('');
+  const [waterUsed, setWaterUsed] = useState('');
 
   const lineName = (l: FolioLineView): string => {
     if (l.kind === 'discount') return `${t('receipt.discount')}${l.description ? ` · ${l.description}` : ''}`;
@@ -153,6 +158,27 @@ export default function FolioScreen() {
     if (!reason) return;
     if (act(() => (changeStay(ctx, id, { checkIn: newIn, checkOut: newOut, rateMinor, reason }), true))) setPanel(null);
   };
+
+  const openUsage = () => {
+    setElecUsed(b.elec_used_milli == null ? '' : unitsToText(b.elec_used_milli));
+    setWaterUsed(b.water_used_milli == null ? '' : unitsToText(b.water_used_milli));
+    setPanel('usage');
+  };
+
+  const submitUsage = () => {
+    const ok = act(() => {
+      setStayUsage(ctx, id, { electricityMilli: unitsFromText(elecUsed), waterMilli: unitsFromText(waterUsed) });
+      return true;
+    });
+    if (ok) setPanel(null);
+  };
+
+  const usageText = [
+    b.elec_used_milli != null ? t('booking.usage_kwh', { n: unitsToText(b.elec_used_milli) }) : null,
+    b.water_used_milli != null ? t('booking.usage_units', { n: unitsToText(b.water_used_milli) }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const makeReceipt = () => {
     const r = act(() => issueReceipt(ctx, id, { language: guest?.language ?? undefined }));
@@ -293,6 +319,26 @@ export default function FolioScreen() {
             <Btn testID="stay-save" label={t('common.save')} onPress={() => void submitStay()} style={{ flex: 1 }} />
           </Row>
         </Card>
+      ) : null}
+
+      {/* Optional, only for the profit per guest: never on the bill and never booked. */}
+      {canPay && (b.status === 'checked_in' || b.status === 'checked_out') ? (
+        panel === 'usage' ? (
+          <Card testID="usage-form">
+            <Txt variant="h2">{t('booking.usage_title')}</Txt>
+            <Info text={t('booking.usage_hint')} />
+            <Field testID="usage-elec" label={t('booking.usage_elec')} keyboardType="decimal-pad" value={elecUsed} onChangeText={setElecUsed} />
+            <Field testID="usage-water" label={t('booking.usage_water')} hint={t('booking.usage_water_hint')} keyboardType="decimal-pad" value={waterUsed} onChangeText={setWaterUsed} />
+            <Row>
+              <Btn kind="ghost" label={t('common.cancel')} onPress={() => setPanel(null)} style={{ flex: 1 }} />
+              <Btn testID="usage-save" label={t('common.save')} onPress={submitUsage} style={{ flex: 1 }} />
+            </Row>
+          </Card>
+        ) : (
+          <Card>
+            <ListItem testID="usage-open" left="⚡" title={t('booking.usage_title')} subtitle={usageText || t('common.optional')} right="›" onPress={openUsage} />
+          </Card>
+        )
       ) : null}
 
       {canPay ? (
