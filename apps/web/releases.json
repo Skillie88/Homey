@@ -3,6 +3,38 @@
   "signingCertSha256": "49810c39f8af58483d9f89f551f6a78aa58d961c60b6e02f86f4f52dccc2d033",
   "releases": [
     {
+      "versionCode": 3,
+      "version": "0.1.2",
+      "date": "2026-11-29",
+      "mandatory": false,
+      "minSupportedVersionCode": 1,
+      "notes": {
+        "en": "New: products in groups with stock, one bill for a walk-in with a tip, electricity and water in the profit per guest, taxes in one screen, your own free website, platform calendars both ways, and a shorter set-up. From now on the app tells you when a new version is ready.",
+        "si": "අලුත්: තොග සමඟ කණ්ඩායම්වල නිෂ්පාදන, පිටස්තරයෙකුට එක් බිලක් සහ ටිප්, අමුත්තෙකුගේ ලාභයේ විදුලිය සහ ජලය, එක් තිරයක බදු, ඔබේම නොමිලේ වෙබ් අඩවිය, වේදිකා දින දර්ශන දෙපැත්තටම, සහ කෙටි සැකසුම. මෙතැන් සිට නව අනුවාදයක් සූදානම් වූ විට ඇප් එකම ඔබට කියයි.",
+        "ta": "புதியது: இருப்புடன் குழுக்களில் பொருட்கள், வெளியாருக்கு ஒரே பில் மற்றும் டிப்ஸ், விருந்தினர் லாபத்தில் மின்சாரம் மற்றும் தண்ணீர், ஒரே திரையில் வரிகள், உங்கள் சொந்த இலவச இணையதளம், தளங்களின் நாட்காட்டிகள் இரு வழியிலும், மற்றும் சுருக்கமான அமைப்பு. இனி புதிய பதிப்பு தயாரானதும் செயலியே உங்களுக்குச் சொல்லும்."
+      },
+      "apks": [
+        {
+          "abi": "arm64-v8a",
+          "url": "https://github.com/Skillie88/Homey/releases/download/v0.1.2/homesty-0.1.2-arm64-v8a.apk",
+          "sha256": "0363b932f412f1dd60a0544bd64553b85ca47cb3321c02695e1a7ef9cff18b10",
+          "size": 18835313
+        },
+        {
+          "abi": "armeabi-v7a",
+          "url": "https://github.com/Skillie88/Homey/releases/download/v0.1.2/homesty-0.1.2-armeabi-v7a.apk",
+          "sha256": "a80303bea97cfeb1918bc01bf9008bbc30fad42aa38a3b89d0a93d5a59b7cea5",
+          "size": 17091093
+        },
+        {
+          "abi": "universal",
+          "url": "https://github.com/Skillie88/Homey/releases/download/v0.1.2/homesty-0.1.2-universal.apk",
+          "sha256": "66a984b7dbc8ac6fe4441d79f6c5fd9c523a9faf329157310b21bb7d283412e7",
+          "size": 27881322
+        }
+      ]
+    },
+    {
       "versionCode": 2,
       "version": "0.1.1",
       "date": "2026-11-28",
