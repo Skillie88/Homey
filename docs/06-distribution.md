@@ -39,14 +39,46 @@ cannot be re-registered under developer verification.
 
 ## In-app update
 
-1. On launch, when online, the app calls `/api/update?versionCode=N`.
-2. If a newer version exists it shows the version, notes and SHA-256, and downloads the APK for the
-   phone's CPU type to the app cache.
-3. It computes the file's SHA-256 and **refuses to continue if it differs from the manifest**.
-4. It hands the file to the Android package installer (`REQUEST_INSTALL_PACKAGES`); Android itself
-   then checks that the signature matches the installed app.
+How an owner hears about a new version and installs it (website APK only):
 
-The update check never blocks the app: offline, the app simply keeps working.
+1. The app asks `/api/update?versionCode=N` by itself: when it starts, and again at most once a
+   day while it is open (also when it comes back to the front after a day). Offline or on an error
+   it shows nothing; the owner never sees a failed check.
+2. A newer version puts a card at the top of **Today**: "A new version is ready", the release note
+   in the owner's language, one line that nothing is lost ("Your bookings, money and settings stay.
+   Only the app is renewed.") and one button, **Update now**. A small **Later** hides the card until
+   the next day; a `mandatory` release (or an install below `minSupportedVersionCode`) has no
+   **Later**. When to show it is decided in `updateCard` in `packages/core/src/update.ts`; the
+   "Later" day is kept per device in the `meta` table (`postponeUpdate`).
+3. **Update now** downloads the APK for the phone's CPU type to the app cache ("Downloading…"),
+   computes the file's SHA-256 and **refuses to continue if it differs from the manifest**, then
+   hands the file to the Android package installer (`REQUEST_INSTALL_PACKAGES`); Android itself
+   checks that the signature matches the installed app. A failure shows a plain message on the card
+   and the button can be tapped again.
+4. The first start after the update shows once "Updated to version X" with what is new: the
+   release note the new build was tagged with (`apps/mobile/release-notes.json`, bundled in the
+   app), so it needs no internet. It counts as seen the moment it is shown, and a fresh install
+   never shows it.
+
+More → About → **Check for a new version** uses the same check and install code and shows the
+checksum; it is the place where "no internet" or a server error is shown, after a tap.
+
+Phones that run 0.1.0 or 0.1.1 have no automatic check: they only find a new version through About
+or the website. From the version with this card onwards, every later version is announced.
+
+The Google Play build (`EXPO_PUBLIC_STORE=play`) asks nothing and shows no card: Google Play updates it.
+
+## The app in the browser (`/app`)
+
+A tab that stays open keeps running the build it was opened with. The app notices a new deployment
+by itself: at start, whenever the tab comes back to the front, and every three hours it fetches
+`/app/index.html` (`cache: 'no-store'`) and compares the script files named there with the ones the
+page loaded (their names carry a hash of their contents). When they differ, Today shows the same
+card with one button, **Refresh**. The app never reloads by itself, since the owner may be typing.
+Before reloading, what is still waiting to be written to IndexedDB is saved (`flushDatabase`).
+
+`next.config.ts` sends `Cache-Control: no-cache` for `/app` and every address under it, so a reload
+always asks for the newest page, and `immutable` for the hashed files under `/app/_expo/static/`.
 
 ## Android developer verification (your action required)
 
