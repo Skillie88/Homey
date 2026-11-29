@@ -82,6 +82,11 @@ At check-in any deposit is applied: `Dr Guest deposits / Cr Guest receivable` (�
 `Dr Guest receivable / Cr <extra's revenue account>` (dimension: booking, extra item).
 If the extra is stock-linked, in the same entry: `Dr Cost of sales / Cr Inventory` at moving-average
 cost, plus a negative `stock_movements` row. Walk-in sale without a booking: `Dr Cash / Cr revenue`.
+A product in a group posts exactly the same, under its own id and price; a group itself is never sold
+(`group_not_sold`). Unlinking the stock (`linkStock(…, null)`) only changes later sales: they post no
+cost of sales and take nothing from stock. In the profit figures a sale that took nothing from stock
+counts the product's estimated cost; one that did counts the booked cost of sales (decided per sale, so
+linking or unlinking later never counts a piece twice).
 
 ### 4. Ride / tour arranged — `addRide`
 * **Mode A – pass-through** (guest pays the driver): only our commission is recorded.
@@ -128,8 +133,14 @@ Service charge (optional %): added to each charge as `Cr Service charge payable 
   reverse when it goes down) · `expense_tax_change`, on the bill date (first open day if locked), source = the expense.
 * void — `voidExpense`: reverses every entry of the expense (cost, payments, tax corrections), so nothing is left.
 
-### 10. Stock — `purchaseStock`, `countStock`
+### 10. Stock — `purchaseStock`, `countStock`, `startStock`
 Purchase: `Dr Inventory / Cr Cash | Bank | Supplier payables` · `stock_purchase`.
+Stock already owned (the stock screen's "I already had it", and `startStock`): `Dr Inventory / Cr Owner capital` · `opening_stock`.
+`startStock` ("Keep stock of this" + "How many do you have now?" on a product, "How many now?" in the set-up)
+makes a stock item named after the product, links it (one piece per sale) and records the quantity this
+way at the product's estimated cost: Cola, 24 pieces, costs 180 → `Dr Inventory 4 320 / Cr Owner capital 4 320`;
+two sales → `Dr Food & drink cost of sales 360 / Cr Inventory 360`, 22 left worth 3 960. With an estimated
+cost of 0 only the quantity is recorded (no entry), and its sales cost 0 until stock is bought.
 Count lower than book: `Dr Stock shrinkage / Cr Inventory` at average cost (higher: the reverse).
 
 ### 11. Owner money — `ownerDrawing`, `ownerContribution`

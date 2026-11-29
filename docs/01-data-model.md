@@ -13,7 +13,8 @@ One SQLite schema on the device (`packages/core/src/schema.ts`), mirrored 1:1 in
   brought up to `SCHEMA_VERSION` by the steps in `MIGRATIONS` (schema.ts), run by `Db.migrate()` at every
   start: only nullable columns are added, never an old step edited. Every added column also needs a
   hand-written server migration (`alter table … add column if not exists` + the sync whitelist), e.g.
-  `0009_simple_taxes.sql`; a test checks that it exists.
+  `0009_simple_taxes.sql`, `0011_product_groups.sql`; a test checks that it exists. Versions: 2 = simple
+  taxes (`property.input_tax`, `expenses.tax_minor`), 3 = product groups (`extra_items.parent_id`, `is_group`).
 
 ## Ledger
 
@@ -91,15 +92,36 @@ received goes to **FX gain/loss**.
 
 A line or payment is "void" when a `voids` row points at it; the original row and its journal entry stay.
 
-## Extras and inventory
+## Extras (products) and inventory
+
+What a guest can be charged besides the room is an "extra" in the code and a **product** on screen
+("Products and prices").
 
 | Table | Class | Columns |
 |---|---|---|
-| `extra_items` | M | `id`, `key`, `name`, `icon`, `price_minor`, `currency`, `revenue_account_id`, `kind` simple/ride, `ride_mode` pass_through/we_collect, `ride_commission_minor`, `inventory_item_id`, `stock_qty_milli`, `cogs_account_id`, `est_cost_minor` (for margin when not stock-linked), `sort`, `archived` |
+| `extra_items` | M | `id`, `key`, `name`, `icon`, `price_minor`, `currency`, `revenue_account_id`, `kind` simple/ride, `ride_mode` pass_through/we_collect, `ride_commission_minor`, `inventory_item_id`, `stock_qty_milli`, `cogs_account_id`, `est_cost_minor` (for margin on sales that take nothing from stock), `sort`, `archived` (hidden), `parent_id` (the group it is shown in; schema 3), `is_group` (1 = a group; schema 3) |
 | `inventory_items` | M | `id`, `name`, `unit`, `low_stock_milli`, `archived` |
 | `stock_movements` | A | `id`, `item_id`, `move_date`, `qty_milli` (signed), `value_minor` (signed, LKR), `reason` opening/purchase/sale/count/void, `entry_id`, `ref_table`, `ref_id` |
 
 Stock on hand = `SUM(qty_milli)`, stock value = `SUM(value_minor)`, moving average cost = value ÷ quantity.
+
+**Groups.** A row with `is_group = 1` (for example "Soft drinks") holds the products whose `parent_id`
+points at it. One level only: a group has no `parent_id`, a product can only point at a group. A group is
+never sold (`addExtra` and `addRide` refuse it), has price 0, no stock link and never appears in the
+profit figures; its products sell and report under their own names. The bill screen (`extrasMenu`)
+shows a group as one tile when it holds at least one product that is not hidden; a hidden group hides
+its products from it without changing their rows, so showing the group again brings them back. A row
+from before schema 3 (`parent_id` and `is_group` null), or a product whose group is unknown on this
+phone, is a plain product without a group.
+
+**Stock link.** `inventory_item_id` + `stock_qty_milli` (per sale, 1 000 = one piece). A stock item is
+sold as one product (`linkStock` unlinks any other). "Keep stock of this" on a new product, or "How many
+now?" in the set-up, calls `startStock`: a stock item named after the product, linked, and the quantity
+recorded as opening stock with `purchaseStock(paid: 'opening')` at the product's estimated cost.
+
+**Older app versions** (schema 2) sync the same rows and ignore the two columns: they show every product
+without groups and a group as a product priced 0. If such a phone changes a grouped product, its push
+does not carry `parent_id`, so that product leaves its group; nothing in the books changes.
 
 ## Expenses and cash
 

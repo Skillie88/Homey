@@ -1,5 +1,5 @@
 -- GENERATED FILE. Do not edit by hand.
--- Source of truth: packages/core/src/schema.ts (TABLES), schema version 2.
+-- Source of truth: packages/core/src/schema.ts (TABLES), schema version 3.
 -- Generator:       packages/core/scripts/gen-postgres.ts
 -- Regenerate:      npm run gen:postgres -w @homey/core
 --
@@ -394,6 +394,8 @@ create table if not exists public."extra_items" (
   "est_cost_minor" bigint not null,
   "sort" bigint not null,
   "archived" bigint not null,
+  "parent_id" text,
+  "is_group" bigint,
   "updated_at" text not null,
   "updated_by_device" text not null,
   "server_seq" bigint not null default nextval('public.homey_server_seq')
@@ -589,7 +591,7 @@ insert into private.sync_tables (table_name, kind, cols, ord) values
   ('payments', 'A', array['id', 'property_id', 'booking_id', 'kind', 'pay_date', 'method', 'account_id', 'amount_minor', 'currency', 'fx_rate_e6', 'base_minor', 'entry_id', 'ref_table', 'ref_id', 'user_id', 'created_at'], 15),
   ('voids', 'A', array['id', 'property_id', 'target_table', 'target_id', 'reason', 'reversal_entry_id', 'user_id', 'created_at'], 16),
   ('receipts', 'A', array['id', 'property_id', 'series', 'number', 'kind', 'booking_id', 'original_receipt_id', 'language', 'issued_at', 'payload_json', 'sha256', 'user_id'], 17),
-  ('extra_items', 'M', array['id', 'property_id', 'key', 'name', 'icon', 'price_minor', 'currency', 'revenue_account_id', 'kind', 'ride_mode', 'ride_commission_minor', 'inventory_item_id', 'stock_qty_milli', 'cogs_account_id', 'est_cost_minor', 'sort', 'archived', 'updated_at', 'updated_by_device'], 18),
+  ('extra_items', 'M', array['id', 'property_id', 'key', 'name', 'icon', 'price_minor', 'currency', 'revenue_account_id', 'kind', 'ride_mode', 'ride_commission_minor', 'inventory_item_id', 'stock_qty_milli', 'cogs_account_id', 'est_cost_minor', 'sort', 'archived', 'parent_id', 'is_group', 'updated_at', 'updated_by_device'], 18),
   ('inventory_items', 'M', array['id', 'property_id', 'name', 'unit', 'low_stock_milli', 'archived', 'updated_at', 'updated_by_device'], 19),
   ('stock_movements', 'A', array['id', 'property_id', 'item_id', 'move_date', 'qty_milli', 'value_minor', 'reason', 'entry_id', 'ref_table', 'ref_id', 'created_at'], 20),
   ('suppliers', 'M', array['id', 'property_id', 'name', 'phone', 'archived', 'updated_at', 'updated_by_device'], 21),

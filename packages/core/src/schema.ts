@@ -20,7 +20,7 @@ export interface TableDef {
   unique?: string[][];
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const t = (name: string, kind: TableKind, cols: Record<string, ColType>, extra: Partial<TableDef> = {}): TableDef => ({
   name,
@@ -264,6 +264,10 @@ export const TABLES: TableDef[] = [
     est_cost_minor: 'int',
     sort: 'int',
     archived: 'int',
+    /** The group this product is shown in on the bill screen (an extra_items row with is_group = 1). Null = not in a group. Schema 3. */
+    parent_id: 'text?',
+    /** 1 = a group such as "Soft drinks": holds products, is never sold itself. Null or 0 = a product. Schema 3. */
+    is_group: 'int?',
   }),
   t('inventory_items', 'M', { name: 'text', unit: 'text', low_stock_milli: 'int', archived: 'int' }),
   t(
@@ -363,6 +367,7 @@ export const TABLES: TableDef[] = [
  */
 export const MIGRATIONS: Array<{ version: number; addColumns: Array<[table: string, column: string]> }> = [
   { version: 2, addColumns: [['property', 'input_tax'], ['expenses', 'tax_minor']] },
+  { version: 3, addColumns: [['extra_items', 'parent_id'], ['extra_items', 'is_group']] },
 ];
 
 export const TABLE_BY_NAME: Record<string, TableDef> = Object.fromEntries(TABLES.map((d) => [d.name, d]));

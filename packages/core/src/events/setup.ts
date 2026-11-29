@@ -1,9 +1,11 @@
 import { acct, ensureAccount, ensurePlatformReceivable, seedAccounts, cashAccountKey } from '../accounts';
 import { type Ctx, type CtxOptions, type Db, DomainError, audit, createCtx, stamp } from '../db';
 import { assertDate, isDate } from '../dates';
+import { LANGS, t } from '../i18n';
 import { type RandomBytes, randomId, stableId } from '../ids';
 import { cr, dr, post } from '../ledger';
-import { BASE_CURRENCY, RATE_ONE, assertMinor, isCurrency, toBase } from '../money';
+import { BASE_CURRENCY, RATE_ONE, assertMinor, isCurrency, mulDiv, toBase } from '../money';
+import { addInventoryItem, purchaseStock } from './inventory';
 
 export type Language = 'en' | 'si' | 'ta';
 export type PaymentModel = 'pay_at_property' | 'platform_collects';
@@ -37,15 +39,17 @@ export interface ExtraSeed {
   rideCommissionMinor?: number;
   cogs?: string;
   estCostMinor?: number;
+  /** Food and drink: "Keep stock of this" is on by default, and the set-up asks "How many now?". */
+  stock?: boolean;
 }
 
 /** Default extras template offered during setup (prices in LKR minor units, editable). */
 export const DEFAULT_EXTRAS: ExtraSeed[] = [
-  { key: 'breakfast', icon: 'breakfast', priceMinor: 150_000, revenue: 'rev_breakfast', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 60_000 },
-  { key: 'water', icon: 'water', priceMinor: 15_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 8_000 },
-  { key: 'soft_drink', icon: 'soft_drink', priceMinor: 30_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 18_000 },
-  { key: 'beer', icon: 'beer', priceMinor: 90_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 60_000 },
-  { key: 'meal', icon: 'meal', priceMinor: 200_000, revenue: 'rev_meals', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 90_000 },
+  { key: 'breakfast', stock: true, icon: 'breakfast', priceMinor: 150_000, revenue: 'rev_breakfast', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 60_000 },
+  { key: 'water', stock: true, icon: 'water', priceMinor: 15_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 8_000 },
+  { key: 'soft_drink', stock: true, icon: 'soft_drink', priceMinor: 30_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 18_000 },
+  { key: 'beer', stock: true, icon: 'beer', priceMinor: 90_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 60_000 },
+  { key: 'meal', stock: true, icon: 'meal', priceMinor: 200_000, revenue: 'rev_meals', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 90_000 },
   { key: 'laundry', icon: 'laundry', priceMinor: 120_000, revenue: 'rev_laundry', kind: 'simple', cogs: 'exp_laundry_supplies', estCostMinor: 30_000 },
   { key: 'airport_pickup', icon: 'car', priceMinor: 1_200_000, revenue: 'rev_rides', kind: 'ride', rideMode: 'we_collect', rideCommissionMinor: 200_000 },
   { key: 'tuk_tuk', icon: 'tuk_tuk', priceMinor: 0, revenue: 'rev_rides', kind: 'ride', rideMode: 'pass_through', rideCommissionMinor: 0 },
@@ -378,7 +382,9 @@ export function rateFor(ctx: Ctx, roomId: string, date: string): { rateMinor: nu
   return { rateMinor: room.base_rate_minor, currency: room.currency };
 }
 
-// ------------------------------------------------------------------ extras
+// ---------------------------------------------------------------- products
+// Things a guest can be charged besides the room ("extras" in the code, "products" on screen).
+// A product can sit in one group (for example "Soft drinks"); a group is never sold itself.
 
 export interface ExtraItemInput {
   key?: string | null;
@@ -394,7 +400,19 @@ export interface ExtraItemInput {
   inventoryItemId?: string | null;
   stockQtyMilli?: number;
   cogsAccountKey?: string | null;
+  cogsAccountId?: string | null;
   estCostMinor?: number;
+  /** A group such as "Soft drinks": shown as one tile that holds its products. Never sold, no price, no stock. */
+  isGroup?: boolean;
+  /** The group this product is shown in. One level only: a group cannot be in a group. */
+  parentId?: string | null;
+  /**
+   * "Keep stock of this": creates a stock item named after the product, links it and records how
+   * many there are now as opening stock (see `startStock`). Null or absent = no stock is kept.
+   */
+  openingStockMilli?: number | null;
+  /** Unit of that new stock item, in the user's language. */
+  stockUnit?: string;
 }
 
 export interface ExtraItemRow {
@@ -414,43 +432,76 @@ export interface ExtraItemRow {
   est_cost_minor: number;
   sort: number;
   archived: number;
+  /** Null on rows from before schema 3: a plain product, not in a group. */
+  parent_id: string | null;
+  /** 1 = a group. Null on rows from before schema 3. */
+  is_group: number | null;
+}
+
+function getExtraItem(ctx: Ctx, id: string): ExtraItemRow {
+  const row = ctx.db.get<ExtraItemRow>('SELECT * FROM extra_items WHERE id = ? AND property_id = ?', [id, ctx.propertyId]);
+  if (!row) throw new DomainError('extra_not_found');
+  return row;
+}
+
+/** A product can only be put in a group that exists, is a group and is not hidden. */
+function assertGroup(ctx: Ctx, parentId: string): void {
+  const parent = ctx.db.get<ExtraItemRow>('SELECT * FROM extra_items WHERE id = ? AND property_id = ?', [parentId, ctx.propertyId]);
+  if (!parent || parent.is_group !== 1 || parent.archived) throw new DomainError('not_a_group');
 }
 
 export function addExtraItem(ctx: Ctx, input: ExtraItemInput): string {
   if (!input.name.trim()) throw new DomainError('name_required');
   assertMinor(input.priceMinor, 'price');
+  const group = input.isGroup === true;
+  if (group && input.parentId) throw new DomainError('group_in_group');
   const id = input.key ? stableId(ctx.propertyId, 'extra', input.key) : ctx.newId();
   ctx.db.tx(() => {
     if (ctx.db.get('SELECT id FROM extra_items WHERE id = ?', [id])) return;
+    if (input.parentId) assertGroup(ctx, input.parentId);
     const sort = ctx.db.scalar<number>('SELECT COALESCE(MAX(sort), 0) + 1 FROM extra_items WHERE property_id = ?', [ctx.propertyId], 0);
+    const kind = group ? 'simple' : (input.kind ?? 'simple');
     ctx.db.insert('extra_items', {
       id,
       property_id: ctx.propertyId,
       key: input.key ?? null,
       name: input.name.trim(),
       icon: input.icon ?? 'star',
-      price_minor: input.priceMinor,
+      price_minor: group ? 0 : input.priceMinor,
       currency: input.currency ?? BASE_CURRENCY,
       revenue_account_id: input.revenueAccountId ?? acct(ctx, input.revenueAccountKey ?? 'rev_other'),
-      kind: input.kind ?? 'simple',
-      ride_mode: input.kind === 'ride' ? (input.rideMode ?? 'pass_through') : null,
-      ride_commission_minor: input.rideCommissionMinor ?? 0,
-      inventory_item_id: input.inventoryItemId ?? null,
+      kind,
+      ride_mode: kind === 'ride' ? (input.rideMode ?? 'pass_through') : null,
+      ride_commission_minor: group ? 0 : (input.rideCommissionMinor ?? 0),
+      inventory_item_id: group ? null : (input.inventoryItemId ?? null),
       stock_qty_milli: input.stockQtyMilli ?? 1000,
-      cogs_account_id: input.cogsAccountKey ? acct(ctx, input.cogsAccountKey) : null,
-      est_cost_minor: input.estCostMinor ?? 0,
+      cogs_account_id: input.cogsAccountId ?? (input.cogsAccountKey ? acct(ctx, input.cogsAccountKey) : null),
+      est_cost_minor: group ? 0 : (input.estCostMinor ?? 0),
       sort,
       archived: 0,
+      parent_id: input.parentId ?? null,
+      is_group: group ? 1 : 0,
       ...stamp(ctx),
     });
-    audit(ctx, 'create', 'extra_item', id, { name: input.name, priceMinor: input.priceMinor });
+    audit(ctx, 'create', 'extra_item', id, { name: input.name, priceMinor: input.priceMinor, group, parentId: input.parentId ?? null });
+    if (input.openingStockMilli != null && !group && kind === 'simple' && !input.inventoryItemId) {
+      startStock(ctx, id, input.openingStockMilli, { unit: input.stockUnit });
+    }
   });
   return id;
 }
 
-/** Adds the chosen items of the default template; `names` supplies the translated display names. */
-export function seedExtras(ctx: Ctx, names: Record<string, string>, selection?: Array<{ key: string; priceMinor?: number }>): void {
-  const chosen: Array<{ key: string; priceMinor?: number }> = selection ?? DEFAULT_EXTRAS.map((e) => ({ key: e.key }));
+/**
+ * Adds the chosen items of the default template; `names` supplies the translated display names.
+ * `stockMilli` on a chosen item ("How many now?" in the set-up) starts keeping stock of it.
+ */
+export function seedExtras(
+  ctx: Ctx,
+  names: Record<string, string>,
+  selection?: Array<{ key: string; priceMinor?: number; stockMilli?: number | null }>,
+  opts: { stockUnit?: string } = {},
+): void {
+  const chosen: Array<{ key: string; priceMinor?: number; stockMilli?: number | null }> = selection ?? DEFAULT_EXTRAS.map((e) => ({ key: e.key }));
   ctx.db.tx(() => {
     for (const sel of chosen) {
       const seed = DEFAULT_EXTRAS.find((e) => e.key === sel.key);
@@ -466,6 +517,8 @@ export function seedExtras(ctx: Ctx, names: Record<string, string>, selection?: 
         rideCommissionMinor: seed.rideCommissionMinor ?? 0,
         cogsAccountKey: seed.cogs ?? null,
         estCostMinor: seed.estCostMinor ?? 0,
+        openingStockMilli: seed.stock ? (sel.stockMilli ?? null) : null,
+        stockUnit: opts.stockUnit,
       });
     }
   });
@@ -490,17 +543,123 @@ export function updateExtraItem(
       | 'est_cost_minor'
       | 'sort'
       | 'archived'
+      | 'parent_id'
     >
   >,
 ): void {
   ctx.db.tx(() => {
+    if (patch.parent_id) {
+      if (getExtraItem(ctx, id).is_group === 1) throw new DomainError('group_in_group');
+      if (patch.parent_id === id) throw new DomainError('not_a_group');
+      assertGroup(ctx, patch.parent_id);
+    }
+    if (patch.name !== undefined && !patch.name.trim()) throw new DomainError('name_required');
     ctx.db.update('extra_items', id, { ...patch, ...stamp(ctx) });
     audit(ctx, 'update', 'extra_item', id, patch);
   });
 }
 
+/** Products and groups that are not hidden, in the owner's order. */
 export function listExtraItems(ctx: Ctx): ExtraItemRow[] {
   return ctx.db.all<ExtraItemRow>('SELECT * FROM extra_items WHERE property_id = ? AND archived = 0 ORDER BY sort, name', [ctx.propertyId]);
+}
+
+/** Every product and group, hidden ones included (the "Products and prices" page shows them to show again). */
+export function listAllExtraItems(ctx: Ctx): ExtraItemRow[] {
+  return ctx.db.all<ExtraItemRow>('SELECT * FROM extra_items WHERE property_id = ? ORDER BY sort, name', [ctx.propertyId]);
+}
+
+/**
+ * The tiles of the bill screen. Without `groupId`: the groups that hold at least one product, and the
+ * products that are not in a group. With `groupId`: the products of that group. A product whose group
+ * is hidden is hidden with it (its own row stays as it is, so showing the group brings it back). A
+ * product whose group is unknown on this phone, or is no group any more, shows as a plain product.
+ */
+export function extrasMenu(ctx: Ctx, groupId: string | null = null): ExtraItemRow[] {
+  const all = listAllExtraItems(ctx);
+  const byId = new Map(all.map((x) => [x.id, x]));
+  const groupOf = (x: ExtraItemRow): ExtraItemRow | null => {
+    const parent = x.parent_id ? byId.get(x.parent_id) : undefined;
+    return parent && parent.is_group === 1 && parent.id !== x.id ? parent : null;
+  };
+  const products = all.filter((x) => !x.archived && x.is_group !== 1);
+  if (groupId) {
+    const group = byId.get(groupId);
+    if (!group || group.archived || group.is_group !== 1) return [];
+    return products.filter((x) => groupOf(x)?.id === groupId);
+  }
+  return all.filter((x) => !x.archived && (x.is_group === 1 ? products.some((p) => groupOf(p)?.id === x.id) : !groupOf(x)));
+}
+
+/** The products in a group, hidden ones included, for the group's own page. */
+export function groupProducts(ctx: Ctx, groupId: string): ExtraItemRow[] {
+  return ctx.db.all<ExtraItemRow>('SELECT * FROM extra_items WHERE property_id = ? AND parent_id = ? AND id <> ? ORDER BY sort, name', [ctx.propertyId, groupId, groupId]);
+}
+
+/** Services (laundry, rides, tours, late checkout): no stock by default. */
+const SERVICE_ICONS = new Set(['laundry', 'car', 'tuk_tuk', 'tour', 'clock']);
+
+/**
+ * Whether "Keep stock of this" starts switched on for a new product: on for drinks and food and for
+ * a product the app does not recognise, off for services. A name that is one of the default products
+ * (in any language) counts as that product.
+ */
+export function keepsStockByDefault(p: { kind?: 'simple' | 'ride'; icon?: string | null; name?: string | null }): boolean {
+  if (p.kind === 'ride') return false;
+  const name = p.name?.trim().toLowerCase();
+  if (name) {
+    for (const seed of DEFAULT_EXTRAS) {
+      if (LANGS.some((l) => t(l, `extras.${seed.key}`).toLowerCase() === name)) return seed.stock === true;
+    }
+  }
+  return !SERVICE_ICONS.has(p.icon ?? 'star');
+}
+
+/**
+ * "Keep stock of this" with "How many do you have now?": a stock item named after the product is
+ * made and linked (one piece per sale), and what is there now is recorded with the ordinary stock
+ * function as opening stock, valued at the product's estimated cost: `Dr Inventory / Cr Owner capital`
+ * (no entry when that cost is 0). From then on every sale takes it from stock as `addExtra` does.
+ */
+export function startStock(ctx: Ctx, extraItemId: string, qtyMilli: number, opts: { unit?: string; date?: string } = {}): string {
+  if (!Number.isInteger(qtyMilli) || qtyMilli < 0) throw new DomainError('invalid_quantity');
+  return ctx.db.tx(() => {
+    const item = getExtraItem(ctx, extraItemId);
+    if (item.is_group === 1 || item.kind === 'ride') throw new DomainError('no_stock_for_this');
+    if (item.inventory_item_id) throw new DomainError('already_linked');
+    const itemId = addInventoryItem(ctx, { name: item.name, unit: opts.unit?.trim() || undefined });
+    linkStock(ctx, extraItemId, itemId);
+    if (qtyMilli > 0) {
+      purchaseStock(ctx, { itemId, qtyMilli, totalCostMinor: mulDiv(item.est_cost_minor, qtyMilli, 1000), paid: 'opening', date: opts.date, memo: item.name });
+    }
+    return itemId;
+  });
+}
+
+/**
+ * Link a product to a stock item ("Takes from stock: …"), or unlink it with null. A stock item is
+ * sold as one product: linking it here unlinks any other product from it. Old sales stay as they were.
+ */
+export function linkStock(ctx: Ctx, extraItemId: string, inventoryItemId: string | null, stockQtyMilli = 1000): void {
+  ctx.db.tx(() => {
+    const item = getExtraItem(ctx, extraItemId);
+    if (inventoryItemId) {
+      if (item.is_group === 1 || item.kind === 'ride') throw new DomainError('no_stock_for_this');
+      if (!(Number.isInteger(stockQtyMilli) && stockQtyMilli > 0)) throw new DomainError('invalid_quantity');
+      const stock = ctx.db.get<{ archived: number }>('SELECT archived FROM inventory_items WHERE id = ? AND property_id = ?', [inventoryItemId, ctx.propertyId]);
+      if (!stock || stock.archived) throw new DomainError('stock_not_found');
+      const others = ctx.db.all<{ id: string }>('SELECT id FROM extra_items WHERE property_id = ? AND inventory_item_id = ? AND id <> ?', [ctx.propertyId, inventoryItemId, extraItemId]);
+      for (const o of others) updateExtraItem(ctx, o.id, { inventory_item_id: null });
+      updateExtraItem(ctx, extraItemId, { inventory_item_id: inventoryItemId, stock_qty_milli: stockQtyMilli });
+    } else if (item.inventory_item_id) {
+      updateExtraItem(ctx, extraItemId, { inventory_item_id: null });
+    }
+  });
+}
+
+/** The products that take from this stock item ("Sold as: …"). */
+export function soldAs(ctx: Ctx, inventoryItemId: string): ExtraItemRow[] {
+  return ctx.db.all<ExtraItemRow>('SELECT * FROM extra_items WHERE property_id = ? AND inventory_item_id = ? ORDER BY sort, name', [ctx.propertyId, inventoryItemId]);
 }
 
 // ------------------------------------------------------------------- taxes

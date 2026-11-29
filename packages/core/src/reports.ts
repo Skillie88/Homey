@@ -9,6 +9,11 @@ import { mulDiv, toBase } from './money';
 const neg = (n: number): number => (n === 0 ? 0 : -n);
 
 const LIVE_LINE = "NOT EXISTS (SELECT 1 FROM voids v WHERE v.target_table = 'folio_lines' AND v.target_id = f.id)";
+/**
+ * The sale took nothing from stock, so its cost is the estimate. Decided per sale, not by the product's
+ * link today: linking or unlinking stock later never counts a sold piece twice or not at all.
+ */
+const NO_STOCK_TAKEN = "NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.ref_table = 'folio_lines' AND m.ref_id = f.id AND m.reason = 'sale')";
 
 // ------------------------------------------------------------ trial balance
 
@@ -424,22 +429,24 @@ export function extrasPerformance(ctx: Ctx, from: string, to: string): ExtraPerf
       GROUP BY l.extra_item_id, a.type`,
     [ctx.propertyId, from, to],
   );
-  const qty = ctx.db.all<{ id: string; qty: number }>(
-    `SELECT f.extra_item_id AS id, SUM(f.qty_milli) AS qty FROM folio_lines f
+  const qty = ctx.db.all<{ id: string; qty: number; unstocked: number }>(
+    `SELECT f.extra_item_id AS id, SUM(f.qty_milli) AS qty, SUM(CASE WHEN ${NO_STOCK_TAKEN} THEN f.qty_milli ELSE 0 END) AS unstocked FROM folio_lines f
       WHERE f.property_id = ? AND f.extra_item_id IS NOT NULL AND f.service_date BETWEEN ? AND ? AND ${LIVE_LINE} GROUP BY f.extra_item_id`,
     [ctx.propertyId, from, to],
   );
-  const items = ctx.db.all<{ id: string; key: string | null; name: string; icon: string; est_cost_minor: number; inventory_item_id: string | null }>(
-    'SELECT id, key, name, icon, est_cost_minor, inventory_item_id FROM extra_items WHERE property_id = ?',
+  const items = ctx.db.all<{ id: string; key: string | null; name: string; icon: string; est_cost_minor: number }>(
+    // A group ("Soft drinks") is never sold: its products are listed by their own name.
+    'SELECT id, key, name, icon, est_cost_minor FROM extra_items WHERE property_id = ? AND COALESCE(is_group, 0) = 0',
     [ctx.propertyId],
   );
   const out: ExtraPerformance[] = [];
   for (const item of items) {
     const revenue = neg(money.find((m) => m.id === item.id && m.type === 'revenue')?.total ?? 0);
     const cost = money.find((m) => m.id === item.id && m.type === 'expense')?.total ?? 0;
-    const qtyMilli = qty.find((q) => q.id === item.id)?.qty ?? 0;
+    const sold = qty.find((q) => q.id === item.id);
+    const qtyMilli = sold?.qty ?? 0;
     if (revenue === 0 && cost === 0 && qtyMilli === 0) continue;
-    const estimatedCost = item.inventory_item_id ? 0 : mulDiv(item.est_cost_minor, qtyMilli, 1000);
+    const estimatedCost = mulDiv(item.est_cost_minor, sold?.unstocked ?? 0, 1000);
     out.push({ extraItemId: item.id, key: item.key, name: item.name, icon: item.icon, qtyMilli, revenue, cost, estimatedCost, margin: revenue - cost - estimatedCost });
   }
   return out.sort((a, b) => b.revenue - a.revenue);
@@ -609,7 +616,7 @@ function stayProfit(ctx: Ctx, from: string, to: string): StayProfit[] {
   const estimated = ctx.db.all<{ bookingId: string; est: number }>(
     `SELECT f.booking_id AS bookingId, SUM(x.est_cost_minor * f.qty_milli / 1000) AS est
        FROM folio_lines f JOIN extra_items x ON x.id = f.extra_item_id
-      WHERE f.property_id = ? AND f.booking_id IS NOT NULL AND x.inventory_item_id IS NULL AND f.service_date BETWEEN ? AND ? AND ${LIVE_LINE}
+      WHERE f.property_id = ? AND f.booking_id IS NOT NULL AND f.service_date BETWEEN ? AND ? AND ${LIVE_LINE} AND ${NO_STOCK_TAKEN}
       GROUP BY f.booking_id`,
     [ctx.propertyId, from, to],
   );

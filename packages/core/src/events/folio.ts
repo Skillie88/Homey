@@ -83,6 +83,7 @@ export interface AddExtraInput {
 export function addExtra(ctx: Ctx, input: AddExtraInput): string {
   return ctx.db.tx(() => {
     const item = getItem(ctx, input.extraItemId);
+    if (item.is_group === 1) throw new DomainError('group_not_sold');
     if (item.kind === 'ride') throw new DomainError('use_add_ride');
     const booking = input.bookingId ? openBooking(ctx, input.bookingId) : null;
     if (!booking && !input.paidNow) throw new DomainError('payment_required');
@@ -186,6 +187,7 @@ export function addRide(ctx: Ctx, input: AddRideInput): string {
   return ctx.db.tx(() => {
     const booking = input.bookingId ? openBooking(ctx, input.bookingId) : null;
     const item = input.extraItemId ? getItem(ctx, input.extraItemId) : null;
+    if (item?.is_group === 1) throw new DomainError('group_not_sold');
     const date = input.date ?? ctx.today();
     const dims = { bookingId: booking?.id ?? null, channelId: booking?.channel_id ?? null, extraItemId: item?.id ?? null };
     const revenue = item?.revenue_account_id ?? acct(ctx, 'rev_rides');
