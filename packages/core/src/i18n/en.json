@@ -28,6 +28,7 @@
     "rev_other": "Other extras",
     "rev_fees": "Cancellation & no-show fees",
     "rev_discounts": "Discounts given",
+    "rev_tips": "Tips",
     "exp_commission": "Platform commission",
     "exp_cogs_food": "Food & drink cost",
     "exp_laundry_supplies": "Laundry & cleaning supplies",
@@ -86,12 +87,17 @@
     "pay_refund": "Refund",
     "pay_change": "Change",
     "pay_sale": "Payment",
+    "tip": "Tip",
+    "sale": "Sale",
+    "sale_changed": "Sale changed",
+    "sale_cancelled": "Sale cancelled",
     "balance": "Balance",
     "balance_due": "Balance due",
     "credit": "Credit",
     "paid_in_full": "Paid in full",
     "corrects": "Corrects receipt",
     "reason": "Reason",
-    "thanks": "Thank you for staying with us!"
+    "thanks": "Thank you for staying with us!",
+    "thanks_sale": "Thank you!"
   }
 }

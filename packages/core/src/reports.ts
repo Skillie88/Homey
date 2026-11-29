@@ -341,6 +341,8 @@ export interface MonthSummary {
   /** Occupancy in basis points (6250 = 62.5 %). */
   occupancyBps: number;
   roomsRevenue: number;
+  /** Paid above the bill by guests and walk-ins (its own income line, inside `earned`). */
+  tips: number;
   /** Average rate per sold night. */
   adr: number;
   /** Rooms revenue per available room night. */
@@ -402,6 +404,7 @@ export function monthSummary(ctx: Ctx, month: MonthStr, opts: { through?: string
   const nights = roomNights(ctx, from, to);
   const available = activeRooms(ctx) * days;
   const roomsRevenue = pnl.revenue.find((r) => r.accountId === acct(ctx, 'rev_rooms'))?.amount ?? 0;
+  const tips = pnl.revenue.find((r) => r.accountId === acct(ctx, 'rev_tips'))?.amount ?? 0;
   return {
     month,
     earned: pnl.totalRevenue,
@@ -416,6 +419,7 @@ export function monthSummary(ctx: Ctx, month: MonthStr, opts: { through?: string
     availableNights: available,
     occupancyBps: available > 0 ? mulDiv(nights, 10_000, available) : 0,
     roomsRevenue,
+    tips,
     adr: nights > 0 ? mulDiv(roomsRevenue, 1, nights) : 0,
     revpar: available > 0 ? mulDiv(roomsRevenue, 1, available) : 0,
   };

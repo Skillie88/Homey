@@ -76,64 +76,102 @@ export interface AddExtraInput {
   note?: string;
 }
 
+export interface ExtraCharge {
+  item: ExtraItemRow;
+  lineId: string;
+  qtyMilli: number;
+  unitPriceMinor: number;
+  currency: string;
+  rateE6: number;
+  /** What the buyer pays for this line (price, plus service charge and tax when those are on). */
+  gross: number;
+  /** Revenue, service charge and tax credits, plus cost of sales / inventory for stock-linked items. */
+  lines: LineInput[];
+  /** Writes the folio line and the stock movement once the journal entry exists. */
+  record(entryId: string): void;
+}
+
+/**
+ * The credit side of selling one product: price × quantity on the product's revenue account (split
+ * for service charge and tax), and, when it takes from stock, Dr cost of sales / Cr inventory at
+ * moving-average cost. Shared by a sale on a guest's bill and a walk-in basket.
+ */
+export function chargeExtra(
+  ctx: Ctx,
+  input: { extraItemId: string; qty?: number; qtyMilli?: number; unitPriceMinor?: number; date: string; booking: BookingView | null; note?: string | null },
+): ExtraCharge {
+  const item = getItem(ctx, input.extraItemId);
+  if (item.is_group === 1) throw new DomainError('group_not_sold');
+  if (item.kind === 'ride') throw new DomainError('use_add_ride');
+  const qtyMilli = input.qtyMilli ?? Math.round((input.qty ?? 1) * 1000);
+  if (!(Number.isInteger(qtyMilli) && qtyMilli > 0)) throw new DomainError('invalid_quantity');
+  const unit = input.unitPriceMinor ?? item.price_minor;
+  assertMinor(unit, 'price');
+  if (unit < 0) throw new DomainError('invalid_amount');
+  const amount = mulDiv(unit, qtyMilli, 1000);
+  const { date, booking } = input;
+  const currency = item.currency;
+  const rateE6 = requireRate(ctx, currency, null, date);
+  const priced = priceCharge(loadPricing(ctx), amount, 'extras');
+  const dims = { currency, rateE6, bookingId: booking?.id ?? null, channelId: booking?.channel_id ?? null, extraItemId: item.id };
+  const lineId = ctx.newId();
+  const stock =
+    item.inventory_item_id != null
+      ? issueStock(ctx, {
+          itemId: item.inventory_item_id,
+          qtyMilli: mulDiv(qtyMilli, item.stock_qty_milli, 1000),
+          date,
+          cogsAccount: item.cogs_account_id ?? acct(ctx, 'exp_cogs_food'),
+          dims: { bookingId: dims.bookingId, channelId: dims.channelId, extraItemId: item.id },
+        })
+      : null;
+  return {
+    item,
+    lineId,
+    qtyMilli,
+    unitPriceMinor: unit,
+    currency,
+    rateE6,
+    gross: priced.gross,
+    lines: [...chargeCredits(ctx, priced, item.revenue_account_id, dims), ...(stock?.lines ?? [])],
+    record: (entryId) => {
+      insertLine(ctx, {
+        id: lineId,
+        bookingId: booking?.id ?? null,
+        kind: 'extra',
+        date,
+        extraItemId: item.id,
+        description: input.note ?? null,
+        qtyMilli,
+        unitPriceMinor: unit,
+        amountMinor: priced.listed,
+        scMinor: priced.serviceCharge,
+        taxMinor: priced.taxTotal,
+        grossMinor: priced.gross,
+        currency,
+        entryId,
+      });
+      stock?.record(entryId, 'folio_lines', lineId);
+    },
+  };
+}
+
 /**
  * Event 3: Dr guest receivable / Cr revenue. Stock-linked items also post
  * Dr cost of sales / Cr inventory at moving-average cost in the same entry.
  */
 export function addExtra(ctx: Ctx, input: AddExtraInput): string {
   return ctx.db.tx(() => {
-    const item = getItem(ctx, input.extraItemId);
-    if (item.is_group === 1) throw new DomainError('group_not_sold');
-    if (item.kind === 'ride') throw new DomainError('use_add_ride');
     const booking = input.bookingId ? openBooking(ctx, input.bookingId) : null;
     if (!booking && !input.paidNow) throw new DomainError('payment_required');
-    const qtyMilli = input.qtyMilli ?? Math.round((input.qty ?? 1) * 1000);
-    if (!(qtyMilli > 0)) throw new DomainError('invalid_quantity');
-    const unit = input.unitPriceMinor ?? item.price_minor;
-    assertMinor(unit, 'price');
-    if (unit < 0) throw new DomainError('invalid_amount');
-    const amount = mulDiv(unit, qtyMilli, 1000);
     const date = input.date ?? ctx.today();
-    const currency = item.currency;
-    const rateE6 = requireRate(ctx, currency, null, date);
-    const priced = priceCharge(loadPricing(ctx), amount, 'extras');
-    const dims = { currency, rateE6, bookingId: booking?.id ?? null, channelId: booking?.channel_id ?? null, extraItemId: item.id };
-
+    const c = chargeExtra(ctx, { ...input, date, booking, note: input.note ?? null });
+    const { currency, rateE6, gross, lineId } = c;
     const debit = booking
-      ? dr(acct(ctx, 'guest_receivable'), priced.gross, { ...dims, extraItemId: null })
-      : dr(moneyAccount(ctx, input.paidNow!.method, currency), priced.gross, { currency, rateE6, cash: 'guest_receipt' });
-
-    const lineId = ctx.newId();
-    const stock =
-      item.inventory_item_id != null
-        ? issueStock(ctx, {
-            itemId: item.inventory_item_id,
-            qtyMilli: mulDiv(qtyMilli, item.stock_qty_milli, 1000),
-            date,
-            cogsAccount: item.cogs_account_id ?? acct(ctx, 'exp_cogs_food'),
-            dims: { bookingId: dims.bookingId, channelId: dims.channelId, extraItemId: item.id },
-          })
-        : null;
-
-    const lines: LineInput[] = [debit, ...chargeCredits(ctx, priced, item.revenue_account_id, dims), ...(stock?.lines ?? [])];
-    const entryId = post(ctx, { date, eventType: 'extra', memo: input.note ?? null, sourceTable: 'folio_lines', sourceId: lineId, lines });
-    insertLine(ctx, {
-      id: lineId,
-      bookingId: booking?.id ?? null,
-      kind: 'extra',
-      date,
-      extraItemId: item.id,
-      description: input.note ?? null,
-      qtyMilli,
-      unitPriceMinor: unit,
-      amountMinor: priced.listed,
-      scMinor: priced.serviceCharge,
-      taxMinor: priced.taxTotal,
-      grossMinor: priced.gross,
-      currency,
-      entryId,
-    });
-    stock?.record(entryId, 'folio_lines', lineId);
+      ? dr(acct(ctx, 'guest_receivable'), gross, { currency, rateE6, bookingId: booking.id, channelId: booking.channel_id })
+      : dr(moneyAccount(ctx, input.paidNow!.method, currency), gross, { currency, rateE6, cash: 'guest_receipt' });
+    const entryId = post(ctx, { date, eventType: 'extra', memo: input.note ?? null, sourceTable: 'folio_lines', sourceId: lineId, lines: [debit, ...c.lines] });
+    c.record(entryId);
     if (!booking) {
       ctx.db.insert('payments', {
         id: ctx.newId(),
@@ -143,10 +181,10 @@ export function addExtra(ctx: Ctx, input: AddExtraInput): string {
         pay_date: date,
         method: input.paidNow!.method,
         account_id: moneyAccount(ctx, input.paidNow!.method, currency),
-        amount_minor: priced.gross,
+        amount_minor: gross,
         currency,
         fx_rate_e6: rateE6,
-        base_minor: toBase(priced.gross, currency, rateE6),
+        base_minor: toBase(gross, currency, rateE6),
         entry_id: entryId,
         ref_table: 'folio_lines',
         ref_id: lineId,
@@ -154,7 +192,7 @@ export function addExtra(ctx: Ctx, input: AddExtraInput): string {
         created_at: ctx.now(),
       });
     }
-    audit(ctx, 'add_extra', 'folio_line', lineId, { bookingId: booking?.id ?? null, item: item.name, qtyMilli, amount: priced.gross, currency });
+    audit(ctx, 'add_extra', 'folio_line', lineId, { bookingId: booking?.id ?? null, item: c.item.name, qtyMilli: c.qtyMilli, amount: gross, currency });
     return lineId;
   });
 }
@@ -305,6 +343,8 @@ export function voidFolioLine(ctx: Ctx, lineId: string, reason: string, opts: { 
     );
     if (!line) throw new DomainError('line_not_found');
     if (line.kind === 'night' && !opts.viaCreditNote) throw new DomainError('use_change_stay');
+    // A walk-in sale is one entry for the whole basket: it is changed as a whole (correctSale).
+    if (!line.booking_id && line.kind === 'extra') throw new DomainError('use_correct_sale');
     if (!opts.viaCreditNote && line.booking_id && receiptedLineIds(ctx, line.booking_id).has(lineId)) {
       throw new DomainError('use_credit_note', 'This charge is on an issued receipt; issue a credit note instead');
     }

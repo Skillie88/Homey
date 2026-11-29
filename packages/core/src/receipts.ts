@@ -1,5 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { acct } from './accounts';
 import { type Ctx, DomainError, audit } from './db';
 import { getFolio, voidFolioLine } from './events/folio';
 import { getProperty } from './events/setup';
@@ -32,7 +33,12 @@ export interface ReceiptPayload {
   language: Lang;
   property: { name: string; footer: string | null };
   guest: { name: string; country: string | null };
-  booking: { id: string; ref: string | null; room: string; checkIn: string; checkOut: string; channel: string };
+  /** Null on a receipt for a walk-in sale. */
+  booking: { id: string; ref: string | null; room: string; checkIn: string; checkOut: string; channel: string } | null;
+  /** Walk-in sale this receipt is for (the sale's journal entry id). */
+  saleId?: string;
+  /** LKR paid above the bill, booked as tip income. Absent or 0 = no tip. */
+  tip?: number;
   lines: ReceiptLine[];
   lineIds: string[];
   totals: Array<{ currency: string; subtotal: number; serviceCharge: number; tax: number; total: number }>;
@@ -79,7 +85,7 @@ function nextNumber(ctx: Ctx, series: string): number {
   return n;
 }
 
-function totalsOf(lines: ReceiptLine[]): ReceiptPayload['totals'] {
+export function totalsOf(lines: ReceiptLine[]): ReceiptPayload['totals'] {
   const map = new Map<string, { subtotal: number; serviceCharge: number; tax: number; total: number }>();
   for (const l of lines) {
     if (l.platformPaid) continue;
@@ -98,7 +104,7 @@ function exclusiveTax(l: ReceiptLine): number {
   return l.grossMinor - l.amountMinor - l.scMinor;
 }
 
-function insertReceipt(ctx: Ctx, kind: 'receipt' | 'credit_note', bookingId: string, originalId: string | null, build: (number: string) => ReceiptPayload): ReceiptRow {
+export function insertReceipt(ctx: Ctx, kind: 'receipt' | 'credit_note', bookingId: string | null, originalId: string | null, build: (number: string) => ReceiptPayload): ReceiptRow {
   const series = deviceSeries(ctx);
   const number = nextNumber(ctx, series);
   const payload = build(formatReceiptNumber(series, number));
@@ -149,6 +155,8 @@ export function issueReceipt(ctx: Ctx, bookingId: string, opts: { language?: Lan
       }));
     if (lines.length === 0) throw new DomainError('nothing_to_receipt');
     const payments = folio.payments.filter((p) => !p.voided && p.kind !== 'tip');
+    // Paid above the bill at checkout: tip income on this booking (tips for staff are not shown).
+    const tip = -ctx.db.scalar<number>('SELECT COALESCE(SUM(base_minor), 0) FROM journal_lines WHERE account_id = ? AND booking_id = ?', [acct(ctx, 'rev_tips'), bookingId], 0);
     const row = insertReceipt(ctx, 'receipt', bookingId, null, (number) => ({
       v: 1,
       kind: 'receipt',
@@ -172,6 +180,7 @@ export function issueReceipt(ctx: Ctx, bookingId: string, opts: { language?: Lan
       payments: payments.map((p) => ({ id: p.id, kind: p.kind, date: p.pay_date, method: p.method, amountMinor: p.amount_minor, currency: p.currency, rateE6: p.fx_rate_e6 })),
       paymentIds: payments.map((p) => p.id),
       balances: [...folio.balances.map((b) => ({ currency: b.currency, amount: b.txn })), ...folio.deposits.map((d) => ({ currency: d.currency, amount: -d.amount }))],
+      ...(tip > 0 ? { tip } : {}),
     }));
     audit(ctx, 'issue', 'receipt', row.id, { number: formatReceiptNumber(row.series, row.number), bookingId });
     return row;
@@ -188,6 +197,9 @@ export function issueCreditNote(ctx: Ctx, receiptId: string, input: { reason: st
     const original = getReceipt(ctx, receiptId);
     if (original.kind !== 'receipt') throw new DomainError('not_a_receipt');
     const orig = JSON.parse(original.payload_json) as ReceiptPayload;
+    // A walk-in sale is corrected on the sale itself, which also issues the credit note.
+    if (!orig.booking) throw new DomainError('use_correct_sale');
+    const booking = orig.booking;
     const wanted = new Set(input.lineIds ?? orig.lineIds);
     const lines = orig.lines.filter((l) => wanted.has(l.id));
     const live = lines.filter((l) => !ctx.db.get("SELECT id FROM voids WHERE target_table = 'folio_lines' AND target_id = ?", [l.id]));
@@ -195,8 +207,8 @@ export function issueCreditNote(ctx: Ctx, receiptId: string, input: { reason: st
     for (const l of live) voidFolioLine(ctx, l.id, input.reason, { viaCreditNote: true });
 
     const negated = live.map((l) => ({ ...l, amountMinor: -l.amountMinor, scMinor: -l.scMinor, taxMinor: -l.taxMinor, grossMinor: -l.grossMinor }));
-    const folio = getFolio(ctx, orig.booking.id);
-    const row = insertReceipt(ctx, 'credit_note', orig.booking.id, receiptId, (number) => ({
+    const folio = getFolio(ctx, booking.id);
+    const row = insertReceipt(ctx, 'credit_note', booking.id, receiptId, (number) => ({
       ...orig,
       kind: 'credit_note',
       number,
@@ -291,12 +303,14 @@ export function renderReceiptText(p: ReceiptPayload, width = 32): string {
   out.push(p.property.name, t(L, p.kind === 'credit_note' ? 'receipt.credit_note' : 'receipt.title'), `${t(L, 'receipt.number')}: ${p.number}`, `${t(L, 'receipt.date')}: ${p.date}`);
   if (p.originalNumber) out.push(`${t(L, 'receipt.corrects')}: ${p.originalNumber}`);
   if (p.reason) out.push(`${t(L, 'receipt.reason')}: ${p.reason}`);
-  out.push(rule, `${t(L, 'receipt.guest')}: ${p.guest.name}`, `${t(L, 'receipt.room')}: ${p.booking.room}`, `${t(L, 'receipt.stay')}: ${p.booking.checkIn} - ${p.booking.checkOut}`);
-  if (p.booking.ref) out.push(`${t(L, 'receipt.ref')}: ${p.booking.ref}`);
+  if (p.booking) {
+    out.push(rule, `${t(L, 'receipt.guest')}: ${p.guest.name}`, `${t(L, 'receipt.room')}: ${p.booking.room}`, `${t(L, 'receipt.stay')}: ${p.booking.checkIn} - ${p.booking.checkOut}`);
+    if (p.booking.ref) out.push(`${t(L, 'receipt.ref')}: ${p.booking.ref}`);
+  } else out.push(t(L, 'receipt.sale'));
   out.push(rule);
   for (const g of groupLines(p)) {
     const head = g.qtyMilli > 1000 ? `${qty(g.qtyMilli)} x ${g.label}` : g.label;
-    out.push(pair(head, g.platformPaid ? t(L, 'receipt.paid_via', { channel: p.booking.channel }) : money(g.gross, g.currency)));
+    out.push(pair(head, g.platformPaid ? t(L, 'receipt.paid_via', { channel: p.booking?.channel ?? '' }) : money(g.gross, g.currency)));
   }
   out.push(rule);
   for (const tot of p.totals) {
@@ -311,6 +325,7 @@ export function renderReceiptText(p: ReceiptPayload, width = 32): string {
       out.push(pair(label, money(pay.amountMinor, pay.currency)));
       if (pay.currency !== 'LKR') out.push(`  @ ${rateToDecimal(pay.rateE6).toFixed(2)}`);
     }
+    if (p.tip) out.push(pair(t(L, 'receipt.tip'), money(p.tip, 'LKR')));
   }
   if (p.kind === 'receipt') {
     out.push(rule);
@@ -319,7 +334,7 @@ export function renderReceiptText(p: ReceiptPayload, width = 32): string {
     for (const b of open) out.push(pair(t(L, b.amount > 0 ? 'receipt.balance_due' : 'receipt.credit'), money(Math.abs(b.amount), b.currency)));
   }
   if (p.property.footer) out.push(rule, p.property.footer);
-  out.push('', t(L, 'receipt.thanks'));
+  out.push('', t(L, p.booking ? 'receipt.thanks' : 'receipt.thanks_sale'));
   return out.join('\n');
 }
 
@@ -330,7 +345,7 @@ export function renderReceiptHtml(p: ReceiptPayload, opts: { fontFamily?: string
     .map(
       (g) =>
         `<tr><td>${esc(g.label)}</td><td class="n">${g.qtyMilli > 0 ? qty(g.qtyMilli) : ''}</td><td class="n">${g.qtyMilli > 0 ? formatAmount(g.unit, g.currency) : ''}</td><td class="n">${
-          g.platformPaid ? esc(t(L, 'receipt.paid_via', { channel: p.booking.channel })) : esc(money(g.gross, g.currency))
+          g.platformPaid ? esc(t(L, 'receipt.paid_via', { channel: p.booking?.channel ?? '' })) : esc(money(g.gross, g.currency))
         }</td></tr>`,
     )
     .join('');
@@ -349,7 +364,7 @@ export function renderReceiptHtml(p: ReceiptPayload, opts: { fontFamily?: string
           pay.currency !== 'LKR' ? ` · @ ${rateToDecimal(pay.rateE6).toFixed(2)}` : ''
         }</td><td class="n">${esc(money(pay.amountMinor, pay.currency))}</td></tr>`,
     )
-    .join('');
+    .join('') + (p.tip && p.payments.length > 0 ? `<tr><td colspan="3">${esc(t(L, 'receipt.tip'))}</td><td class="n">${esc(money(p.tip, 'LKR'))}</td></tr>` : '');
   const open = p.balances.filter((b) => b.amount !== 0);
   const balance =
     p.kind !== 'receipt'
@@ -374,13 +389,17 @@ th{font-size:12px;color:#666;font-weight:600}.n{text-align:right;white-space:now
 </style></head><body>
 <h1>${esc(p.property.name)}</h1>
 <h2>${esc(t(L, p.kind === 'credit_note' ? 'receipt.credit_note' : 'receipt.title'))} ${esc(p.number)}</h2>
-<div class="meta"><div>${esc(t(L, 'receipt.guest'))}: <b>${esc(p.guest.name)}</b><br>${esc(t(L, 'receipt.room'))}: ${esc(p.booking.room)}<br>${esc(t(L, 'receipt.stay'))}: ${esc(p.booking.checkIn)} – ${esc(p.booking.checkOut)}${
-    p.booking.ref ? `<br>${esc(t(L, 'receipt.ref'))}: ${esc(p.booking.ref)}` : ''
+<div class="meta"><div>${
+    p.booking
+      ? `${esc(t(L, 'receipt.guest'))}: <b>${esc(p.guest.name)}</b><br>${esc(t(L, 'receipt.room'))}: ${esc(p.booking.room)}<br>${esc(t(L, 'receipt.stay'))}: ${esc(p.booking.checkIn)} – ${esc(p.booking.checkOut)}${
+          p.booking.ref ? `<br>${esc(t(L, 'receipt.ref'))}: ${esc(p.booking.ref)}` : ''
+        }`
+      : esc(t(L, 'receipt.sale'))
   }</div><div class="n">${esc(t(L, 'receipt.date'))}: ${esc(p.date)}${p.originalNumber ? `<br>${esc(t(L, 'receipt.corrects'))}: ${esc(p.originalNumber)}` : ''}${
     p.reason ? `<br>${esc(t(L, 'receipt.reason'))}: ${esc(p.reason)}` : ''
   }</div></div>
 <table><thead><tr><th>${esc(t(L, 'receipt.item'))}</th><th class="n">${esc(t(L, 'receipt.qty'))}</th><th class="n">${esc(t(L, 'receipt.price'))}</th><th class="n">${esc(t(L, 'receipt.amount'))}</th></tr></thead>
 <tbody>${rows}${totals}${payments}${balance}</tbody></table>
-<div class="foot">${p.property.footer ? `${esc(p.property.footer)}\n` : ''}${esc(t(L, 'receipt.thanks'))}</div>
+<div class="foot">${p.property.footer ? `${esc(p.property.footer)}\n` : ''}${esc(t(L, p.booking ? 'receipt.thanks' : 'receipt.thanks_sale'))}</div>
 </body></html>`;
 }

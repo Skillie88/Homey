@@ -62,8 +62,37 @@ export function stockLevel(ctx: Ctx, itemId: string): StockLevel {
   return { qtyMilli: row.q, valueMinor: row.v, avgCostMinor: avg };
 }
 
+/**
+ * Quantity right after the most recent refill (a purchase or the starting stock), × 1000: everything
+ * that moved up to and including that refill. Null when there has been no refill yet. Derived from
+ * the stock movements, never stored.
+ */
+export function stockAtLastRefill(ctx: Ctx, itemId: string): number | null {
+  // Same day and same instant (several rows in one action) keep the order they were written in.
+  const moves = ctx.db.all<{ qty_milli: number; reason: string }>(
+    'SELECT qty_milli, reason FROM stock_movements WHERE item_id = ? ORDER BY move_date, created_at, rowid',
+    [itemId],
+  );
+  let running = 0;
+  let atRefill: number | null = null;
+  for (const m of moves) {
+    running += m.qty_milli;
+    if ((m.reason === 'purchase' || m.reason === 'opening') && m.qty_milli > 0) atRefill = running;
+  }
+  return atRefill;
+}
+
+const qtyText = (milli: number): string => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
+
+/** "17 / 24": on hand now / right after the last refill. Just "17" before the first refill. */
+export function stockFigure(s: { qtyMilli: number; refillMilli: number | null }): string {
+  return s.refillMilli === null ? qtyText(s.qtyMilli) : `${qtyText(s.qtyMilli)} / ${qtyText(s.refillMilli)}`;
+}
+
 export interface InventoryView extends InventoryItemRow, StockLevel {
   low: boolean;
+  /** Quantity right after the last refill (× 1000), null before the first one. */
+  refillMilli: number | null;
 }
 
 export function listInventory(ctx: Ctx): InventoryView[] {
@@ -71,7 +100,7 @@ export function listInventory(ctx: Ctx): InventoryView[] {
     .all<InventoryItemRow>('SELECT * FROM inventory_items WHERE property_id = ? AND archived = 0 ORDER BY name', [ctx.propertyId])
     .map((i) => {
       const level = stockLevel(ctx, i.id);
-      return { ...i, ...level, low: level.qtyMilli <= i.low_stock_milli };
+      return { ...i, ...level, low: level.qtyMilli <= i.low_stock_milli, refillMilli: stockAtLastRefill(ctx, i.id) };
     });
 }
 

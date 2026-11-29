@@ -11,6 +11,7 @@ export * from './events/settle';
 export * from './events/bookings';
 export * from './events/inventory';
 export * from './events/folio';
+export * from './events/sales';
 export * from './events/payments';
 export * from './events/expenses';
 export * from './events/cash';

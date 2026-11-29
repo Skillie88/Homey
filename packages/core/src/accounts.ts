@@ -44,6 +44,8 @@ export const DEFAULT_ACCOUNTS: AccountSeed[] = [
   { code: 4140, key: 'rev_rides', type: 'revenue' },
   { code: 4190, key: 'rev_other', type: 'revenue' },
   { code: 4200, key: 'rev_fees', type: 'revenue' },
+  // What a guest or walk-in paid above the bill. Income of its own, not part of rooms or products.
+  { code: 4300, key: 'rev_tips', type: 'revenue', onDemand: true },
   { code: 4900, key: 'rev_discounts', type: 'revenue' },
   { code: 5000, key: 'exp_commission', type: 'expense', behavior: 'variable' },
   { code: 5100, key: 'exp_cogs_food', type: 'expense', behavior: 'variable' },
