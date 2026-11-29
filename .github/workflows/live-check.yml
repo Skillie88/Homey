@@ -98,6 +98,10 @@ jobs:
           say "checkout (STRIPE_SECRET_KEY, STRIPE_PRICE_MONTHLY, Supabase secret key)" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST -H 'content-type: application/json' -d '{"propertyId":"00000000-0000-4000-8000-000000000000","interval":"monthly"}' "$SITE/api/stripe/checkout")" 401
           say "checkout, yearly (STRIPE_PRICE_YEARLY)" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST -H 'content-type: application/json' -d '{"propertyId":"00000000-0000-4000-8000-000000000000","interval":"yearly"}' "$SITE/api/stripe/checkout")" 401
           say "webhook (STRIPE_WEBHOOK_SECRET)" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST -d '{}' "$SITE/api/stripe/webhook")" 400
+          echo "--- can an owner really pay? (key, and both prices as Stripe knows them)"
+          health=$(curl -sS --max-time 30 "$SITE/api/stripe/health" || true)
+          echo "$health" | head -c 900; echo
+          if ! echo "$health" | grep -q '"ok":true'; then echo "::error::Payments are not set up right: see the line above (api/stripe/health)."; payments_broken=1; fi
           say "licence (LICENCE_SIGNING_KEY, Supabase secret key)" "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$SITE/api/licence?property=00000000-0000-4000-8000-000000000000")" 401
           echo "--- prices for a visitor from another country (this check runs from outside Sri Lanka)"
           curl -sS --max-time 30 "$SITE/en" | grep -o 'data-testid="price-about">[^<]*' || echo "::warning::no price in the visitor's own money on the home page"
@@ -127,4 +131,5 @@ jobs:
           else echo "::error::/download/homesty.apk could not be fetched"; fail=1; fi
           echo "--- download"
           curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}\n' --max-time 30 "$SITE/api/download"
+          if [ -n "${payments_broken:-}" ]; then fail=1; fi
           exit $fail

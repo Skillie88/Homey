@@ -47,7 +47,12 @@ export async function POST(request: Request) {
     });
     if (!session.url) return fail(502, 'upstream_error');
     return json({ url: session.url });
-  } catch {
-    return fail(502, 'upstream_error', 'Could not start the checkout. Try again.');
+  } catch (e) {
+    // What Stripe (or the database) refused, for the function log and for the owner's screen: the
+    // error name only, never a key or an id.
+    const err = e as { code?: string; type?: string; statusCode?: number; message?: string };
+    const reason = String(err.code ?? err.type ?? 'unknown').replace(/[^A-Za-z0-9_]/g, '').slice(0, 60);
+    console.error('checkout_failed', { reason, status: err.statusCode ?? null, message: String(err.message ?? '').replace(/\b(sk|rk|pk)_[A-Za-z0-9_]+/g, '[key]').slice(0, 300) });
+    return json({ error: 'upstream_error', message: 'Could not start the checkout. Try again.', reason }, 502);
   }
 }

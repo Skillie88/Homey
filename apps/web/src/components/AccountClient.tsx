@@ -86,8 +86,13 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
     setBusy(true);
     try {
       const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ ...body, lang }) });
-      const data = (await res.json()) as { url?: string };
-      if (!res.ok || !data.url) throw new Error('failed');
+      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string; reason?: string };
+      if (!res.ok || !data.url) {
+        // The name of what went wrong is shown too, so the owner can pass it on to support.
+        const code = [res.status, data.error, data.reason].filter(Boolean).join(' ');
+        setBusy(false);
+        return setMessage({ tone: 'danger', text: `${t.error} (${code})` });
+      }
       window.location.assign(data.url);
     } catch {
       setBusy(false);
