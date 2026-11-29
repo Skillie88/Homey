@@ -5,6 +5,8 @@ dist/
 *.tsbuildinfo
 apps/mobile/android/
 apps/mobile/ios/
+# certificate for updates over the air, made by the build from the release key (apps/mobile/scripts/updates)
+apps/mobile/.updates/
 *.apk
 *.aab
 *.keystore

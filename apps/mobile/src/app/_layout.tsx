@@ -5,20 +5,53 @@ import { NotoSansTamil_700Bold } from '@expo-google-fonts/noto-sans-tamil/700Bol
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppProvider, useApp } from '@/lib/app';
+import { getNewestAndRestart } from '@/lib/updates';
 import { demoHome } from '@/platform/demo';
+import { otaEnabled, siteUrl } from '@/platform/update';
 import { LockScreen } from '@/screens/Lock';
 import { Onboarding } from '@/screens/Onboarding';
-import { Btn, Txt } from '@/ui';
+import { Banner, Btn, Txt } from '@/ui';
 import { DialogHost } from '@/ui/dialogs';
 import { LangButton } from '@/ui/LangButton';
 import { colors, fontFor, space } from '@/ui/theme';
 
+/**
+ * The records were saved by a newer version of the app than the one running: on a phone that takes
+ * updates over the air, get that version and restart into it (one tap; the records are not touched).
+ * Without internet the owner is told so; with nothing newer for this phone, the download page.
+ */
+function NewerVersionNeeded() {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<'offline' | 'none' | null>(null);
+  const get = async () => {
+    setBusy(true);
+    // Returns only when it did not restart.
+    setResult(await getNewestAndRestart());
+    setBusy(false);
+  };
+  return (
+    <>
+      {otaEnabled ? <Btn testID="get-newest" label={t('common.get_newest')} disabled={busy} onPress={() => void get()} /> : null}
+      {busy ? <ActivityIndicator color={colors.primary} /> : null}
+      {result === 'offline' ? <Banner text={t('common.newest_offline')} /> : null}
+      {result === 'none' || !otaEnabled ? (
+        <>
+          {result === 'none' ? <Banner text={t('common.newest_none')} /> : null}
+          {siteUrl ? <Btn kind="secondary" label={t('settings.update_site')} onPress={() => void Linking.openURL(siteUrl)} /> : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function Gate() {
-  const { status, error, refresh, t, lang } = useApp();
+  const { status, error, errorCode, refresh, t, lang } = useApp();
   if (status === 'loading') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
@@ -31,7 +64,8 @@ function Gate() {
       <View style={{ flex: 1, justifyContent: 'center', padding: space.xl, gap: space.md, backgroundColor: colors.bg }}>
         <Txt variant="title">{t('common.error_title')}</Txt>
         <Txt>{error}</Txt>
-        <Btn label={t('common.try_again')} onPress={() => void refresh()} />
+        {errorCode === 'database_newer_than_app' && Platform.OS !== 'web' ? <NewerVersionNeeded /> : null}
+        <Btn kind={errorCode === 'database_newer_than_app' && otaEnabled ? 'ghost' : 'primary'} label={t('common.try_again')} onPress={() => void refresh()} />
         {Platform.OS === 'web' ? <Btn kind="ghost" label={t('common.back_to_site')} testID="back-to-site" onPress={() => demoHome(lang)} /> : null}
       </View>
     );

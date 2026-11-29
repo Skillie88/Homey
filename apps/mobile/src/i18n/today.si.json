@@ -28,5 +28,7 @@
   "update_now": "දැන් යාවත්කාලීන කරන්න",
   "update_refresh": "නැවුම් කරන්න",
   "update_later": "පසුව",
-  "updated_title": "{{version}} අනුවාදයට යාවත්කාලීන විය"
+  "updated_title": "{{version}} අනුවාදයට යාවත්කාලීන විය",
+  "update_ready_now": "එය දැනටමත් බාගත කර ඇත: යෙදුම තත්පරයකින් එය සමඟ නැවත ආරම්භ වේ.",
+  "update_restarting": "නැවත ආරම්භ වෙමින්…"
 }

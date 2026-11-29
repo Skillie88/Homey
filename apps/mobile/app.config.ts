@@ -15,6 +15,14 @@ const VERSION_CODE = 4;
  * allow an app to ask for the right to install packages; anything else = the APK from our website.
  */
 const STORE = process.env.EXPO_PUBLIC_STORE === 'play' ? 'play' : 'site';
+/**
+ * Over-the-air updates of the app's JavaScript (docs/06-distribution.md, "Updates over the air").
+ * Only the website build gets them, and only when it is built with the certificate that checks
+ * their signature: HOMESTY_UPDATES_CERT is that file, relative to this folder. The release workflow
+ * makes it from the release key; CI makes one from a throw-away key. Without it (a local build, the
+ * Google Play build) the app never accepts an update over the air and keeps the APK flow only.
+ */
+const UPDATES_CERT = STORE === 'site' ? process.env.HOMESTY_UPDATES_CERT : undefined;
 
 const config: ExpoConfig = {
   name: APP_NAME,
@@ -39,6 +47,26 @@ const config: ExpoConfig = {
       'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.RECORD_AUDIO', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'],
     allowBackup: false,
   },
+  // A phone only ever gets JavaScript built for exactly its native code: the runtime version is a
+  // hash of everything native (Expo SDK, native modules, permissions, config plugins), computed by
+  // the build itself. A change there gives a new runtime version, and such a release needs a new APK.
+  // fingerprint.config.js keeps the app version and `extra` out of it (they are JavaScript only).
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: UPDATES_CERT
+    ? {
+        enabled: true,
+        url: `${SITE_URL}/api/updates/manifest`,
+        // Ask at every start, in the background: the app opens at once on the version it has, a newer
+        // one is downloaded meanwhile and used from the next start (or at once from the card on Today).
+        checkAutomatically: 'ON_LOAD',
+        fallbackToCacheTimeout: 0,
+        // Every update must carry a valid signature made with the release key; unsigned ones are refused.
+        codeSigningCertificate: UPDATES_CERT,
+        codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
+        // The files come from GitHub releases, which serve whole files only.
+        enableBsdiffPatchSupport: false,
+      }
+    : { enabled: false },
   web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png' },
   plugins: [
     'expo-router',

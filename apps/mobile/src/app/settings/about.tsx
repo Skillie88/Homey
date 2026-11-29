@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { ActivityIndicator, Linking } from 'react-native';
 
 import { useApp, useT } from '@/lib/app';
-import { checkNow, installUpdate, useUpdates } from '@/lib/updates';
+import { checkNow, installUpdate, restartNow, useUpdates } from '@/lib/updates';
 import { canInstallUpdates, siteUrl, versionCode, versionName } from '@/platform/update';
 import { Banner, Btn, Card, Info, Line, Screen, Txt } from '@/ui';
 import { colors } from '@/ui/theme';
@@ -11,8 +11,10 @@ export default function AboutScreen() {
   const t = useT();
   const { lang } = useApp();
   // The same answer as the card on Today; offline and errors only after the owner tapped the button.
-  const { check: last, manual, busy, failed } = useUpdates();
+  const { check: last, manual, busy, failed, ota, restarting } = useUpdates();
   const check = last && (manual || last.state === 'available') ? last : null;
+  // A version that came over the air waits for a restart: not "you have the newest version".
+  const otaReady = ota.state === 'ready' && check?.state !== 'available';
 
   return (
     <Screen>
@@ -26,7 +28,14 @@ export default function AboutScreen() {
       <Card testID="update-card">
         <Txt bold>{t('settings.update_title')}</Txt>
         <Info text={t('settings.update_explain')} />
-        {check?.state === 'current' ? <Banner tone="ok" text={t('settings.update_current')} /> : null}
+        {otaReady ? (
+          <>
+            <Banner text={t('settings.update_available', { version: ota.version })} />
+            <Txt variant="small">{t('today.update_ready_now')}</Txt>
+            <Btn testID="update-restart" label={restarting ? t('today.update_restarting') : t('today.update_now')} disabled={restarting} onPress={() => void restartNow()} />
+          </>
+        ) : null}
+        {check?.state === 'current' && !otaReady ? <Banner tone="ok" text={t('settings.update_current')} /> : null}
         {check?.state === 'offline' ? <Banner text={t('settings.update_offline')} /> : null}
         {check?.state === 'error' ? <Banner tone="danger" text={t('settings.update_error', { message: check.message })} /> : null}
         {check?.state === 'available' ? (

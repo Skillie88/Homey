@@ -3,15 +3,17 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { useApp, useCtx, useQuery, useT } from '@/lib/app';
-import { installUpdate, useUpdates, useUpdateWatch } from '@/lib/updates';
+import { installUpdate, restartNow, useUpdates, useUpdateWatch } from '@/lib/updates';
 import { canInstallUpdates, releaseNotes, reloadApp, versionCode, versionName } from '@/platform/update';
 import { Banner, Btn, Card, Txt } from '@/ui';
 import { colors } from '@/ui/theme';
 
 /**
- * Top of Today: "A new version is ready" with one button (phone: "Update now", browser: "Refresh"),
- * and once after an update "Updated to version X" with what is new. The Google Play build shows
- * neither: Google Play updates it.
+ * Top of Today: "A new version is ready" with one button, and once after an update "Updated to
+ * version X" with what is new. The button: a version that came over the air restarts the app into it
+ * ("Update now", back within a second); a release that needs a new APK downloads and installs it
+ * ("Update now", Android's installer); the browser reloads ("Refresh"). The Google Play build shows
+ * neither card: Google Play updates it.
  */
 export function UpdateCard() {
   const t = useT();
@@ -24,7 +26,11 @@ export function UpdateCard() {
   const today = ctx.today();
 
   const manifest = canInstallUpdates && u.check?.state === 'available' ? u.check.manifest : null;
-  const offer = manifest ? { mandatory: manifest.mandatory === true } : u.newBuild ? { mandatory: false } : null;
+  // A new APK (newer native code) goes first; a version that came over the air starts by itself at
+  // the next start anyway.
+  const ota = !manifest && u.ota.state === 'ready' ? u.ota : null;
+  const offer = manifest ? { mandatory: manifest.mandatory === true } : ota ? { mandatory: ota.mandatory } : u.newBuild ? { mandatory: false } : null;
+  const notes = manifest?.notes || (ota ? (ota.notes[lang] ?? ota.notes.en ?? '') : '');
   const show = updateCard(offer, laterUntil, today);
   const later = () => postponeUpdate(ctx.db, today);
 
@@ -43,16 +49,19 @@ export function UpdateCard() {
     return (
       <Card testID="update-notice" style={{ borderColor: colors.primary, borderWidth: 2 }}>
         <Txt variant="h2">{t('today.update_title')}</Txt>
-        {manifest?.notes ? <Txt>{manifest.notes}</Txt> : null}
+        {notes ? <Txt>{notes}</Txt> : null}
         <Txt variant="small">{t('today.update_keep')}</Txt>
+        {ota ? <Txt variant="small">{t('today.update_ready_now')}</Txt> : null}
         {u.failed && manifest ? <Banner tone="danger" text={t(`settings.update_failed_${u.failed}`)} /> : null}
         {manifest ? (
           <Btn testID="update-now" label={installing ? t('settings.update_downloading') : t('today.update_now')} disabled={u.busy !== null} onPress={() => void installUpdate()} />
+        ) : ota ? (
+          <Btn testID="update-now" label={u.restarting ? t('today.update_restarting') : t('today.update_now')} disabled={u.restarting} onPress={() => void restartNow()} />
         ) : (
           <Btn testID="update-refresh" label={t('today.update_refresh')} onPress={() => void reloadApp()} />
         )}
-        {installing ? <ActivityIndicator color={colors.primary} /> : null}
-        {show === 'offer' && !installing ? (
+        {installing || u.restarting ? <ActivityIndicator color={colors.primary} /> : null}
+        {show === 'offer' && !installing && !u.restarting ? (
           <View style={{ alignItems: 'flex-start' }}>
             <Btn testID="update-later" small kind="ghost" label={t('today.update_later')} onPress={later} />
           </View>

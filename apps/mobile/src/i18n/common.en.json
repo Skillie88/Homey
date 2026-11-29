@@ -67,5 +67,8 @@
   "variable": "Changes with guests",
   "pay_now": "Paid now",
   "pay_later": "Pay later",
-  "back_to_site": "Back to the website"
+  "back_to_site": "Back to the website",
+  "get_newest": "Get the newest version",
+  "newest_offline": "No internet right now. Connect to the internet and try again. Your records are safe; nothing was changed.",
+  "newest_none": "No newer version was found for this phone. Download the newest app from our website."
 }

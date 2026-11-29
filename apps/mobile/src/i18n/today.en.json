@@ -28,5 +28,7 @@
   "update_now": "Update now",
   "update_refresh": "Refresh",
   "update_later": "Later",
-  "updated_title": "Updated to version {{version}}"
+  "updated_title": "Updated to version {{version}}",
+  "update_ready_now": "It is already downloaded: the app restarts into it in a second.",
+  "update_restarting": "Restarting…"
 }

@@ -39,6 +39,8 @@ export type Role = UserRow['role'];
 interface AppValue {
   status: Status;
   error: string | null;
+  /** The DomainError code behind `error` (e.g. database_newer_than_app), when there is one. */
+  errorCode: string | null;
   db: Db | null;
   ctx: Ctx | null;
   lang: Lang;
@@ -59,12 +61,17 @@ export const host = { random };
 export function AppProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [db, setDb] = useState<Db | null>(null);
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [lang, setLangState] = useState<Lang>('en');
   const dbRef = useRef<Db | null>(null);
   const backgroundedAt = useRef<number | null>(null);
 
+  // Runs from an effect, so the first screen is already on view when the database is opened and
+  // brought up to this version's schema. expo-updates only falls back to an older JavaScript for a
+  // crash *before* the first screen (its error recovery), so it never falls back past a schema
+  // change this version made. Keep it that way: no database access at module load or first render.
   const load = useCallback(async (unlocked: boolean) => {
     try {
       // The browser, signed in on the website: each account has its own database in this browser.
@@ -113,6 +120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setStatus('ready');
     } catch (e) {
       setError(errorMessage(e, (key, vars) => tr(dbRef.current ? getUiLanguage(dbRef.current) : (deviceLanguage() ?? 'en'), key, vars)));
+      setErrorCode(e instanceof DomainError ? e.code : null);
       setStatus('error');
     }
   }, []);
@@ -192,6 +200,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       error,
+      errorCode,
       db,
       ctx,
       lang,
@@ -202,7 +211,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unlock: () => void load(true),
       lock: () => setStatus('locked'),
     }),
-    [status, error, db, ctx, lang, setLang, load],
+    [status, error, errorCode, db, ctx, lang, setLang, load],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

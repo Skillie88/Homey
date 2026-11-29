@@ -27,6 +27,8 @@ export const siteUrl = (extra.siteUrl ?? '').replace(/\/$/, '');
 export const versionCode = Number(extra.versionCode ?? 0);
 export const versionName = Constants.expoConfig?.version ?? '';
 export const canInstallUpdates = false;
+export const otaEnabled = false;
+export const runtimeVersion: string | null = null;
 export const releaseNotes: Partial<Record<Lang, string>> = {};
 
 export async function checkForUpdate(_lang?: string): Promise<UpdateCheck> {
@@ -37,6 +39,24 @@ export type InstallResult = { ok: true } | { ok: false; reason: 'download' | 'ch
 
 export async function downloadAndInstall(_manifest: UpdateManifest): Promise<InstallResult> {
   return { ok: false, reason: 'installer' };
+}
+
+/** Over-the-air updates are for the phone app; a browser tab gets a new build by `reloadApp`. */
+export interface OtaState {
+  state: 'idle' | 'downloading' | 'ready';
+  version: string;
+  versionCode: number;
+  mandatory: boolean;
+  notes: Partial<Record<Lang, string>>;
+}
+export const readOta = (): OtaState => ({ state: 'idle', version: '', versionCode: 0, mandatory: false, notes: {} });
+export const watchOta = (_listener: (ota: OtaState) => void): (() => void) => () => undefined;
+export async function fetchOtaUpdate(): Promise<'ready' | 'none' | 'offline'> {
+  return 'none';
+}
+export async function restartIntoUpdate(): Promise<void> {}
+export async function restartIntoNewest(): Promise<'offline' | 'none'> {
+  return 'none';
 }
 
 /** One small file: asked at start, every time the tab comes back to the front, and every three hours. */
