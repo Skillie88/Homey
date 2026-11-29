@@ -7,6 +7,7 @@ import {
   cancelSale,
   checkIn,
   correctSale,
+  correctionTenders,
   createBooking,
   dashboard,
   extrasPerformance,
@@ -28,6 +29,7 @@ import {
   stockLevel,
   takePayment,
   trialBalance,
+  updateExtraItem,
   updateProperty,
   type ReceiptPayload,
 } from '../src';
@@ -156,6 +158,37 @@ describe('walk-in basket sale', () => {
     expect(saleReceipt(w.ctx, first.saleId)).toBeNull();
     const logged = w.db.get<{ detail_json: string }>("SELECT detail_json FROM audit_log WHERE action = 'correct_sale' AND entity_id = ?", [next]);
     expect(JSON.parse(logged!.detail_json).from).toBe(first.saleId);
+    expectBalanced(w.ctx);
+  });
+
+  it('changed afterwards to add a Fanta that was not on it: Fanta at today’s price, stock down, payment follows', () => {
+    const w = world(DAY);
+    const d = drinks(w);
+    const first = sellBasket(w.ctx, { lines: [{ extraItemId: d.cola, qty: 1 }], tenders: [cash(400)] });
+    // Both prices went up after the sale: the Cola that was sold keeps 300, the new Fanta takes today's 280.
+    updateExtraItem(w.ctx, d.cola, { price_minor: 35_000 });
+    updateExtraItem(w.ctx, d.fanta, { price_minor: 28_000 });
+    const lines = [{ extraItemId: d.cola, qty: 1 }, { extraItemId: d.fanta, qty: 1 }];
+    // The screen's payment until the owner types one: the tip of 100 stays, 280 is added.
+    expect(correctionTenders(w.ctx, first.saleId, lines)).toEqual([cash(680)]);
+
+    const next = correctSale(w.ctx, first.saleId, { lines });
+
+    const sale = getSale(w.ctx, next);
+    expect(sale.lines.map((l) => [l.name, l.qtyMilli, l.unitPriceMinor, l.grossMinor])).toEqual([
+      ['Cola', 1_000, 30_000, 30_000],
+      ['Fanta', 1_000, 28_000, 28_000],
+    ]);
+    expect(sale).toMatchObject({ totalBase: 58_000, paidBase: 68_000, tip: 10_000, live: true });
+    expect(pieces(w, d.colaStock)).toBe(23);
+    expect(pieces(w, d.fantaStock)).toBe(11);
+    expect(earnings(w, 'rev_drinks')).toBe(58_000);
+    expect(earnings(w, 'rev_tips')).toBe(10_000);
+    expect(balance(w.ctx, 'cash_lkr')).toBe(68_000);
+    expect(balance(w.ctx, 'exp_cogs_food')).toBe(33_000);
+    expect(getSale(w.ctx, first.saleId).live).toBe(false);
+    expect(w.db.scalar<number>("SELECT COUNT(*) FROM journal_entries WHERE reverses_entry_id = ? AND event_type = 'sale_reversal'", [first.saleId], 0)).toBe(1);
+    expect(listSales(w.ctx, DAY).map((s) => s.id)).toEqual([next]);
     expectBalanced(w.ctx);
   });
 
