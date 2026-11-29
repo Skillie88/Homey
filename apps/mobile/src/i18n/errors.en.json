@@ -33,6 +33,7 @@
   "backup_not_recognised": "This is not a backup file from this app.",
   "backup_damaged": "This backup file is damaged.",
   "backup_newer_than_app": "This backup was made with a newer version. Update the app first.",
+  "database_newer_than_app": "Your records were saved by a newer version of Homesty. Update the app to open them. Nothing was changed.",
   "backup_wrong_passphrase": "Wrong password, or the file is damaged.",
   "restore_needs_empty_app": "Restore only works on a fresh install.",
   "consent_required": "The guest must agree before passport details are saved.",

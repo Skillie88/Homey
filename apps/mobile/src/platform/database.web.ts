@@ -91,7 +91,8 @@ export async function openDatabase(name = 'demo'): Promise<Db> {
   };
   db.subscribe(() => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(save, 300);
+    // Short wait: one save for the writes of one tap, and little to lose when the page is reloaded straight after.
+    timer = setTimeout(save, 50);
   });
   // Leaving the page: write what is still waiting.
   globalThis.addEventListener?.('pagehide', () => timer && (clearTimeout(timer), save()));

@@ -112,7 +112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       setStatus('ready');
     } catch (e) {
-      setError(errorMessage(e, (key, vars) => tr(dbRef.current ? getUiLanguage(dbRef.current) : 'en', key, vars)));
+      setError(errorMessage(e, (key, vars) => tr(dbRef.current ? getUiLanguage(dbRef.current) : (deviceLanguage() ?? 'en'), key, vars)));
       setStatus('error');
     }
   }, []);

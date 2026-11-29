@@ -89,6 +89,13 @@ jobs:
           fi
           expected=$(keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | sed -nE 's/.*SHA-256\): *//p' | tr -d ':' | tr 'A-F' 'a-f')
           if ! echo "$expected" | grep -Eq '^[0-9a-f]{64}$'; then echo "::error::The keystore does not open with ANDROID_KEYSTORE_PASSWORD, or has no key named $KEY_ALIAS"; exit 1; fi
+          # A phone refuses an update signed with another key than the version it has. The key of
+          # the versions already published is in releases.json: never ship with a different one.
+          published=$(jq -r '.signingCertSha256 // empty' apps/web/releases.json)
+          if [ "$REAL" = "true" ] && [ -n "$published" ] && [ "$published" != "$expected" ]; then
+            echo "::error::The signing key in the repository secrets is not the key of the published versions ($published). Phones could not update. Put the original keystore back."
+            exit 1
+          fi
           echo "EXPECTED_CERT=$expected" >> "$GITHUB_ENV"
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
