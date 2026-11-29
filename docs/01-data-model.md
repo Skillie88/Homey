@@ -19,6 +19,20 @@ One SQLite schema on the device (`packages/core/src/schema.ts`), mirrored 1:1 in
   `water_fixed_minor`, `water_unit_minor`, `bookings.elec_used_milli`, `water_used_milli`; server:
   `0012_utilities.sql`).
 
+## What an update may never do
+
+An owner who updates the app keeps all data and settings exactly as they were; an update only adds.
+
+* Only add nullable columns (a new step in `MIGRATIONS`) and new tables. Never rename or remove a column,
+  table, account code or key, `meta` key, secure-store / localStorage / IndexedDB key, or the database file name.
+* A default for old rows (NULL) lives in code: every read treats NULL as "not set" (`?? 0`, `=== 1`, `COALESCE`).
+* The server gets the same columns, and `sync_push` keeps a column that an older app does not send
+  (`0013_sync_keep_unsent.sql`).
+* `Db.migrate()` runs in one transaction (a failure leaves the old database untouched), adds columns before
+  indexes, and refuses a database from a newer app (`database_newer_than_app`) without changing it.
+* Every released version gets a fixture made with its own code (`packages/core/test/fixtures/make-fixture.ts`):
+  `test/upgrade.test.ts` must pass for all of them before a release.
+
 ## Ledger
 
 | Table | Class | Columns (key ones) |
