@@ -53,7 +53,7 @@
       },
       {
         "q": "Does it work with Booking.com and Airbnb?",
-        "a": "Yes. Commission and payouts are kept per booking, and their calendar links show their bookings in your calendar. It does not change your prices on the platforms."
+        "a": "Yes. Commission and payouts are kept per booking, and their calendar links show their bookings in your calendar. With Cloud, the nights booked with you are blocked on the platforms too. It does not change your prices on the platforms."
       },
       {
         "q": "Can guests pay in dollars or euros?",
@@ -61,11 +61,11 @@
       },
       {
         "q": "Which phones? And on a computer?",
-        "a": "Android 8 or newer. On a computer you sign in on this website and use the same app in your browser."
+        "a": "Android 8 or newer. With Cloud you also use your guesthouse on a computer, in your browser."
       },
       {
         "q": "What does it cost?",
-        "a": "Free on one phone, with everything in it, and your own website for your guesthouse. Cloud costs {{monthly}} a month or {{yearly}} a year: automatic backup, and one guesthouse on several devices."
+        "a": "Free on one phone, with everything you need for your books. Cloud costs {{monthly}} a month or {{yearly}} a year: automatic backup, several devices, your booked nights blocked on the platforms, and your own website."
       },
       {
         "q": "Where is my data?",
@@ -73,7 +73,7 @@
       },
       {
         "q": "What if I stop paying for Cloud?",
-        "a": "Nothing is locked. The app keeps working on your phone, your records stay yours, and your website stays online."
+        "a": "Nothing is locked. The app keeps working on your phone and your records stay yours. Syncing between devices stops, and your website goes offline until you subscribe again."
       }
     ],
     "end_title": "Start today",
@@ -113,15 +113,17 @@
     "free_price": "LKR 0",
     "free_items": [
       "One phone",
-      "All features, offline",
-      "Your own backup file",
-      "Your own website"
+      "All bookkeeping features, offline",
+      "Platform bookings in your calendar",
+      "Your own backup file"
     ],
     "cloud_name": "Cloud",
     "cloud_items": [
-      "Automatic daily backup",
-      "Multiple phones",
-      "Connect with your platforms"
+      "Everything in Free",
+      "Automatic backup online",
+      "Several phones, and your computer",
+      "Your booked nights blocked on Booking.com, Airbnb and Agoda",
+      "Your own website"
     ],
     "popular": "Most chosen",
     "start_cloud": "Start Cloud",
@@ -138,8 +140,8 @@
     "template_notice": "TEMPLATE. This text has not yet been reviewed by a lawyer qualified in Sri Lanka. It must be reviewed and completed before it is relied on.",
     "summary_title": "In short",
     "privacy_points": [
-      "Free version: your records are stored only on your phone. We do not receive them. If you make a website, we receive what you put on it (texts, photos, room names and, if you show them, prices); once you publish it, that is public.",
-      "Cloud version: we store your data for you so it can be backed up and shared between your phones. It remains your data.",
+      "Free version: your records are stored only on your phone. We do not receive them.",
+      "Cloud version: we store your data for you so it can be backed up and shared between your phones. It remains your data. If you make a website, we also receive what you put on it (texts, photos, room names and, if you show them, prices); once you publish it, that is public, and it is not shown while Cloud is not active.",
       "Passport details are optional, need the guest's agreement, are stored encrypted and are deleted automatically after the period you set.",
       "We do not sell data and we do not use guest data for advertising.",
       "You can export or delete your Cloud data at any time from your account page."

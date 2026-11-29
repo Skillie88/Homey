@@ -12,7 +12,7 @@ export * from './types';
 const TEXTS: Record<Lang, SeoTexts> = { en, si, ta };
 
 /** The day the texts were last checked against the app. Shown on the pages and told to search engines. */
-export const SEO_UPDATED = '2026-11-28';
+export const SEO_UPDATED = '2026-11-29';
 
 export function seoTexts(lang: Lang): SeoTexts {
   return TEXTS[lang];

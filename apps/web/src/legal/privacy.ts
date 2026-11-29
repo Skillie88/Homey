@@ -29,7 +29,7 @@ export const privacy: LegalDocument = {
     {
       h: '3. Using the app without an account',
       p: [
-        'The app works without an account and without internet. In that case all records are stored only on your own device: in an encrypted database on the phone, or in the storage of your browser when you use the app in the browser. Nothing you enter is sent to us. We cannot see, copy or restore it. The one exception is a website for your guesthouse, if you make one (section 6): what you put on it is sent to us.',
+        'The app works without an account and without internet. In that case all records are stored only on your own device: in an encrypted database on the phone, or in the storage of your browser when you use the app in the browser. Nothing you enter is sent to us. We cannot see, copy or restore it.',
         'A backup file is made only when you choose to. It is encrypted with a password you set and goes wherever you send it.',
         'When the device is online, the app asks this website whether a newer version exists and fetches the daily exchange rates. Those requests contain the installed version number or a date, and nothing about you, your guesthouse or your guests.',
         'The demo on this website runs entirely in your browser with made-up example data. Nothing you type in the demo is sent to us.',
@@ -38,7 +38,7 @@ export const privacy: LegalDocument = {
     {
       h: '4. Your account: signing in by e-mail or with Google',
       p: [
-        'An account is needed only for the Cloud plan, for using your own guesthouse in the browser, and for making a website for your guesthouse. The account itself is free. You can sign in in two ways.',
+        'An account is needed only for the Cloud plan (which includes the website for your guesthouse) and for using your own guesthouse in the browser. The account itself is free. You can sign in in two ways.',
         'By e-mail: you type your e-mail address and we send you a sign-in link or code. We store the e-mail address and the times you signed in. There is no password.',
         'With Google: you choose "Continue with Google" and Google asks you to confirm. We then receive from Google only your basic profile: your name, your e-mail address, your profile picture and the identifier Google uses for your account. We do not ask for, and cannot reach, your Gmail, Google Drive, Calendar, contacts or any other Google data.',
       ],
@@ -57,7 +57,7 @@ export const privacy: LegalDocument = {
     {
       h: '6. Cloud plan and the guesthouse website: what we store for the owner',
       p: [
-        'With the Cloud plan the records of the guesthouse are copied to our servers, so that they are backed up and can be used on more than one phone and in the browser. They remain the owner\'s data. A website for the guesthouse needs only a free account, not the Cloud plan; without the plan, the website is all we store of a guesthouse. We store:',
+        'With the Cloud plan the records of the guesthouse are copied to our servers, so that they are backed up and can be used on more than one phone and in the browser. They remain the owner\'s data. The guesthouse\'s own website is part of the Cloud plan too. We store:',
       ],
       li: [
         'Business records the owner or staff enter: rooms, bookings, bills, payments, costs, stock, receipts, exchange rates used, and the log of who changed what.',
@@ -66,7 +66,7 @@ export const privacy: LegalDocument = {
         'Staff accounts: name, role and sign-in e-mail address.',
         'Technical details of each phone or browser that is connected: a name for the device and a random identifier.',
         'Booking import, where it is offered: confirmations or screenshots the owner forwards. Their text is sent to a language-model provider only to read the booking details from it. The result is a draft that the owner must check and confirm.',
-        'The guesthouse\'s own website, if the owner makes one ("My website", also with a free account): the texts, contact details and photos the owner adds, and the names of the rooms (and their prices, if the owner shows them), which the app sends each time the website is saved. Once the owner publishes it, all of this is public: anyone can see it, and search engines may list it. Photos are stored without the location data the camera added. Taking the website offline hides the page. We keep the texts and photos until the owner removes them in the app, deletes the Cloud records or deletes the account; until a photo is removed, anyone who has its address can still open it.',
+        'The guesthouse\'s own website, if the owner makes one ("My website", part of the Cloud plan): the texts, contact details and photos the owner adds, and the names of the rooms (and their prices, if the owner shows them), which the app sends each time the website is saved. Once the owner publishes it, all of this is public: anyone can see it, and search engines may list it. Photos are stored without the location data the camera added. Taking the website offline hides the page; while the Cloud plan is not active the page is hidden too, and it shows again once the plan is active again. Nothing is deleted when the plan ends: we keep the texts and photos until the owner removes them in the app, deletes the Cloud records or deletes the account; until a photo is removed, anyone who has its address can still open it.',
       ],
     },
     {
@@ -118,7 +118,7 @@ export const privacy: LegalDocument = {
       h: '12. How long we keep data, and how to delete it',
       li: [
         'Cloud records: for as long as the guesthouse has a Cloud account, plus up to 30 days in backups.',
-        'The guesthouse website: public while it is online; kept until the owner removes its texts and photos in the app, deletes the Cloud records or deletes the account (section 6).',
+        'The guesthouse website: public while it is online and the Cloud plan is active, hidden while the plan is not active; kept until the owner removes its texts and photos in the app, deletes the Cloud records or deletes the account (section 6).',
         'Export: the owner can download all Cloud records of a guesthouse as one file from the account page on this website at any time.',
         'Delete Cloud records: the owner can permanently delete all Cloud records of a guesthouse from the account page. They are removed from the live systems at once and from backups within 30 days. Records on your own devices stay there until you remove the app or clear the browser.',
         `Delete your account: write to ${site.supportEmail} from the e-mail address of the account. We delete the account, including the name, e-mail address and profile picture received from Google, within 30 days. The steps are also on ${SITE_URL}/en/legal/delete-account.`,

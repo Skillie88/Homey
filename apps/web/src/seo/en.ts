@@ -27,7 +27,7 @@ export const en: SeoTexts = {
     ['Languages', f.languages],
     ['Money', `${f.currency} as the home currency; payments also in ${f.foreign}, mixed on one bill.`],
     ['Booking platforms', `${f.platforms}: bookings, commission and payouts are kept apart from direct bookings.`],
-    ['Price', `Free on one phone with all features, and a free website for your guesthouse. Cloud (automatic backup, one guesthouse on several devices): ${f.monthly} a month or ${f.yearly} a year.`],
+    ['Price', `Free on one phone with all bookkeeping features. Cloud (automatic backup online, one guesthouse on several devices, your booked nights blocked on the platforms, and your own website): ${f.monthly} a month or ${f.yearly} a year.`],
     ['Made by', `${site.operator}, the Netherlands.`],
   ],
 
@@ -70,7 +70,7 @@ export const en: SeoTexts = {
           h: `What ${name} does not do`,
           li: [
             'It does not file taxes and gives no tax advice. It gives you and your accountant the figures.',
-            'It is not a channel manager: it does not change prices or availability on the booking platforms. It can read their calendar links, so their bookings show in your calendar.',
+            'It is not a channel manager: it does not change your prices on the booking platforms. It reads their calendar links, so their bookings show in your calendar; with the Cloud plan, its own calendar link blocks the nights booked with you on the platforms.',
             'It does not take card payments from guests. You record how the guest paid.',
             'There is no iPhone app. Other devices use the browser version; sharing one guesthouse between devices needs the Cloud plan.',
           ],
@@ -78,14 +78,14 @@ export const en: SeoTexts = {
         {
           h: 'What it costs',
           p: [
-            `Free: one phone, all features, offline, with your own backup file, and your own website for your guesthouse. Cloud: ${f.monthly} a month or ${f.yearly} a year for automatic backup and one guesthouse on several devices: more phones for family and staff, and the browser. You can stop at any time; the app keeps working on your phone and your records stay yours.`,
+            `Free: one phone, all bookkeeping features, offline, with your own backup file. Cloud: ${f.monthly} a month or ${f.yearly} a year for automatic backup online, one guesthouse on several devices (more phones for family and staff, and the browser), your booked nights blocked on the booking platforms, and your own website for your guesthouse. You can stop at any time; the app keeps working on your phone, your records stay yours, and your website goes offline until you subscribe again.`,
           ],
         },
       ],
       faq: [
-        { q: `Is ${name} free?`, a: `Yes, on one phone, with all features and without a time limit; a website for your guesthouse is free as well. The paid Cloud plan (${f.monthly} a month or ${f.yearly} a year) adds automatic backup and lets several devices share one guesthouse.` },
+        { q: `Is ${name} free?`, a: `Yes, on one phone, with all bookkeeping features and without a time limit. The paid Cloud plan (${f.monthly} a month or ${f.yearly} a year) adds automatic backup online, lets several devices share one guesthouse, blocks the nights booked with you on the platforms and gives you your own website.` },
         { q: 'Do I need to know accounting?', a: 'No. You enter what happens in the guesthouse. The books behind it are kept for you, and your accountant can export them.' },
-        { q: 'Does it work without internet?', a: 'Yes. Everything is stored on the phone and works offline. Internet is only used for an update, the daily exchange rates, the calendar links of the booking platforms, your website if you make one, and the Cloud plan.' },
+        { q: 'Does it work without internet?', a: 'Yes. Everything is stored on the phone and works offline. Internet is only used for an update, the daily exchange rates, the calendar links of the booking platforms, and the Cloud plan, with your website.' },
         { q: 'Which languages does it speak?', a: `${f.languages}. Each phone chooses its own language, and you can switch at any time.` },
         { q: 'Can I use it for a homestay with two rooms?', a: `Yes. ${name} is made for 1 to 15 rooms; a homestay with one or two rooms sets it up in about three minutes.` },
         { q: 'Where is my data?', a: 'On your phone, in an encrypted database. With the Cloud plan a copy is kept on our servers so that it is backed up and shared with your other devices. You can export or delete it at any time.' },
@@ -284,7 +284,7 @@ export const en: SeoTexts = {
             'Looking for a new version of the app.',
             'Fetching the exchange rates of the day. You can also type a rate yourself.',
             'Reading the calendar links of the booking platforms.',
-            'Your website, if you make one: saving it and adding photos.',
+            'Your website, with the Cloud plan: saving it and adding photos.',
             'The Cloud plan: backup and sharing with your other devices. Changes made offline are sent when the connection is back.',
           ],
         },
@@ -298,8 +298,8 @@ export const en: SeoTexts = {
           h: 'Your records stay with you',
           li: [
             'The database on the phone is encrypted, and the app can be locked with a PIN or fingerprint.',
-            'On the free plan your records are not sent to us. You make your own backup file, protected with a password. Only a website you make reaches us, with what you put on it.',
-            'With the Cloud plan a copy is kept on our servers. If you stop paying, nothing is locked: the app keeps working on your phone and you can export everything.',
+            'On the free plan your records are not sent to us. You make your own backup file, protected with a password.',
+            'With the Cloud plan a copy is kept on our servers, and your website if you make one, with what you put on it. If you stop paying, nothing is locked: the app keeps working on your phone and you can export everything.',
           ],
         },
       ],

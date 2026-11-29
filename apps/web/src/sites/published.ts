@@ -39,7 +39,7 @@ export function photoUrl(supabaseUrl: string, path: string): string {
 
 /**
  * A guesthouse's published website, read with the secret key. Null when the address is unknown,
- * the page is offline, or this site has no Supabase. No plan is needed (0010_sites_free.sql). Called by the page
+ * the page is offline or its Cloud plan is not active (0014_sites_premium.sql), or this site has no Supabase. Called by the page
  * and its metadata; `cache` makes that one request.
  */
 export const publishedSite = cache(async (slug: string, lang: Lang): Promise<GuesthouseSite | null> => {
