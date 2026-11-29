@@ -49,7 +49,7 @@ export const DEFAULT_EXTRAS: ExtraSeed[] = [
   { key: 'water', stock: true, icon: 'water', priceMinor: 15_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 8_000 },
   { key: 'soft_drink', stock: true, icon: 'soft_drink', priceMinor: 30_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 18_000 },
   { key: 'beer', stock: true, icon: 'beer', priceMinor: 90_000, revenue: 'rev_drinks', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 60_000 },
-  { key: 'meal', stock: true, icon: 'meal', priceMinor: 200_000, revenue: 'rev_meals', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 90_000 },
+  { key: 'meal', icon: 'meal', priceMinor: 200_000, revenue: 'rev_meals', kind: 'simple', cogs: 'exp_cogs_food', estCostMinor: 90_000 },
   { key: 'laundry', icon: 'laundry', priceMinor: 120_000, revenue: 'rev_laundry', kind: 'simple', cogs: 'exp_laundry_supplies', estCostMinor: 30_000 },
   { key: 'airport_pickup', icon: 'car', priceMinor: 1_200_000, revenue: 'rev_rides', kind: 'ride', rideMode: 'we_collect', rideCommissionMinor: 200_000 },
   { key: 'tuk_tuk', icon: 'tuk_tuk', priceMinor: 0, revenue: 'rev_rides', kind: 'ride', rideMode: 'pass_through', rideCommissionMinor: 0 },
