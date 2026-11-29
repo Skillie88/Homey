@@ -1,4 +1,5 @@
 import type { PayMethod } from './accounts';
+import { type DateStr, addDays } from './dates';
 import type { Db } from './db';
 import type { Lang } from './i18n';
 
@@ -80,4 +81,21 @@ export function backupAgeDays(db: Db, nowIso: string): number | null {
 export function backupDue(db: Db, nowIso: string): boolean {
   const age = backupAgeDays(db, nowIso);
   return age !== null && age >= BACKUP_REMINDER_DAYS;
+}
+
+/** "Later" on the new-version card: hidden until the next day (a mandatory release ignores it). */
+export function postponeUpdate(db: Db, today: DateStr): void {
+  db.tx(() => db.setMeta('update_later_until', addDays(today, 1)));
+}
+export function updateLaterUntil(db: Db): string | null {
+  return db.getMeta('update_later_until');
+}
+
+/** The version whose "Updated to version X" note this device has shown, or that it started on. */
+export function whatsNewSeen(db: Db): number | null {
+  const v = Number(db.getMeta('whats_new_seen'));
+  return Number.isInteger(v) && v > 0 ? v : null;
+}
+export function markWhatsNewSeen(db: Db, versionCode: number): void {
+  db.tx(() => db.setMeta('whats_new_seen', String(versionCode)));
 }

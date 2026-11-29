@@ -51,3 +51,31 @@ export function pickUpdate(body: unknown, currentVersionCode: number, abis: stri
     },
   };
 }
+
+/** How often the app asks the website for a newer version while it stays open. */
+export const UPDATE_CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** True at start (nothing checked yet), once `everyMs` has passed, or when the clock was set back. */
+export function updateCheckDue(lastCheckedAt: number | null, now: number, everyMs = UPDATE_CHECK_EVERY_MS): boolean {
+  return lastCheckedAt === null || now < lastCheckedAt || now - lastCheckedAt >= everyMs;
+}
+
+/**
+ * What the Today screen shows about a newer version: nothing, the card with "Later", or the card
+ * without "Later" (a mandatory release). `laterUntil` is the first day the card is back after the
+ * owner tapped "Later" (YYYY-MM-DD, see `postponeUpdate`); `today` is the business date.
+ */
+export function updateCard(offer: { mandatory: boolean } | null, laterUntil: string | null, today: string): 'none' | 'offer' | 'must' {
+  if (!offer) return 'none';
+  if (offer.mandatory) return 'must';
+  return laterUntil !== null && today < laterUntil ? 'none' : 'offer';
+}
+
+/**
+ * Whether to show "Updated to version X" once. `seen` is the version whose note this device has
+ * shown (or that it was first opened with). Nothing recorded on a phone that is already set up
+ * means it ran a version from before this note: it has been updated, so the note is shown.
+ */
+export function whatsNewDue(seen: number | null, current: number, setUp: boolean): boolean {
+  return seen === null ? setUp : seen < current;
+}

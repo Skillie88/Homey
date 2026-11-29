@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pickUpdate } from '../src';
+import { markWhatsNewSeen, pickUpdate, postponeUpdate, updateCard, updateCheckDue, updateLaterUntil, whatsNewDue, whatsNewSeen } from '../src';
+import { openNodeDb } from '../src/drivers/node';
 
 const sha = 'a'.repeat(64);
 const response = {
@@ -37,5 +38,64 @@ describe('update manifest', () => {
     expect(pickUpdate(http, 6, ['arm64-v8a'])).toEqual({ state: 'invalid', reason: 'url' });
     const zero = { ...response, apks: [{ ...response.apks[0], sha256: '0'.repeat(64) }] };
     expect(pickUpdate(zero, 6, ['arm64-v8a'])).toEqual({ state: 'invalid', reason: 'sha256' });
+  });
+});
+
+describe('update notice on the Today screen', () => {
+  const offer = { mandatory: false };
+
+  it('shows a newer version until the owner taps "Later", and again from the next day', () => {
+    expect(updateCard(null, null, '2026-11-29')).toBe('none');
+    expect(updateCard(offer, null, '2026-11-29')).toBe('offer');
+    // "Later" on the 29th stores the 30th: hidden for the rest of the day, back the next morning.
+    expect(updateCard(offer, '2026-11-30', '2026-11-29')).toBe('none');
+    expect(updateCard(offer, '2026-11-30', '2026-11-30')).toBe('offer');
+    expect(updateCard(offer, '2026-11-30', '2026-12-04')).toBe('offer');
+  });
+
+  it('cannot be put off when the release is mandatory', () => {
+    expect(updateCard({ mandatory: true }, null, '2026-11-29')).toBe('must');
+    expect(updateCard({ mandatory: true }, '2026-11-30', '2026-11-29')).toBe('must');
+  });
+
+  it('stores "Later" per device until the next day', () => {
+    const db = openNodeDb();
+    db.migrate();
+    expect(updateLaterUntil(db)).toBeNull();
+    postponeUpdate(db, '2026-11-29');
+    expect(updateLaterUntil(db)).toBe('2026-11-30');
+    expect(updateCard(offer, updateLaterUntil(db), '2026-11-29')).toBe('none');
+  });
+
+  it('asks the website at start and then at most once a day', () => {
+    const day = 24 * 60 * 60 * 1000;
+    expect(updateCheckDue(null, 1_000)).toBe(true);
+    expect(updateCheckDue(1_000, 1_000 + day - 1)).toBe(false);
+    expect(updateCheckDue(1_000, 1_000 + day)).toBe(true);
+    // A clock set back does not stop the checks for a day.
+    expect(updateCheckDue(5 * day, 2 * day)).toBe(true);
+    expect(updateCheckDue(1_000, 1_000 + 60_001, 60_000)).toBe(true);
+  });
+});
+
+describe('"Updated to version X" after an update', () => {
+  it('shows once for each new version, never on a fresh install', () => {
+    // A new phone: nothing seen and not set up yet. The app records its own version, no note.
+    expect(whatsNewDue(null, 3, false)).toBe(false);
+    // Set up before this note existed (0.1.0 / 0.1.1), now updated: show it once.
+    expect(whatsNewDue(null, 3, true)).toBe(true);
+    expect(whatsNewDue(2, 3, true)).toBe(true);
+    expect(whatsNewDue(3, 3, true)).toBe(false);
+    expect(whatsNewDue(4, 3, true)).toBe(false);
+  });
+
+  it('remembers on the device that the note was seen', () => {
+    const db = openNodeDb();
+    db.migrate();
+    expect(whatsNewSeen(db)).toBeNull();
+    markWhatsNewSeen(db, 3);
+    expect(whatsNewSeen(db)).toBe(3);
+    expect(whatsNewDue(whatsNewSeen(db), 3, true)).toBe(false);
+    expect(whatsNewDue(whatsNewSeen(db), 4, true)).toBe(true);
   });
 });
