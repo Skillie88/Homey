@@ -7,7 +7,7 @@ import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Divider, Field, Info, Line, Row, Screen, Section, Txt, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
 import { ProductMenu } from '@/ui/ProductMenu';
-import { FOREIGN, type TenderDraft, Tenders, amountText, emptyTender, missingRateOf, paidOf, realTenders } from '@/ui/Tenders';
+import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, emptyTender, missingRateOf, paidOf, realTenders } from '@/ui/Tenders';
 import { colors, icon, space } from '@/ui/theme';
 
 type Basket = Record<string, number>;
@@ -125,14 +125,7 @@ export default function SaleScreen() {
             <Field key={c} testID={`rate-${c}`} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
           ))}
         </Section>
-        {tip > 0 ? (
-          <Card testID="tip-card">
-            <Txt bold variant="h2" testID="tip-line">
-              {t('booking.tip_is', { amount: money(tip) })}
-            </Txt>
-            <Info text={t('booking.tip_is_hint')} />
-          </Card>
-        ) : null}
+        <TipCard tip={tip} />
       </Screen>
     );
   }

@@ -1,6 +1,7 @@
 /**
  * End-to-end check of the main flow in the web build (same screens and core as the Android app):
- * onboarding → booking → check-in → extras in two taps → checkout in two currencies → receipt.
+ * onboarding → booking → check-in → extras in two taps → checkout in two currencies → receipt →
+ * walk-in sale with a tip, changed afterwards by adding a product.
  * Covers acceptance tests 2a, 2b and 7 through the real UI.
  *
  *   npx expo export --platform web --output-dir dist
@@ -137,6 +138,34 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   await wait('booking-Ben Carter');
   assert.match(await text('booking-Ben Carter'), /LKR 350/);
   await shot('today');
+
+  // ---- walk-in sale: paid above the bill shows the change line; afterwards a forgotten water is
+  // added to the saved sale, and the payment follows (the tip stays)
+  const rupees = (s) => Number(s.replace(/[^0-9.]/g, ''));
+  await click('quick-sale');
+  await click('sale-breakfast');
+  const breakfast = rupees(await text('sale-total'));
+  await click('sale-pay');
+  await fill('tender-amount-0', String(breakfast + 500));
+  assert.equal(await text('tip-line'), 'Tip: LKR 500');
+  assert.equal(await text('tip-change-hint'), 'Gave change back? Then type only what you kept.');
+  await shot('sale-tip');
+  await click('sale-confirm');
+  await home();
+  await click('sale-row-0');
+  await click('sale-edit');
+  await click('sale-add-product');
+  await click('add-water');
+  assert.equal(await text('edit-qty-1'), '1');
+  await click('sale-save');
+  await page.locator(id('sale-lines')).last().filter({ hasText: 'Water' }).waitFor({ timeout: 30_000 });
+  const sold = await text('sale-lines');
+  const water = rupees(sold.match(/Water[^\d]*LKR ([\d,]+)/)[1]);
+  assert.match(sold, /Breakfast/);
+  assert.match(sold, new RegExp(`Total LKR ${(breakfast + water).toLocaleString('en-US')}`));
+  assert.match(await text('sale-payments'), new RegExp(`Cash LKR ${(breakfast + water + 500).toLocaleString('en-US')} Tip LKR 500`));
+  await shot('sale-changed');
+  await home();
 
   // ---- dashboard: earned vs received for the two stays above (2 × LKR 21,600 earned so far today)
   await click('tab-dashboard');

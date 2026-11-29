@@ -23,9 +23,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
-import { Banner, Btn, Card, Chips, Field, Info, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
+import { Banner, Btn, Card, Chips, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
-import { FOREIGN, type TenderDraft, Tenders, emptyTender, paidOf, realTenders, tenderValue } from '@/ui/Tenders';
+import { FOREIGN, type TenderDraft, Tenders, TipCard, emptyTender, paidOf, realTenders, tenderValue } from '@/ui/Tenders';
 import { colors } from '@/ui/theme';
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
@@ -159,12 +159,7 @@ export default function CheckoutScreen() {
 
       <Section title={t('booking.paying_with')}>
         <Tenders tenders={tenders} onChange={setTenders} ratesE6={ratesE6} remaining={remaining} />
-        {tipOver > 0 ? (
-          <Card testID="tip-card">
-            <Txt bold testID="tip-line">{t('booking.tip_is', { amount: money(tipOver) })}</Txt>
-            <Info text={t('booking.tip_is_hint')} />
-          </Card>
-        ) : null}
+        <TipCard tip={tipOver} />
       </Section>
 
       <Section title={`${t('booking.add_discount')} (${t('common.optional')})`}>

@@ -1,7 +1,7 @@
 import { BASE_CURRENCY, type CheckoutDraft, type PayMethod, type Tender, fromBase, toBase } from '@homey/core';
 
 import { useApp } from '@/lib/app';
-import { Btn, Card, Chips, MoneyField, Row, amountOf } from '@/ui';
+import { Btn, Card, Chips, Info, MoneyField, Row, Txt, amountOf, money } from '@/ui';
 
 export type TenderDraft = CheckoutDraft['tenders'][number];
 export const FOREIGN = ['USD', 'EUR'];
@@ -72,5 +72,23 @@ export function Tenders({ tenders, onChange, ratesE6, remaining }: { tenders: Te
         <Btn small kind="ghost" testID="add-tender" label={`+ ${t('booking.add_tender')}`} onPress={() => onChange([...tenders, emptyTender()])} />
       </Row>
     </>
+  );
+}
+
+/**
+ * Paid above the bill: everything above it is saved as a tip. One line stays in view, because a
+ * guest who hands a 5,000 note for a 3,450 bill and gets change back gave no tip of 1,550.
+ */
+export function TipCard({ tip }: { tip: number }) {
+  const { t } = useApp();
+  if (tip <= 0) return null;
+  return (
+    <Card testID="tip-card">
+      <Txt bold variant="h2" testID="tip-line">
+        {t('booking.tip_is', { amount: money(tip) })}
+      </Txt>
+      <Txt testID="tip-change-hint">{t('booking.tip_change_hint')}</Txt>
+      <Info text={t('booking.tip_is_hint')} />
+    </Card>
   );
 }

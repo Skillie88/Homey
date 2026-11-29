@@ -1,12 +1,13 @@
-import { BASE_CURRENCY, cancelSale, correctSale, correctionTenders, defaultExtraName, getRate, getSale, issueSaleReceipt, priceBasket, rateToDecimal } from '@homey/core';
+import { BASE_CURRENCY, type ExtraItemRow, cancelSale, correctSale, correctionTenders, defaultExtraName, getRate, getSale, issueSaleReceipt, listAllExtraItems, priceBasket, rateToDecimal } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler, Platform, Pressable, View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Divider, Field, Info, Line, Screen, Section, Txt, money } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
-import { FOREIGN, type TenderDraft, Tenders, amountText, missingRateOf, paidOf, realTenders } from '@/ui/Tenders';
+import { ProductMenu } from '@/ui/ProductMenu';
+import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, missingRateOf, paidOf, realTenders } from '@/ui/Tenders';
 import { colors, icon, space } from '@/ui/theme';
 
 const qtyText = (milli: number) => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
@@ -24,8 +25,16 @@ export default function SaleDetailScreen() {
   const [tenders, setTenders] = useState<TenderDraft[]>([]);
   const [touched, setTouched] = useState(false);
   const [rates, setRates] = useState<Record<string, string>>({});
+  // Products put on the sale while changing it (forgot the soft drink), and the product menu for them.
+  const [added, setAdded] = useState<string[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const all = useQuery((c) => listAllExtraItems(c));
 
-  const lines = sale.lines.filter((l) => l.extraItemId).map((l) => ({ extraItemId: l.extraItemId!, qtyMilli: Math.round((qty[l.extraItemId!] ?? l.qtyMilli / 1000) * 1000) }));
+  const ids = [...sale.lines.filter((l) => l.extraItemId).map((l) => l.extraItemId!), ...added];
+  const basketOf = (q: Record<string, number>, list: string[]) =>
+    list.map((extraItemId) => ({ extraItemId, qtyMilli: Math.round((q[extraItemId] ?? (sale.lines.find((l) => l.extraItemId === extraItemId)?.qtyMilli ?? 0) / 1000) * 1000) }));
+  const lines = basketOf(qty, ids);
   const kept = lines.filter((l) => l.qtyMilli > 0);
   const key = JSON.stringify(kept);
   const newTotal = useQuery((c) => (kept.length ? priceBasket(c, kept.map((l) => ({ ...l, unitPriceMinor: sale.lines.find((x) => x.extraItemId === l.extraItemId)?.unitPriceMinor })), sale.date).totalBase : 0), [key, sale]);
@@ -44,6 +53,7 @@ export default function SaleDetailScreen() {
   const foreignUsed = FOREIGN.filter((c) => tenders.some((x) => x.currency === c));
 
   const nameOf = (l: { key: string | null; name: string | null }) => defaultExtraName(l.key, l.name, lang) ?? l.name ?? '';
+  const newRows = added.map((x) => all.find((p) => p.id === x)).filter((p): p is ExtraItemRow => !!p);
   const toDrafts = (list: ReturnType<typeof correctionTenders>): TenderDraft[] => list.map((x) => ({ amount: amountText(x.amountMinor), currency: x.currency, method: x.method }));
 
   const startEdit = () => {
@@ -51,16 +61,35 @@ export default function SaleDetailScreen() {
     setTenders(toDrafts(correctionTenders(ctx, id, sale.lines.map((l) => ({ extraItemId: l.extraItemId!, qtyMilli: l.qtyMilli })))));
     setRates(Object.fromEntries(FOREIGN.map((c) => [c, String(rateToDecimal(sale.payments.find((p) => p.currency === c)?.rateE6 ?? getRate(ctx, c) ?? 0) || '')])));
     setTouched(false);
+    setAdded([]);
+    setPicking(false);
+    setGroupId(null);
     setEditing(true);
   };
 
-  const step = (extraItemId: string, n: number) => {
+  const step = (extraItemId: string, n: number, list = ids) => {
     const next = { ...qty, [extraItemId]: Math.max(0, (qty[extraItemId] ?? 0) + n) };
     setQty(next);
     // Until the owner types a payment, it follows the basket: the tip stays, the difference goes back.
-    const basket = lines.map((l) => ({ extraItemId: l.extraItemId, qtyMilli: Math.round((next[l.extraItemId] ?? 0) * 1000) })).filter((l) => l.qtyMilli > 0);
+    const basket = basketOf(next, list).filter((l) => l.qtyMilli > 0);
     if (!touched && basket.length > 0) setTenders(toDrafts(correctionTenders(ctx, id, basket)));
   };
+
+  /** A product from the menu: one more of it on the sale (a new line when it was not on it), back to the lines. */
+  const pick = (item: ExtraItemRow) => {
+    const list = ids.includes(item.id) ? ids : [...ids, item.id];
+    if (list !== ids) setAdded([...added, item.id]);
+    step(item.id, 1, list);
+    setGroupId(null);
+    setPicking(false);
+  };
+
+  // Android back in the product menu closes the group first, then the menu; the change stays open.
+  useEffect(() => {
+    if (Platform.OS === 'web' || !picking) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => (groupId ? setGroupId(null) : setPicking(false), true));
+    return () => sub.remove();
+  }, [picking, groupId]);
 
   const save = () => {
     const rateMap = Object.fromEntries(foreignUsed.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]]));
@@ -82,6 +111,16 @@ export default function SaleDetailScreen() {
   };
 
   const title = `${t('booking.sale_title_at', { time: sale.time })}${sale.date !== ctx.today() ? ` · ${sale.date}` : ''}`;
+
+  if (editing && picking) {
+    return (
+      <Screen footer={<Btn testID="sale-add-close" kind="ghost" label={`‹ ${t('common.back')}`} onPress={() => (setGroupId(null), setPicking(false))} />}>
+        <Stack.Screen options={{ title }} />
+        <Txt variant="h2">{`+ ${t('booking.sale_add_product')}`}</Txt>
+        <ProductMenu soldOnly groupId={groupId} onGroup={setGroupId} testPrefix="add" counts={qty} onPick={pick} />
+      </Screen>
+    );
+  }
 
   if (editing) {
     return (
@@ -115,7 +154,25 @@ export default function SaleDetailScreen() {
                 </View>
               );
             })}
+            {newRows.map((p, j) => {
+              const i = sale.lines.length + j;
+              const n = qty[p.id] ?? 0;
+              return (
+                <View key={p.id}>
+                  <Divider />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                    <Txt bold style={{ flex: 1, color: n === 0 ? colors.muted : colors.text }}>{`${icon(p.icon)} ${nameOf(p)}`}</Txt>
+                    <Round testID={`edit-minus-${i}`} label="−" onPress={() => step(p.id, -1)} />
+                    <Txt bold testID={`edit-qty-${i}`} style={{ minWidth: 28, textAlign: 'center' }}>
+                      {String(n)}
+                    </Txt>
+                    <Round testID={`edit-plus-${i}`} label="+" onPress={() => step(p.id, 1)} />
+                  </View>
+                </View>
+              );
+            })}
           </Card>
+          <Btn testID="sale-add-product" kind="secondary" label={`+ ${t('booking.sale_add_product')}`} onPress={() => setPicking(true)} />
         </Section>
         <Section title={t('booking.sale_paid')}>
           <Tenders
@@ -130,6 +187,7 @@ export default function SaleDetailScreen() {
           {foreignUsed.map((c) => (
             <Field key={c} testID={`rate-${c}`} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
           ))}
+          {kept.length > 0 ? <TipCard tip={tip} /> : null}
         </Section>
         {kept.length === 0 ? <Banner text={t('errors.empty_basket')} /> : null}
       </Screen>
