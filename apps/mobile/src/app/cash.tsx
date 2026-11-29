@@ -18,6 +18,7 @@ import {
   payTaxes,
   rateFromDecimal,
   rateToDecimal,
+  setOpeningCash,
   settleCard,
   transferMoney,
 } from '@homey/core';
@@ -25,11 +26,12 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
-import { Btn, Card, Chips, DateField, Empty, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
+import { Banner, Btn, Card, Chips, DateField, Empty, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { notify } from '@/ui/dialogs';
 
-type Action = 'transfer' | 'drawing' | 'contribution' | 'count' | 'card' | 'tips' | 'service' | 'driver' | 'driver_in' | 'taxes';
-const ACTIONS: Action[] = ['transfer', 'drawing', 'contribution', 'count', 'card', 'tips', 'service', 'driver', 'driver_in', 'taxes'];
+type Action = 'opening' | 'transfer' | 'drawing' | 'contribution' | 'count' | 'card' | 'tips' | 'service' | 'driver' | 'driver_in' | 'taxes';
+const ACTIONS: Action[] = ['opening', 'transfer', 'drawing', 'contribution', 'count', 'card', 'tips', 'service', 'driver', 'driver_in', 'taxes'];
+const DRAWER_CURRENCIES = ['LKR', 'USD', 'EUR'];
 const LIABILITY: Partial<Record<Action, string>> = { tips: 'tips_payable', service: 'service_charge_payable', driver: 'partner_payable', driver_in: 'partner_payable', taxes: 'taxes_payable' };
 
 function owed(ctx: Ctx, key: string): number {
@@ -50,6 +52,17 @@ export default function CashScreen() {
     driver_in: -owed(c, 'partner_payable'),
     taxes: owed(c, 'taxes_payable'),
   }));
+
+  // The set-up no longer asks for the cash in the drawer. Until it is given here, the first count
+  // would book the whole drawer as "cash surplus", so the count says so and offers this first.
+  const opening = useQuery((c) => {
+    const given = c.db.scalar<number>("SELECT COUNT(*) FROM journal_entries WHERE property_id = ? AND event_type = 'opening_balance'", [c.propertyId], 0) > 0;
+    const counted = c.db.scalar<number>('SELECT COUNT(*) FROM cash_counts WHERE property_id = ?', [c.propertyId], 0) > 0;
+    // Dated on the first day in the books, so it is there before anything that came in or went out.
+    const first = c.db.scalar<string | null>('SELECT MIN(entry_date) FROM journal_entries WHERE property_id = ?', [c.propertyId], null);
+    return { given, counted, date: first && first < c.today() ? first : c.today() };
+  });
+  const [startCash, setStartCash] = useState<Record<string, string>>({ LKR: '', USD: '', EUR: '' });
 
   const [action, setAction] = useState<Action | null>(null);
   const [amount, setAmount] = useState('');
@@ -75,6 +88,7 @@ export default function CashScreen() {
 
   const choose = (a: Action) => {
     setAction(a);
+    setStartCash({ LKR: '', USD: '', EUR: '' });
     setAmount('');
     setReceived('');
     setFee('');
@@ -111,6 +125,12 @@ export default function CashScreen() {
 
   const save = () => {
     if (!action) return;
+    if (action === 'opening') {
+      const items = DRAWER_CURRENCIES.map((c) => ({ currency: c, amountMinor: amountOf(startCash[c] || '0', c) }));
+      if (items.some((i) => i.amountMinor === null || i.amountMinor < 0) || !items.some((i) => (i.amountMinor ?? 0) > 0)) return void notify(t('errors.invalid_amount'));
+      if (run(() => setOpeningCash(ctx, items.map((i) => ({ currency: i.currency, amountMinor: i.amountMinor ?? 0 })), opening.date))) finish();
+      return;
+    }
     if (action === 'transfer') {
       if (!from || !to) return void notify(t('errors.not_money_account'));
       const amountMinor = amountOf(amount, from.currency);
@@ -171,7 +191,7 @@ export default function CashScreen() {
       <Stack.Screen options={{ title: t('money.cash_title') }} />
       {!action ? (
         <Section title={t('money.choose_action')}>
-          {ACTIONS.map((a) => (
+          {ACTIONS.filter((a) => a !== 'opening' || !opening.given).map((a) => (
             <Btn key={a} testID={`act-${a}`} kind="secondary" label={t(`money.act_${a}`)} onPress={() => choose(a)} />
           ))}
         </Section>
@@ -195,8 +215,18 @@ export default function CashScreen() {
             </>
           ) : null}
 
+          {action === 'opening' ? (
+            <>
+              <Txt variant="small">{t('money.opening_hint', { date: opening.date })}</Txt>
+              {DRAWER_CURRENCIES.map((c) => (
+                <MoneyField key={c} testID={`opening-${c}`} label={t('money.opening_in', { currency: c })} currency={c} value={startCash[c]} onChangeText={(v) => setStartCash({ ...startCash, [c]: v })} placeholder="0" />
+              ))}
+            </>
+          ) : null}
+
           {action === 'count' ? (
             <>
+              {!opening.given && !opening.counted ? <Banner text={t('money.count_no_opening')} action={t('money.act_opening')} onPress={() => choose('opening')} /> : null}
               <Chips testID="cash-drawer" label={t('money.which_drawer')} value={fromId} onChange={setFromId} options={drawers.map((b) => ({ value: b.accountId, label: name(b) }))} />
               {from ? (
                 <Card>
@@ -234,9 +264,11 @@ export default function CashScreen() {
             </>
           ) : null}
 
-          <Row>
-            <DateField testID="cash-date" label={t('common.date')} value={date} onChange={setDate} />
-          </Row>
+          {action === 'opening' ? null : (
+            <Row>
+              <DateField testID="cash-date" label={t('common.date')} value={date} onChange={setDate} />
+            </Row>
+          )}
         </>
       )}
     </Screen>
