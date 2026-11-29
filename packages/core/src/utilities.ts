@@ -176,3 +176,21 @@ export function utilityShares(ctx: Ctx, from: string, to: string): Map<string, U
   }
   return out;
 }
+
+/** Typed usage ("12.5") in thousandths of a unit; null when empty. Throws on anything that is not a number ≥ 0. */
+export function unitsFromText(text: string): number | null {
+  const cleaned = text.replace(/[\s,]/g, '');
+  if (cleaned === '') return null;
+  if (!/^\d*(\.\d*)?$/.test(cleaned) || cleaned === '.') throw new DomainError('invalid_amount');
+  const [whole = '0', frac = ''] = cleaned.split('.');
+  const milli = Number(whole || '0') * 1000 + Number((frac + '000').slice(0, 3)) + (frac.length > 3 && Number(frac[3]) >= 5 ? 1 : 0);
+  if (!Number.isSafeInteger(milli)) throw new DomainError('invalid_amount');
+  return milli;
+}
+
+/** Thousandths of a unit as plain text: 12500 → "12.5". */
+export function unitsToText(milli: number): string {
+  const whole = Math.floor(milli / 1000);
+  const frac = String(milli % 1000).padStart(3, '0').replace(/0+$/, '');
+  return frac ? `${whole}.${frac}` : String(whole);
+}

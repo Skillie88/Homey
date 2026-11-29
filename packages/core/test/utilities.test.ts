@@ -15,6 +15,8 @@ import {
   setStayUsage,
   setUtilityContract,
   updateAccount,
+  unitsFromText,
+  unitsToText,
   updateProperty,
   utilityContracts,
   utilityShares,
@@ -246,5 +248,18 @@ describe('local database from schema version 3', () => {
     setStayUsage(w.ctx, anna, { electricityMilli: 200_000 });
     expect([electricity(w)(anna), electricity(w)(ben), electricity(w)(chen)]).toEqual([1_300_000, 850_000, 850_000]);
     expectBalanced(w.ctx);
+  });
+});
+
+describe('typed usage', () => {
+  it('reads decimals as thousandths of a unit', () => {
+    expect(unitsFromText('')).toBeNull();
+    expect(unitsFromText('200')).toBe(200_000);
+    expect(unitsFromText('12.5')).toBe(12_500);
+    expect(unitsFromText('1,250.25')).toBe(1_250_250);
+    expect(() => unitsFromText('-3')).toThrow(/invalid_amount/);
+    expect(() => unitsFromText('abc')).toThrow(/invalid_amount/);
+    expect(unitsToText(12_500)).toBe('12.5');
+    expect(unitsToText(200_000)).toBe('200');
   });
 });
