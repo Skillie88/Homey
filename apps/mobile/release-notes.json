@@ -1,7 +1,7 @@
 {
-  "en": "Installs on every Android phone.",
-  "si": "සෑම Android දුරකථනයකම ස්ථාපනය වේ.",
-  "ta": "எல்லா Android தொலைபேசிகளிலும் நிறுவலாம்.",
+  "en": "New: products in groups with stock, taxes in one screen, your own free website, platform calendars both ways, and a shorter set-up.",
+  "si": "අලුත්: තොග සමඟ කණ්ඩායම්වල නිෂ්පාදන, එක් තිරයක බදු, ඔබේම නොමිලේ වෙබ් අඩවිය, වේදිකා දින දර්ශන දෙපැත්තටම, සහ කෙටි සැකසුම.",
+  "ta": "புதியது: இருப்புடன் குழுக்களில் பொருட்கள், ஒரே திரையில் வரிகள், உங்கள் சொந்த இலவச இணையதளம், தளங்களின் நாட்காட்டிகள் இரு வழியிலும், மற்றும் சுருக்கமான அமைப்பு.",
   "mandatory": false,
   "minSupportedVersionCode": 1
 }
