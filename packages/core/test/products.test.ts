@@ -63,7 +63,8 @@ describe('product groups', () => {
     addExtra(w.ctx, { bookingId: booking, extraItemId: cola });
     addExtra(w.ctx, { bookingId: booking, extraItemId: fanta });
     const folio = getFolio(w.ctx, booking);
-    const extras = folio.lines.filter((l) => l.kind === 'extra').map((l) => [l.item_name, l.gross_minor]);
+    // Both sales carry the same clock time, so sort by name instead of relying on the order of their ids.
+    const extras = folio.lines.filter((l) => l.kind === 'extra').map((l) => [l.item_name, l.gross_minor]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     expect(extras).toEqual([
       ['Cola', 30_000],
       ['Fanta', 25_000],
