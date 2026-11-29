@@ -41,6 +41,11 @@ its cursor. Both calls are idempotent, so a lost connection is handled by simply
   `insert … on conflict (id) do nothing`. A row that exists is never touched again.
 * master data (rooms, guests, bookings, …): inserted, or updated only when
   `(updated_at, updated_by_device)` is strictly newer (last write wins, device id breaks ties).
+  On such an update a column whose key is **absent** from the pushed row keeps its stored value, and a
+  key that is present, also with `null`, sets it (`0013_sync_keep_unsent.sql`). A phone on an older app
+  version does not know newer columns, so its edits leave them as they are, while a newer app (which
+  always sends every column, empty ones as `null`) can still clear them. On insert an absent key is NULL,
+  so a new column must stay nullable. Older apps also ignore pulled columns they do not know.
 * every accepted row gets the next value of one global sequence as `server_seq`.
 * skipped without error: rows of another property, unknown tables, tables the caller's role may not write.
 * answer: `{accepted, skipped}`.
@@ -49,7 +54,8 @@ its cursor. Both calls are idempotent, so a lost connection is handled by simply
 ordered by `server_seq`. The device stores `cursor` and asks again while `more` is true.
 
 These rules are the same as `MemorySyncServer` in `packages/core/src/sync.ts`, which the device test
-suite uses; `packages/core/test/pg-sync.test.ts` runs the same scenario against the real functions.
+suite uses, except that it stores pushed rows whole (the same result as long as every device sends
+every column); `packages/core/test/pg-sync.test.ts` runs the same scenario against the real functions.
 
 Details worth knowing:
 

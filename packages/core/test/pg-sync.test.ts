@@ -25,10 +25,12 @@ import {
   pendingCount,
   recordExpense,
   setPassport,
+  setUtilityContract,
   stockLevel,
   syncOnce,
   takePayment,
   trialBalance,
+  updateExtraItem,
 } from '../src';
 import { nodeRandom, openNodeDb } from '../src/drivers/node';
 import { expectBalanced, guest, stockWater, world } from './helpers';
@@ -143,7 +145,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
   beforeAll(() => {
     psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; create schema public;');
-    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql']) {
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql']) {
       psql('', { file: resolve(SUPABASE, f) });
     }
     psql(
@@ -490,6 +492,61 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     // The devices keep their local data.
     expectBalanced(a.ctx);
   }, 120_000);
+
+  /**
+   * A phone that still runs an older app does not know the columns a newer app added (0009, 0011,
+   * 0012) and leaves them out of the rows it pushes. Its edit must not wipe what newer phones stored
+   * there (0013); a newer app, which always sends every column, must still be able to clear them.
+   */
+  it('an older app keeps the columns it does not know; a newer app still clears them', async () => {
+    const host = randomUUID();
+    psql(`insert into auth.users (id, email) values (${lit(host)}, 'older-app@example.test')`);
+    const a = world('2026-12-01');
+    const P = a.ctx.propertyId;
+    const group = addExtraItem(a.ctx, { name: 'Soft drinks', priceMinor: 0, isGroup: true });
+    const cola = addExtraItem(a.ctx, { name: 'Cola', priceMinor: 30_000, parentId: group });
+    setUtilityContract(a.ctx, 'electricity', { fixedMinor: 250_000, unitMinor: 6_500 });
+    asUser(host, `select public.claim_property(${lit(P)})`);
+    asService(`insert into public.subscriptions (property_id, plan, status) values (${lit(P)}, 'cloud', 'active')`);
+    asUser(host, `select public.register_device(${lit(P)}, ${lit(a.ctx.deviceId)}, 'New phone', 'A')`);
+    const t = new PgTransport(host);
+    const pushed: SyncRow[] = [];
+    const recording: SyncTransport = { push: (p, d, rows) => (pushed.push(...rows), t.push(p, d, rows)), pull: (p, d, s, l) => t.pull(p, d, s, l) };
+    enableSync(a.db);
+    await syncOnce(a.ctx, recording);
+    // The newer app sends every column, an empty one as null (so the server can tell "clear" from "unknown").
+    expect(pushed.find((r) => r.table === 'extra_items' && r.row.id === group)?.row).toHaveProperty('parent_id', null);
+    expect(pushed.find((r) => r.table === 'property')?.row).toHaveProperty('water_fixed_minor', null);
+
+    const stored = (table: string, id: string) => JSON.parse(psql(`select to_jsonb(x) - 'server_seq' from public.${table} x where id = ${lit(id)}`));
+    expect(stored('extra_items', cola)).toMatchObject({ name: 'Cola', parent_id: group, is_group: 0 });
+    expect(stored('property', P)).toMatchObject({ elec_fixed_minor: 250_000, elec_unit_minor: 6_500 });
+
+    // ---- The older phone (app before 0011 / 0012) renames the product and the guesthouse.
+    const olderApp = (row: Record<string, unknown>, unknown: string[], change: Record<string, unknown>) => {
+      const out: Record<string, unknown> = { ...row, ...change, updated_at: '2026-12-02T06:00:00.000Z', updated_by_device: 'older-phone' };
+      for (const c of unknown) delete out[c];
+      return out;
+    };
+    const oldRows = [
+      { table: 'property', row: olderApp(stored('property', P), ['elec_fixed_minor', 'elec_unit_minor', 'water_fixed_minor', 'water_unit_minor'], { name: 'Palm Rest Ella' }) },
+      { table: 'extra_items', row: olderApp(stored('extra_items', cola), ['parent_id', 'is_group'], { name: 'Cola 330ml' }) },
+    ];
+    expect(JSON.parse(asUser(host, `select public.sync_push(${lit(P)}, 'older-phone', ${dollar(JSON.stringify(oldRows))}::jsonb)`))).toEqual({ accepted: 2, skipped: 0 });
+    expect(stored('extra_items', cola)).toMatchObject({ name: 'Cola 330ml', parent_id: group, is_group: 0 });
+    expect(stored('property', P)).toMatchObject({ name: 'Palm Rest Ella', elec_fixed_minor: 250_000, elec_unit_minor: 6_500, water_fixed_minor: null });
+    // The newer phone receives the rename with its group and contract intact.
+    await syncOnce(a.ctx, recording);
+    expect(extrasMenu(a.ctx, group).map((x) => x.name)).toEqual(['Cola 330ml']);
+
+    // ---- The newer phone takes the product out of its group and drops the electricity contract.
+    a.setDate('2026-12-03');
+    updateExtraItem(a.ctx, cola, { parent_id: null });
+    setUtilityContract(a.ctx, 'electricity', { fixedMinor: null, unitMinor: null });
+    await syncOnce(a.ctx, recording);
+    expect(stored('extra_items', cola)).toMatchObject({ name: 'Cola 330ml', parent_id: null, is_group: 0 });
+    expect(stored('property', P)).toMatchObject({ name: 'Palm Rest Ella', elec_fixed_minor: null, elec_unit_minor: null });
+  }, 60_000);
 
   /**
    * Photo uploads without a plan (0009), against a stand-in for Supabase Storage: the bucket and
