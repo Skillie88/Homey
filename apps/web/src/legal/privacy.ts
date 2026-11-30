@@ -80,7 +80,7 @@ export const privacy: LegalDocument = {
       li: [
         'One cookie remembers the language you chose (name "lang", kept for one year).',
         'When you sign in, your sign-in is kept in the storage of your browser so that you stay signed in. Signing out removes it.',
-        'When you use your guesthouse in the browser, a copy of its records is kept in the storage of that browser. Signing out removes that copy once everything has been saved to the Cloud.',
+        'When you use your guesthouse in the browser, a copy of its records is kept in the storage of that browser, separately for each account. When you sign out, the app first sends what is still waiting to the Cloud. If everything is then in the Cloud, the copy in this browser is removed; otherwise (Cloud is off or has stopped, there is no connection, or changes could not be sent) it stays, because it would be the only copy, and the app tells you so before you sign out. Clearing the browser\'s data removes it too.',
         'The website looks at which country a request comes from, to show the offer and prices for that country. This is not stored and not linked to you.',
         'We use no advertising cookies, no tracking pixels and no analytics that follow you across websites.',
         'Our hosting provider keeps standard server logs (IP address, time, address of the page requested, browser type) for security and fault finding.',

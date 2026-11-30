@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, Switch, View } from 'react-native';
 
-import { useApp, useCan, useCtx, useQuery, useT } from '@/lib/app';
+import { errorMessage, useApp, useCan, useCtx, useQuery, useT } from '@/lib/app';
 import {
   CloudError,
   type MySite,
@@ -20,7 +20,8 @@ import {
   sitePhotoUrl,
   uploadSitePhoto,
 } from '@/lib/cloud';
-import { cloudConfig, cloudConfigured, getSession, playBuild, requestCode, siteUrl, signOut, verifyCode } from '@/lib/cloudSession';
+import { cloudConfig, cloudConfigured, getSession, playBuild, requestCode, siteUrl, verifyCode } from '@/lib/cloudSession';
+import { signOutHere } from '@/lib/leave';
 import { markWebsitePublished } from '@/lib/setupTodo';
 import { random } from '@/platform/database';
 import { isDemo } from '@/platform/demo';
@@ -124,6 +125,11 @@ export default function WebsiteScreen() {
           const code = e instanceof CloudError ? e.code : '';
           // The guesthouse is another account's; the sign-in ran out (a refused refresh); or no connection.
           if (code === 'property_already_claimed' || code === 'not_a_member') next = 'other_account';
+          // The owner deleted the Cloud data: it goes online again only from the Cloud screen.
+          else if (code === 'property_deleted') {
+            next = 'needs_cloud';
+            void notify(t('cloud.err_deleted'));
+          }
           else if (code === 'not_signed_in' || code === 'not_authenticated' || (e instanceof CloudError && e.status >= 400 && e.status < 500 && /token|session|jwt/i.test(code))) next = 'sign_in';
           else next = 'no_connection';
         }
@@ -251,7 +257,7 @@ export default function WebsiteScreen() {
         ) : out === 'other_account' ? (
           <Card testID="site-other-account">
             <Txt>{t('cloud.site_other_account', { email: account ?? '' })}</Txt>
-            <Btn small kind="secondary" label={t('cloud.sign_out')} onPress={() => void signOut().then(() => setAttempt((n) => n + 1))} />
+            <Btn small kind="secondary" label={t('cloud.sign_out')} onPress={() => void signOutHere(ctx, t, lang).then((out) => out && setAttempt((n) => n + 1))} />
           </Card>
         ) : out === 'no_connection' ? (
           <Card testID="site-no-connection">
@@ -292,7 +298,7 @@ export default function WebsiteScreen() {
     const known = ['name', 'place', 'tagline', 'about', 'whatsapp', 'phone', 'email', 'map', 'photos', 'rooms'].find((k) => code === `invalid_${k}`);
     if (known) return t(`cloud.site_err_${known}`);
     if (code === 'needs_contact' || code === 'no_free_address') return t(`cloud.site_err_${code}`);
-    return t('cloud.site_error', { message: e instanceof Error ? e.message : String(e) });
+    return t('cloud.site_error', { message: errorMessage(e, t) });
   };
 
   const save = async (publish: boolean) => {
@@ -332,7 +338,7 @@ export default function WebsiteScreen() {
       await uploadSitePhoto(cfg, path, picked.jpeg);
       setPhotos((list) => [...list, { path, w: picked.width, h: picked.height }].slice(0, MAX_PHOTOS));
     } catch (e) {
-      await notify(t('cloud.site_photo_failed', { message: e instanceof Error ? e.message : String(e) }));
+      await notify(t('cloud.site_photo_failed', { message: errorMessage(e, t) }));
     } finally {
       setBusy(null);
     }

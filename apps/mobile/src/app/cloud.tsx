@@ -1,14 +1,44 @@
-import { type LicenceCheck, addUser, getProperty, isSyncEnabled, pendingCount, syncConflicts } from '@homey/core';
+import { type LicenceCheck, getProperty, isSyncEnabled, pendingCount, staffUser, syncConflicts } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { useAction, useApp, useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { type ImportDraftRow, addMember, claimProperty, cloudInfo, deleteMyCloudData, ensureInboundAddress, fetchImportDrafts, resolveImportDraft } from '@/lib/cloud';
-import { type Session, cloudConfig, cloudConfigured, extra, getSession, importConfigured, playBuild, licenceState, refreshLicence, requestCode, runSync, signOut, verifyCode } from '@/lib/cloudSession';
+import { errorMessage, useAction, useApp, useCan, useCtx, useQuery, useT } from '@/lib/app';
+import {
+  CloudError,
+  type ImportDraftRow,
+  addMember,
+  claimProperty,
+  cloudInfo,
+  deleteMyCloudData,
+  ensureInboundAddress,
+  fetchImportDrafts,
+  fetchSubscription,
+  resolveImportDraft,
+  subscriptionRunning,
+} from '@/lib/cloud';
+import {
+  type Session,
+  cloudConfig,
+  cloudConfigured,
+  cloudDeletedAt,
+  extra,
+  getSession,
+  importConfigured,
+  linkedAccount,
+  markCloudDeleted,
+  playBuild,
+  licenceState,
+  refreshLicence,
+  requestCode,
+  runSync,
+  verifyCode,
+} from '@/lib/cloudSession';
 import { connectProperty } from '@/lib/join';
+import { signOutHere } from '@/lib/leave';
+import { isDemo, openOwnGuesthouse } from '@/platform/demo';
 import { Banner, Btn, Card, Chips, Divider, Empty, Field, Info, Line, ListItem, money, Screen, Section, Txt } from '@/ui';
-import { notify, promptText } from '@/ui/dialogs';
+import { confirm, notify, promptText } from '@/ui/dialogs';
 
 type StaffRole = 'manager' | 'staff';
 
@@ -23,7 +53,8 @@ export default function CloudScreen() {
   const pending = useQuery((c) => pendingCount(c.db));
   const lastSync = useQuery((c) => c.db.getMeta('last_sync_at'));
   const conflicts = useQuery((c) => syncConflicts(c.db).length);
-  const series = useQuery((c) => c.db.scalar<string>('SELECT series FROM devices WHERE id = ?', [c.deviceId], 'A'));
+  const deletedAt = useQuery((c) => cloudDeletedAt(c.db));
+  const linked = useQuery((c) => linkedAccount(c.db));
 
   const [session, setSession] = useState<Session | null>(null);
   const [licence, setLicence] = useState<LicenceCheck | null>(null);
@@ -38,6 +69,8 @@ export default function CloudScreen() {
   const [staffRole, setStaffRole] = useState<StaffRole>('staff');
   const [address, setAddress] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<ImportDraftRow[] | null>(null);
+  /** The Cloud payment still runs, so the Cloud data cannot be deleted yet. */
+  const [paymentRuns, setPaymentRuns] = useState(false);
 
   const load = useCallback(async () => {
     const s = await getSession();
@@ -62,7 +95,9 @@ export default function CloudScreen() {
     try {
       await fn();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      // The server is the authority: it refuses deleting while the payment runs (0016_accounts.sql).
+      if (e instanceof CloudError && e.code === 'subscription_active') setPaymentRuns(true);
+      else setMessage(errorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -71,34 +106,50 @@ export default function CloudScreen() {
   const sync = () =>
     run(async () => {
       const r = await runSync(ctx);
+      // "Received": what changed here; this device's own changes coming back are not counted.
       setMessage(
         r.state === 'ok'
-          ? t('cloud.sync_ok', { pushed: r.result.pushed, pulled: r.result.pulled })
+          ? t('cloud.sync_ok', { pushed: r.result.pushed, pulled: r.result.applied })
           : r.state === 'read_only'
-            ? t('cloud.sync_read_only', { pulled: r.pulled })
+            ? t('cloud.sync_read_only', { pulled: r.received })
             : r.state === 'offline'
               ? t('cloud.sync_offline')
-              : r.state === 'error'
-                ? t('cloud.sync_error', { message: r.message })
-                : null,
+              : r.state === 'other_account'
+                ? t('cloud.linked_other', { email: r.email })
+                : r.state === 'error'
+                  ? t('cloud.sync_error', { message: errorMessage(r.error, t) })
+                  : null,
       );
       await load();
     });
 
-  const connect = () =>
+  const connect = (again = false) =>
     run(async () => {
+      const done = await connectProperty(ctx, { again });
       // Without an active plan the guesthouse is linked to the account, and that is all for now.
-      if ((await connectProperty(ctx)) === 'needs_plan') return setMessage(t(playBuild ? 'cloud.needs_plan_plain' : 'cloud.needs_plan'));
+      if (done === 'needs_plan') return setMessage(t(playBuild ? 'cloud.needs_plan_plain' : 'cloud.needs_plan'));
+      if (done === 'deleted') return;
       await sync();
     });
 
+  /** After "Delete my Cloud data": only when the owner asks, and says yes once more. */
+  const uploadAgain = async () => {
+    if (await confirm(t('cloud.upload_again_confirm'), { confirmLabel: t('cloud.upload_again') })) await connect(true);
+  };
+
+  /**
+   * The owner fills in name, role and e-mail; the person need not have an account yet: they are
+   * let in when they first sign in with that e-mail. Trying again never adds a second app user.
+   */
   const addStaff = () =>
     run(async () => {
-      const appUserId = act(() => addUser(ctx, { name: staffName, role: staffRole }));
+      const name = staffName.trim();
+      const email = staffEmail.trim().toLowerCase();
+      const appUserId = act(() => staffUser(ctx, { name, role: staffRole }));
       if (!appUserId) return;
       await runSync(ctx);
-      await addMember(cloudConfig(), { propertyId: ctx.propertyId, email: staffEmail.trim().toLowerCase(), role: staffRole, appUserId });
-      setMessage(t('cloud.staff_added', { name: staffName }));
+      const added = await addMember(cloudConfig(), { propertyId: ctx.propertyId, email, role: staffRole, appUserId });
+      setMessage(added.invited ? t('cloud.staff_invited', { name, email }) : t('cloud.staff_added', { name }));
       setStaffName('');
       setStaffEmail('');
     });
@@ -136,17 +187,36 @@ export default function CloudScreen() {
       setDrafts((drafts ?? []).filter((x) => x.id !== d.id));
     });
 
-  const removeCloudData = async () => {
-    const typed = await promptText(t('cloud.delete_title'), { message: t('cloud.delete_confirm'), danger: true });
-    if (typed !== 'DELETE') return;
-    await run(async () => {
+  /**
+   * Not while the Cloud payment runs (the owner would lose sight of it and keep paying): then the
+   * screen says so, with the way to stop it. Afterwards this device remembers the deletion, so the
+   * guesthouse is never uploaded again by itself.
+   */
+  const removeCloudData = () =>
+    run(async () => {
+      if (subscriptionRunning(await fetchSubscription(cloudConfig(), ctx.propertyId))) return setPaymentRuns(true);
+      setPaymentRuns(false);
+      const typed = await promptText(t('cloud.delete_title'), { message: t('cloud.delete_confirm'), danger: true });
+      if (typed === null) return;
+      if (typed.trim().toUpperCase() !== 'DELETE') return void (await notify(t('cloud.delete_typed_wrong')));
       await deleteMyCloudData(cloudConfig(), ctx.propertyId);
-      ctx.db.tx(() => ctx.db.setMeta('sync_enabled', '0'));
-      ctx.db.trackOutbox = false;
+      markCloudDeleted(ctx.db, new Date().toISOString());
       await notify(t('cloud.delete_done'));
     });
-  };
 
+  const accountPage = () => void Linking.openURL(`${extra.siteUrl}/${lang}/account`);
+
+  // The demo's made-up guesthouse never goes online and is never linked to an account.
+  if (isDemo) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: t('cloud.title') }} />
+        <Txt testID="cloud-intro">{t('cloud.intro')}</Txt>
+        <Banner tone="ok" text={t('cloud.demo_offline')} />
+        <Btn testID="cloud-demo-own" label={t('cloud.demo_own')} onPress={() => openOwnGuesthouse(lang)} />
+      </Screen>
+    );
+  }
   if (!cloudConfigured) {
     return (
       <Screen>
@@ -173,7 +243,7 @@ export default function CloudScreen() {
   /** To the account page of the website, where the owner pays. The guesthouse is linked to the account first, so it is listed there. */
   const payment = () =>
     run(async () => {
-      if (!on) await claimProperty(cloudConfig(), ctx.propertyId);
+      if (!on && !deletedAt) await claimProperty(cloudConfig(), ctx.propertyId);
       await Linking.openURL(`${extra.siteUrl}/${lang}/account`);
     });
 
@@ -202,14 +272,23 @@ export default function CloudScreen() {
       ) : (
         <>
           <Card>
-            <Txt bold>{t('cloud.signed_in_as', { email: session.email })}</Txt>
+            <Txt bold testID="cloud-signed-in">
+              {t('cloud.signed_in_as', { email: session.email })}
+            </Txt>
+            {linked && linked.id !== session.userId ? <Banner tone="danger" text={t('cloud.linked_other', { email: linked.email })} /> : null}
             {region && region !== 'unset' ? <Txt variant="small">{t('cloud.region', { region })}</Txt> : null}
             {/* Google Play build: the explanation, never a price or a way to pay. */}
-            {playBuild ? null : <Btn small kind={on ? 'secondary' : 'primary'} testID="cloud-payment" label={t(on ? 'cloud.manage' : 'cloud.start')} disabled={busy} onPress={() => void payment()} />}
-            <Btn small kind="ghost" label={t('cloud.sign_out')} onPress={() => void run(async () => (await signOut(), await load()))} />
+            {/* After a deletion: first "Upload to Cloud again" below, so the guesthouse is linked when the payment page opens. */}
+            {playBuild || (deletedAt && !syncOn) ? null : <Btn small kind={on ? 'secondary' : 'primary'} testID="cloud-payment" label={t(on ? 'cloud.manage' : 'cloud.start')} disabled={busy} onPress={() => void payment()} />}
+            <Btn small kind="ghost" testID="cloud-sign-out" label={t('cloud.sign_out')} onPress={() => void run(async () => void ((await signOutHere(ctx, t, lang)) && (await load())))} />
           </Card>
 
-          {!syncOn ? (
+          {!syncOn && deletedAt ? (
+            <Card>
+              <Txt testID="cloud-deleted">{t('cloud.deleted_note', { date: deletedAt.slice(0, 10) })}</Txt>
+              <Btn testID="cloud-upload-again" kind="secondary" label={t('cloud.upload_again')} disabled={busy} onPress={() => void uploadAgain()} />
+            </Card>
+          ) : !syncOn ? (
             <Card>
               <Info text={t('cloud.connect_hint')} />
               <Btn testID="cloud-connect" label={t('cloud.connect')} disabled={busy} onPress={() => void connect()} />
@@ -275,7 +354,9 @@ export default function CloudScreen() {
               <Section title={t('cloud.delete_title')}>
                 <Card>
                   <Info text={t('cloud.delete_hint')} />
-                  <Btn small kind="danger" label={t('cloud.delete_title')} disabled={busy} onPress={() => void removeCloudData()} />
+                  {paymentRuns ? <Banner tone="danger" text={t(playBuild ? 'cloud.delete_stop_first_plain' : 'cloud.err_payment_runs')} /> : null}
+                  {paymentRuns && !playBuild ? <Btn small kind="secondary" testID="cloud-stop-payment" label={t('cloud.stop_payment')} onPress={accountPage} /> : null}
+                  <Btn small kind="danger" testID="cloud-delete" label={t('cloud.delete_title')} disabled={busy} onPress={() => void removeCloudData()} />
                 </Card>
               </Section>
             </>

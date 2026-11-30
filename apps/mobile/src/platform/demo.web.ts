@@ -95,6 +95,11 @@ export function demoRestart(withExample: boolean, lang: Lang): void {
   globalThis.location?.assign(`${BASE || '/'}?demo=1&reset=${Date.now()}${withExample ? `&example=1&lang=${lang}` : ''}`);
 }
 
+/** From the demo to the visitor's own guesthouse: the app with their account (the website's sign-in first, when needed). */
+export function openOwnGuesthouse(lang: Lang): void {
+  globalThis.location?.assign(`${BASE}/?account=1&lang=${lang}`);
+}
+
 /**
  * Not signed in (any more): the website's sign-in page brings the visitor back here afterwards.
  * It opens in the language the visitor came with; without one the website picks the language

@@ -14,9 +14,11 @@ website", section 5).
 | `sync_push`, `sync_pull`, export, delete-my-data, backups | Supabase Postgres | `0004_sync.sql` |
 | Backup bucket and download policy | Supabase Storage | `0005_storage.sql` |
 | Daily backup schedule (pg_cron, pg_net), cron secret, expiry for every property | Supabase Postgres | `0015_daily_backup.sql` |
+| Who may link a guesthouse, deleting while a payment runs, staff invitations | Supabase Postgres | `0016_accounts.sql` |
 | Guesthouse website: table `sites`, its functions, bucket `site-photos` | Supabase Postgres and Storage | `0008_sites.sql`, `0010_sites_free.sql` (rooms, photo limits), `0014_sites_premium.sql` (plan needed again) |
 | Booking import (LLM), daily backup, delete-my-data | Supabase Edge Functions (Deno) | `supabase/functions/*` |
 | Sync transport, account calls, iCal polling | App | `apps/mobile/src/lib/cloud.ts` (plain `fetch`, no supabase-js) |
+| Session, the one-account rule, sign-out | App | `apps/mobile/src/lib/cloudSession.ts`, `join.ts`, `leave.ts` (section 3a) |
 | Merge rules, outbox, iCal parser, import validator | `packages/core` | `sync.ts`, `ical.ts`, `importer.ts` |
 
 `0001_schema.sql` and `supabase/functions/_shared/core/*` are generated; a test fails when they
@@ -79,7 +81,12 @@ hands out a series no other device of the property has (A, B, … Z, AA …). Ca
 ## 3. Roles
 
 One login is a member of a property with a role (`property_members`). The owner invites staff with
-`add_member(property, email, role, app_user_id)`.
+`add_member(property, email, role, app_user_id)`. An e-mail that has no account yet is kept as an
+invitation (`member_invites`, server only; answer `{user_id: null, invited: true}`): when Supabase
+makes that account (the person's first request for a sign-in code), the trigger
+`homey_accept_member_invites` on `auth.users` lets them in with the role and app user the owner chose
+(`0016_accounts.sql`). Signing in still needs the code sent to that e-mail. The app reuses the app user
+of the same name and role (`staffUser`), so adding someone again never makes a second one.
 
 | Tables | Owner | Manager | Staff |
 |---|---|---|---|
@@ -94,6 +101,38 @@ One login is a member of a property with a role (`property_members`). The owner 
   Consequence: a staff phone shows the charges of a stay, not a reliable balance. The app should
   hide balances and checkout for staff.
 * The same rules apply to direct table reads through RLS. Nobody can write a synced table directly.
+
+## 3a. One account at a time
+
+The account shown, the token sent, the database open and the account a guesthouse is linked to are
+always the same one (`apps/mobile/src/lib/cloudSession.ts`):
+
+* A session is written whole: user and token together. (Earlier builds kept, after a sign-in as another account in
+  the browser, the previous user beside the new token.)
+* **Browser.** The session is the website's own (supabase-js key `sb-<ref>-auth-token`), and each
+  account has its own database `u-<user id>`. The page binds itself to the account whose database it
+  opened (`bindAccount`); every Cloud call checks that the session is still that account. When it
+  changes, here or in another tab (`storage` event), the page reloads and opens that account's own
+  database; when it is gone, the website's sign-in page opens. The set-up screen's "Join with a
+  Cloud account" lists the guesthouses of the account that is signed in; another account is a
+  sign-in on the website.
+* **Phone and browser.** Each database remembers the account its guesthouse was claimed or joined
+  with (meta `cloud_account`). Signed in as another account, the app syncs nothing, claims nothing and
+  the Cloud screen names the linked e-mail. When the server says `not_a_member` to that account itself
+  (its Cloud data was deleted, or the owner removed this login), syncing stops.
+* **Token refresh.** A refused refresh ends the sign-in (phone: sign in again on the Cloud screen;
+  browser: the website's sign-in). A refresh another tab made a moment earlier is used. A token that
+  the server finds expired before the device does is refreshed and the call made once more.
+* **The demo** (`?example=1`) is never linked to an account and never goes online: `getSession` is
+  null there and every Cloud call is refused in `cloudSession.ts`, also while the visitor is signed
+  in on the website; the Cloud screen says so, with a button to the visitor's own guesthouse.
+* **Signing out** (`signOutHere`, the same from every button). Browser: what is waiting is sent
+  first; if everything is then in Cloud, the browser's copy is removed, otherwise it stays (it would
+  be the only copy) and the owner is told why before signing out; then the website opens. Phone: the
+  data always stays on the phone; only the sign-in, and so syncing, ends.
+* **What the owner reads.** A failed call shows one short sentence per known server code
+  (`cloudErrorKey`, texts `cloud.err_*`); an unknown one shows a general sentence. The server's own
+  text stays in the error's `message` only; there is no screen that shows it.
 
 ## 4. Subscription
 
@@ -139,9 +178,20 @@ The app's own offline licence check (30 days) is separate; this is the server-si
   from the phone's own backup screen. Putting a restore point back is manual work on the database;
   there is no tool for it and it has not been tested (section 8).
 * **Delete my data** (`functions/delete-my-data` → `delete_my_data`): owner only; removes every row
-  of the property including the financial tables, the drafts, the inbound address, the memberships
-  and the backup files; keeps a `deletion_requests` row as evidence and the Stripe subscription row
-  as a billing record. The phone keeps its local data.
+  of the property including the financial tables, the drafts, the inbound address, the invitations,
+  the memberships and the backup files; keeps a `deletion_requests` row as evidence and the Stripe
+  subscription row as a billing record. The phone keeps its local data.
+  **Not while the payment runs** (`0016_accounts.sql`): any status other than `canceled` or
+  `incomplete_expired` (`private.subscription_running`) is refused with `subscription_active`
+  (HTTP 409); otherwise the owner would lose sight of a payment that goes on. The app and the account
+  page say so, with the way to stop it. A payment cancelled "at the end of the period" stays
+  `active` in Stripe until then, so deleting waits until that day.
+  **Never re-uploaded by itself.** `claim_property(id, p_again default false)`: a guesthouse whose
+  data its own owner deleted is refused with `property_deleted` unless `p_again` is true, which the
+  app sends only after the owner tapped "Upload to Cloud again" and confirmed; the app also remembers
+  the deletion (meta `cloud_deleted_at`) and stops syncing. **Nobody else takes it over:** an id with a
+  deletion record of another account, a subscription row, or synced data whose members are gone is
+  refused with `property_unavailable` for any other account.
 * **Export** (`export_my_data`): the whole property as one JSON document, for portability.
 * **My website** (migrations `0008_sites.sql`, `0010_sites_free.sql` and `0014_sites_premium.sql`,
   screen `/website`, page `/<lang>/stay/<slug>`): part of the Cloud plan. It needs a signed-in owner

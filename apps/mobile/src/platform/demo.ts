@@ -34,5 +34,8 @@ export function demoHome(_lang: Lang): void {}
 
 export function demoRestart(_withExample: boolean, _lang: Lang): void {}
 
+/** From the demo to the visitor's own guesthouse (browser only). */
+export function openOwnGuesthouse(_lang: Lang): void {}
+
 /** Send the visitor to the website's sign-in page. */
 export function goToSignIn(): void {}

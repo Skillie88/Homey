@@ -27,11 +27,12 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage, host, useApp } from '@/lib/app';
-import { type Membership, cloudConfigured, fetchMemberships, requestCode, verifyCode, webAccount } from '@/lib/cloudSession';
+import { type Membership, cloudConfigured, fetchMemberships, getSession, requestCode, signOut, verifyCode, webAccount } from '@/lib/cloudSession';
 import { connectProperty, joinMembership } from '@/lib/join';
 import { fetchOnlineRates } from '@/lib/rates';
 import { type SetupTodo, saveSetupTodo } from '@/lib/setupTodo';
 import { pickFileBytes } from '@/platform/files';
+import { goToSignIn } from '@/platform/demo';
 import { Btn, Card, Chips, Field, Info, MoneyField, Row, Screen, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
 import { LangButton } from '@/ui/LangButton';
@@ -251,6 +252,20 @@ export function Onboarding() {
     }
   };
 
+  /**
+   * The join step. In the browser the visitor is signed in on the website already, and this page
+   * works only as that account: it lists that account's guesthouses (another account is a sign-in
+   * on the website, which opens that account's own books).
+   */
+  const startJoin = () => {
+    setStep('join');
+    if (webAccount)
+      void online(async () => {
+        setEmail((await getSession())?.email ?? '');
+        setMemberships(await fetchMemberships());
+      });
+  };
+
   /** Second phone or staff phone: register the device, then download the guesthouse's data. */
   const join = (m: Membership) =>
     online(async () => {
@@ -276,7 +291,7 @@ export function Onboarding() {
             <>
               <Btn testID="notice-continue" label={t('setup.notice_continue')} disabled={!ack} onPress={() => setStep('property')} />
               <Btn kind="ghost" label={t('setup.restore_instead')} disabled={!ack} onPress={() => setStep('restore')} />
-              {cloudConfigured ? <Btn kind="ghost" label={t('cloud.join_title')} disabled={!ack} onPress={() => setStep('join')} /> : null}
+              {cloudConfigured ? <Btn kind="ghost" testID="join-start" label={t('cloud.join_title')} disabled={!ack} onPress={startJoin} /> : null}
             </>
           }>
           <Txt variant="title">{t('setup.notice_title')}</Txt>
@@ -308,7 +323,9 @@ export function Onboarding() {
         <Screen footer={<Btn kind="ghost" label={t('common.back')} onPress={() => setStep('notice')} />}>
           <Txt variant="title">{t('cloud.join_title')}</Txt>
           <Info text={t('cloud.join_hint')} />
-          {memberships === null ? (
+          {memberships === null && webAccount ? (
+            <Btn label={t('cloud.join_check')} disabled={busy} onPress={startJoin} />
+          ) : memberships === null ? (
             <>
               <Field label={t('cloud.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
               {codeSent ? (
@@ -326,12 +343,13 @@ export function Onboarding() {
                 <Txt>{t('cloud.join_none', { email })}</Txt>
               </Card>
               <Btn label={t('cloud.join_check')} disabled={busy} onPress={() => void online(async () => setMemberships(await fetchMemberships()))} />
+              {webAccount ? <Btn kind="ghost" testID="join-other-email" label={t('cloud.join_other_email')} disabled={busy} onPress={() => void signOut().then(goToSignIn)} /> : null}
             </>
           ) : (
             <>
               {busy ? <Txt>{t('cloud.join_loading')}</Txt> : null}
               {memberships.map((m) => (
-                <Btn key={m.property_id} label={`${t('cloud.join_go')} (${m.role})`} disabled={busy} onPress={() => void join(m)} />
+                <Btn key={m.property_id} label={t('cloud.join_go_named', { name: m.name ?? t('cloud.join_unnamed'), role: t(`settings.role_${m.role}`) })} disabled={busy} onPress={() => void join(m)} />
               ))}
             </>
           )}

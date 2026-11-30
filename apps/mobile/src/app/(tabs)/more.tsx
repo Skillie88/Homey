@@ -1,11 +1,11 @@
-import { getProperty, isSyncEnabled, pendingCount } from '@homey/core';
+import { getProperty } from '@homey/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { useApp, useBackupDue, useCan, useQuery, useUser } from '@/lib/app';
-import { signOut, webAccount } from '@/lib/cloudSession';
-import { wipeDatabase } from '@/platform/database';
+import { useApp, useBackupDue, useCan, useCtx, useQuery, useUser } from '@/lib/app';
+import { webAccount } from '@/lib/cloudSession';
+import { signOutHere } from '@/lib/leave';
 import { demoRestart, isDemo } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
 import { versionName } from '@/platform/update';
@@ -22,6 +22,7 @@ interface Item {
 
 export default function MoreScreen() {
   const { t, lock, lang } = useApp();
+  const ctx = useCtx();
   const owner = useCan('settings');
   const profit = useCan('profit');
   const manage = useCan('bookings');
@@ -67,14 +68,8 @@ export default function MoreScreen() {
   ];
   const about: Item = { id: 'about', glyph: 'ℹ', label: t('settings.about_title'), sub: t('settings.version', { version: versionName }), href: '/settings/about' };
 
-  // Browser: signing out also removes this browser's copy, but only when the account holds everything
-  // already. Changes that have not reached the account stay here until they have.
-  const safeToRemove = useQuery((ctx) => isSyncEnabled(ctx.db) && pendingCount(ctx.db) === 0);
-  const leave = async () => {
-    if (safeToRemove) await wipeDatabase();
-    await signOut();
-    globalThis.location?.assign(`/${lang}`);
-  };
+  // Browser: the same sign-out as on the Cloud screen (it says what stays on this computer, and why).
+  const leave = () => signOutHere(ctx, t, lang);
 
   const group = (title: string, items: Item[]) =>
     items.length === 0 ? null : (

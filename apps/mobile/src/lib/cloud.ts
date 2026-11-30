@@ -25,6 +25,8 @@ export interface CloudConfig {
   anonKey: string;
   /** The signed-in user's access token (JWT), or a function that returns a fresh one. */
   accessToken: string | (() => string | Promise<string>);
+  /** A new token after the server said the one sent has run out (a clock that is off). Asked once per request. */
+  refresh?: () => Promise<string>;
   /** Request timeout; mobile data in Sri Lanka can be slow, so the default is generous. */
   timeoutMs?: number;
   fetch?: typeof fetch;
@@ -36,6 +38,8 @@ export class CloudError extends Error {
     readonly code: string,
     message: string,
     readonly status: number,
+    /** True when `message` is already written for the owner (the platform calendars' own checks). */
+    readonly plain = false,
   ) {
     super(message);
     this.name = 'CloudError';
@@ -53,11 +57,30 @@ export class SubscriptionLapsedError extends CloudError {
   }
 }
 
+/**
+ * The name of what went wrong, from any of the bodies the servers answer with: PostgREST
+ * `{code, message}` (our functions raise a snake_case name as the message), the edge functions
+ * `{error}`, Supabase Auth `{error_code, msg}`. A text that is not such a name (a Postgres message
+ * like "canceling statement due to statement timeout") is never used as a code: it stays in
+ * `message` for support and the owner sees a sentence for the code (cloudErrorKey).
+ */
+export function cloudErrorFrom(status: number, body: { message?: unknown; error?: unknown; error_code?: unknown; msg?: unknown; code?: unknown }): CloudError {
+  const raw = String(body.message ?? body.error ?? body.msg ?? '');
+  const name = [body.message, body.error, body.error_code].map((v) => String(v ?? '')).find((v) => /^[a-z][a-z0-9_]*$/.test(v) || v === SITE_NEEDS_CLOUD);
+  if (name === 'subscription_lapsed' || status === 402) return new SubscriptionLapsedError();
+  const pg = String(body.code ?? '');
+  const code =
+    name ??
+    (pg === '57014' ? 'server_busy' : status === 401 || /^PGRST30/.test(pg) || /jwt/i.test(raw) ? 'session_expired' : status >= 500 ? 'server_error' : `http_${status}`);
+  return new CloudError(code, raw || code, status);
+}
+
 /** `body` is sent as JSON; `bytes` as they are, with their own content type (Storage uploads). */
 async function request<T>(
   cfg: CloudConfig,
   path: string,
   init: { method: 'GET' | 'POST' | 'DELETE'; body?: unknown; bytes?: { data: Uint8Array; type: string }; headers?: Record<string, string> },
+  retried = false,
 ): Promise<T> {
   const doFetch = cfg.fetch ?? fetch;
   const token = typeof cfg.accessToken === 'function' ? await cfg.accessToken() : cfg.accessToken;
@@ -85,10 +108,13 @@ async function request<T>(
     /* not JSON: handled below */
   }
   if (!res.ok) {
-    const body = (json ?? {}) as { message?: string; code?: string };
-    const name = body.message ?? `http_${res.status}`;
-    if (name === 'subscription_lapsed' || res.status === 402) throw new SubscriptionLapsedError();
-    throw new CloudError(name, name, res.status);
+    const error = cloudErrorFrom(res.status, (json ?? {}) as Record<string, unknown>);
+    // The token ran out on the server's clock before ours: once with a new one.
+    if (error.code === 'session_expired' && cfg.refresh && !retried) {
+      const next = await cfg.refresh();
+      return request<T>({ ...cfg, accessToken: next }, path, init, true);
+    }
+    throw error;
   }
   return json as T;
 }
@@ -115,9 +141,13 @@ export function createSupabaseTransport(cfg: CloudConfig): SyncTransport {
 
 // --------------------------------------------------------------- account set-up
 
-/** First owner login: bind this property to the signed-in account. */
-export const claimProperty = (cfg: CloudConfig, propertyId: string) =>
-  rpc<{ property_id: string; role: 'owner' | 'manager' | 'staff' }>(cfg, 'claim_property', { p_property_id: propertyId });
+/**
+ * First owner login: bind this property to the signed-in account. `again`: the owner deleted its
+ * Cloud data earlier and has now said to upload it again; without it the server refuses such a
+ * guesthouse with `property_deleted` (0016_accounts.sql), so nothing is ever re-uploaded by itself.
+ */
+export const claimProperty = (cfg: CloudConfig, propertyId: string, again = false) =>
+  rpc<{ property_id: string; role: 'owner' | 'manager' | 'staff' }>(cfg, 'claim_property', again ? { p_property_id: propertyId, p_again: true } : { p_property_id: propertyId });
 
 /**
  * Register this device and get its receipt series. Call before `joinProperty` on an additional
@@ -131,8 +161,12 @@ export const registerDevice = (cfg: CloudConfig, input: { propertyId: string; de
     p_preferred_series: input.preferredSeries ?? null,
   });
 
+/**
+ * Let a login into the guesthouse as manager or staff. An e-mail without an account yet is kept
+ * as an invitation (`invited` true): the person is let in when they first sign in with it.
+ */
 export const addMember = (cfg: CloudConfig, input: { propertyId: string; email: string; role: 'manager' | 'staff'; appUserId?: string }) =>
-  rpc<{ user_id: string; role: string }>(cfg, 'add_member', {
+  rpc<{ user_id: string | null; role: string; invited?: boolean }>(cfg, 'add_member', {
     p_property_id: input.propertyId,
     p_email: input.email,
     p_role: input.role,
@@ -251,6 +285,12 @@ export const siteNeedsCloud = (e: unknown) => e instanceof SubscriptionLapsedErr
 /** The same rule as private.subscription_allows_push on the server: a plan that is active, in its trial, or with a payment still being retried. */
 export const planActive = (s: Subscription | null) => !!s && ['active', 'trialing', 'past_due'].includes(s.status);
 
+/**
+ * The same rule as private.subscription_running (0016_accounts.sql): a payment that can still
+ * charge the owner, also one that failed or is paused. Cloud data cannot be deleted while it runs.
+ */
+export const subscriptionRunning = (s: Subscription | null) => !!s && !['canceled', 'incomplete_expired'].includes(s.status);
+
 /** The property's website, or null when none was saved yet. */
 export const getMySite = (cfg: CloudConfig, propertyId: string) => rpc<MySite | null>(cfg, 'get_my_site', { p_property_id: propertyId });
 
@@ -284,6 +324,47 @@ export async function deleteSitePhotos(cfg: CloudConfig, paths: string[]): Promi
   if (paths.length > 0) await request(cfg, '/storage/v1/object/site-photos', { method: 'DELETE', body: { prefixes: paths } });
 }
 
+// ---------------------------------------------------------------- what the owner reads
+
+/** Codes that have their own sentence under `cloud.err_<code>`; every other code reads as `cloud.err_unknown`. */
+const OWN_SENTENCE: Record<string, string> = {
+  network: 'network',
+  timeout: 'busy',
+  server_busy: 'busy',
+  server_error: 'busy',
+  session_expired: 'signed_out',
+  not_signed_in: 'signed_out',
+  not_authenticated: 'signed_out',
+  refresh_token_not_found: 'signed_out',
+  refresh_token_already_used: 'signed_out',
+  otp_expired: 'code',
+  not_a_member: 'no_access',
+  owner_only: 'owner_only',
+  not_allowed: 'owner_only',
+  property_already_claimed: 'other_owner',
+  property_unavailable: 'other_owner',
+  property_deleted: 'deleted',
+  subscription_active: 'payment_runs',
+  subscription_lapsed: 'stopped',
+  room_not_found: 'room',
+  room_not_synced: 'room',
+  other_account: 'other_account',
+  account_changed: 'account_changed',
+  demo: 'demo',
+  over_email_send_rate_limit: 'wait',
+  over_request_rate_limit: 'wait',
+};
+
+/**
+ * The i18n key of the one short sentence the owner reads for a failed Cloud call. Never the server's
+ * own text: that stays in the error's `message`, for support.
+ */
+export function cloudErrorKey(e: unknown): string {
+  if (siteNeedsCloud(e) && !(e instanceof SubscriptionLapsedError)) return 'cloud.site_part_of_cloud';
+  const code = e instanceof CloudError ? e.code : '';
+  return `cloud.err_${OWN_SENTENCE[code] ?? 'unknown'}`;
+}
+
 // ------------------------------------------------------------------------ iCal
 
 /**
@@ -298,7 +379,7 @@ export async function ensureCalendarLink(cfg: CloudConfig, propertyId: string, r
 
 /** Download a channel calendar. iCal links are public, unauthenticated URLs chosen by the owner. */
 export async function fetchIcal(url: string, opts: { timeoutMs?: number; fetch?: typeof fetch } = {}): Promise<string> {
-  if (!/^https:\/\//i.test(url)) throw new CloudError('invalid_url', 'The calendar link must start with https://', 0);
+  if (!/^https:\/\//i.test(url)) throw new CloudError('invalid_url', 'The calendar link must start with https://', 0, true);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
   try {
@@ -307,15 +388,15 @@ export async function fetchIcal(url: string, opts: { timeoutMs?: number; fetch?:
     const res = await (opts.fetch ?? fetch)(inBrowser ? `/api/ical?url=${encodeURIComponent(url)}` : url, { headers: { Accept: 'text/calendar, text/plain;q=0.8' }, signal: controller.signal });
     if (!res.ok) {
       const refused = inBrowser && res.status === 400;
-      throw new CloudError(refused ? 'calendar_host' : `http_${res.status}`, refused ? 'In the browser only calendar links from Booking.com, Airbnb and Agoda can be read' : `The calendar could not be loaded (${res.status})`, res.status);
+      throw new CloudError(refused ? 'calendar_host' : `http_${res.status}`, refused ? 'In the browser only calendar links from Booking.com, Airbnb and Agoda can be read' : `The calendar could not be loaded (${res.status})`, res.status, true);
     }
     const text = await res.text();
-    if (!/BEGIN:VCALENDAR/i.test(text)) throw new CloudError('not_a_calendar', 'This link is not a calendar', res.status);
+    if (!/BEGIN:VCALENDAR/i.test(text)) throw new CloudError('not_a_calendar', 'This link is not a calendar', res.status, true);
     return text;
   } catch (e) {
     if (e instanceof CloudError) throw e;
     const aborted = e instanceof Error && e.name === 'AbortError';
-    throw new CloudError(aborted ? 'timeout' : 'network', aborted ? 'The calendar did not answer in time' : 'No connection', 0);
+    throw new CloudError(aborted ? 'timeout' : 'network', aborted ? 'The calendar did not answer in time' : 'No connection', 0, true);
   } finally {
     clearTimeout(timer);
   }
