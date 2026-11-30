@@ -18,7 +18,7 @@ describe('money', () => {
   it('parses and formats amounts', () => {
     expect(parseAmount('1,500.50', 'LKR')).toBe(150_050);
     expect(parseAmount('70', 'USD')).toBe(7_000);
-    expect(parseAmount('0.005', 'USD')).toBe(1);
+    expect(parseAmount('0.005', 'USD')).toBeNull(); // more decimals than cents: refused, not rounded (see numbers.test.ts)
     expect(parseAmount('.5', 'USD')).toBe(50);
     expect(parseAmount('abc', 'USD')).toBeNull();
     expect(parseAmount('', 'USD')).toBeNull();

@@ -3,7 +3,7 @@ import { type Ctx, DomainError, audit, stamp } from './db';
 import { addMonths, daysInMonth, diffDays, minDate, monthEnd, monthOf, monthStart } from './dates';
 import { getBooking } from './events/bookings';
 import { getProperty } from './events/setup';
-import { assertMinor, mulDiv } from './money';
+import { NUMBER_RULES, assertMinor, mulDiv, readNumber } from './money';
 
 /**
  * Electricity and water in the profit per guest. This only divides the cost of the two over the
@@ -179,13 +179,10 @@ export function utilityShares(ctx: Ctx, from: string, to: string): Map<string, U
 
 /** Typed usage ("12.5") in thousandths of a unit; null when empty. Throws on anything that is not a number ≥ 0. */
 export function unitsFromText(text: string): number | null {
-  const cleaned = text.replace(/[\s,]/g, '');
-  if (cleaned === '') return null;
-  if (!/^\d*(\.\d*)?$/.test(cleaned) || cleaned === '.') throw new DomainError('invalid_amount');
-  const [whole = '0', frac = ''] = cleaned.split('.');
-  const milli = Number(whole || '0') * 1000 + Number((frac + '000').slice(0, 3)) + (frac.length > 3 && Number(frac[3]) >= 5 ? 1 : 0);
-  if (!Number.isSafeInteger(milli)) throw new DomainError('invalid_amount');
-  return milli;
+  const r = readNumber(text, NUMBER_RULES.quantity);
+  if (r.ok) return r.value;
+  if (r.problem === 'empty') return null;
+  throw new DomainError('invalid_amount');
 }
 
 /** Thousandths of a unit as plain text: 12500 → "12.5". */
