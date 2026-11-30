@@ -406,7 +406,7 @@ export default function FolioScreen() {
             {refundable ? <Btn small kind="secondary" testID="refund-btn" label={t('booking.refund')} onPress={() => setPanel('refund')} /> : null}
             {b.status === 'checked_in' && owed.length === 0 ? <Btn small kind="secondary" label={t('booking.check_out')} onPress={() => act(() => checkOut(ctx, id))} /> : null}
             {b.status !== 'confirmed' && folio.lines.some((l) => !l.voided) ? <Btn small kind="secondary" testID="receipt-btn" label={t('booking.issue_receipt')} onPress={makeReceipt} /> : null}
-            {b.status === 'confirmed' ? <Btn small kind="ghost" label={t('booking.no_show')} onPress={() => void cancel(true)} /> : null}
+            {b.status === 'confirmed' ? <Btn small kind="ghost" testID="no-show-btn" label={t('booking.no_show')} onPress={() => void cancel(true)} /> : null}
             {b.status === 'confirmed' ? <Btn small kind="ghost" testID="cancel-btn" label={t('booking.cancel_booking')} onPress={() => void cancel(false)} /> : null}
           </Row>
         </Section>
