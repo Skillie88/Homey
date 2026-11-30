@@ -16,8 +16,8 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
 import { errorMessage, useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { ensureCalendarLink, pollIcalFeed, pollIcalFeeds } from '@/lib/cloud';
-import { cloudConfig, cloudConfigured, getSession, licenceState, siteUrl } from '@/lib/cloudSession';
+import { pollIcalFeed, pollIcalFeeds } from '@/lib/cloud';
+import { cloudConfigured, getSession, licenceState, roomCalendarLink, siteUrl } from '@/lib/cloudSession';
 import { shareLink } from '@/platform/files';
 import { Banner, Btn, Card, Chips, Divider, Field, Info, Row, Screen, Section, Txt, Empty } from '@/ui';
 import { notify } from '@/ui/dialogs';
@@ -173,13 +173,13 @@ export default function IcalScreen() {
   const copyMine = async () => {
     setBusy(true);
     try {
-      const roomLink = links[room.id] ?? (await ensureCalendarLink(cloudConfig(), ctx.propertyId, room.id, siteUrl()));
+      const roomLink = links[room.id] ?? (await roomCalendarLink(ctx, room.id));
       setLinks((l) => ({ ...l, [room.id]: roomLink }));
       const done = await shareLink(forPlatform(roomLink));
       if (done === 'copied') await notify(t('booking.ical_copied', { channel: channel.name }));
       if (done === 'failed') await notify(t('booking.ical_copy_failed'));
     } catch (e) {
-      await notify(t('booking.ical_link_error', { message: e instanceof Error ? e.message : String(e) }));
+      await notify(t('booking.ical_link_error', { message: errorMessage(e, t) }));
     } finally {
       setBusy(false);
     }

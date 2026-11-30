@@ -86,6 +86,8 @@ export async function openDatabase(name = 'demo'): Promise<Db> {
   let writing: Promise<unknown> = Promise.resolve();
   const save = () => {
     timer = null;
+    // Removed on purpose (signing out on a shared computer): never written back.
+    if (wiped.has(name)) return writing;
     writing = withStore('readwrite', (s) => s.put(sqlite.export(), name)).catch(() => undefined);
     return writing;
   };
@@ -113,8 +115,13 @@ export function flushDatabase(): Promise<void> {
   return flush();
 }
 
+/** Names removed while this page is open: their open copy is never saved again. */
+const wiped = new Set<string>();
+
 /** Removes the stored database (the one that is open, unless another is named). */
 export async function wipeDatabase(name = current): Promise<void> {
+  wiped.add(name);
+  await flush(); // a save already under way finishes first, then the delete wins
   await withStore('readwrite', (s) => s.delete(name)).catch(() => undefined);
 }
 

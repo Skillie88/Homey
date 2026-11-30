@@ -23,8 +23,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import { type Vars, tr } from '@/i18n';
-import { pollIcalFeeds } from '@/lib/cloud';
-import { getSession, runSync, webAccount } from '@/lib/cloudSession';
+import { CloudError, cloudErrorKey, pollIcalFeeds } from '@/lib/cloud';
+import { bindAccount, getSession, runSync, watchAccount, webAccount } from '@/lib/cloudSession';
 import { connectProperty, joinFromAccount } from '@/lib/join';
 import { syncRates } from '@/lib/rates';
 import { openDatabase, random } from '@/platform/database';
@@ -80,6 +80,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const signedIn = await getSession();
         if (!signedIn) return goToSignIn();
         account = signedIn.userId;
+        // From here on this page works only as this account: a sign-in as someone else reopens the app.
+        bindAccount(account);
       }
       const database = dbRef.current ?? (await openDatabase(account ? `u-${account}` : undefined));
       dbRef.current = database;
@@ -128,6 +130,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void load(false);
   }, [load]);
+
+  // Browser: another tab or the website signed in as someone else, or signed out.
+  useEffect(() => (webAccount ? watchAccount() : undefined), []);
 
   // Channel calendars: check once when the app is ready and then every hour while it is open.
   // Failures (offline, bad link) are recorded on the feed and never interrupt the user.
@@ -279,6 +284,8 @@ export function errorMessage(e: unknown, t: (key: string, vars?: Vars) => string
     const msg = t(key, e.vars);
     return msg === key ? e.message : msg;
   }
+  // A Cloud call: one short sentence, never the server's own text.
+  if (e instanceof CloudError && !e.plain) return t(cloudErrorKey(e));
   return e instanceof Error ? e.message : String(e);
 }
 
