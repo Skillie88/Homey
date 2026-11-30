@@ -48,7 +48,8 @@ export default function CalendarScreen() {
             <View style={{ height: 44 }} />
             {rooms.map((r) => (
               <View key={r.id} style={{ height: ROW_H, justifyContent: 'center', paddingHorizontal: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
-                <Txt variant="small" bold color={colors.text} numberOfLines={2}>
+                {/* Room names run longer in Sinhala and Tamil: smaller and up to three lines, never cut off. */}
+                <Txt variant="small" bold color={colors.text} numberOfLines={3} style={{ fontSize: 11, lineHeight: 14 }}>
                   {r.name}
                 </Txt>
               </View>

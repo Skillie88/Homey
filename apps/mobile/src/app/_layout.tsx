@@ -84,12 +84,24 @@ function Gate() {
         headerStyle: { backgroundColor: colors.primary },
         headerTintColor: colors.white,
         headerTitleStyle: { fontFamily: fontFor(lang, true), fontWeight: '700' },
+        // A long title (Tamil and Sinhala run longer) gets smaller and wraps onto a second line instead of
+        // running into the language button.
+        headerTitle: ({ children }) => <HeaderTitle text={String(children ?? '')} />,
         headerRight: () => <LangButton light />,
         contentStyle: { backgroundColor: colors.bg },
         headerBackButtonDisplayMode: 'minimal',
       }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack>
+  );
+}
+
+function HeaderTitle({ text }: { text: string }) {
+  const long = text.length > 22;
+  return (
+    <Txt bold color={colors.white} numberOfLines={2} style={{ fontSize: long ? 15 : 17, lineHeight: long ? 20 : 24, flexShrink: 1 }}>
+      {text}
+    </Txt>
   );
 }
 
