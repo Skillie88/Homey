@@ -6,6 +6,7 @@ import {
   type InstallResult,
   type OtaState,
   type UpdateCheck,
+  type UpdateManifest,
   canInstallUpdates,
   checkEveryMs,
   checkForNewBuild,
@@ -60,6 +61,19 @@ watchOta((ota) => set({ ota }));
 
 export function useUpdates(): UpdateState {
   return useSyncExternalStore(subscribe, () => state, () => state);
+}
+
+/**
+ * The one answer to "is there a newer version, and how does it come?", for the card on Today and
+ * for About alike: a new APK, a version that came over the air, or (browser) a newer build that a
+ * reload brings. Null: nothing newer is known, so "You have the newest version" may be said.
+ */
+export type Offer = { how: 'apk'; manifest: UpdateManifest } | { how: 'ota'; ota: OtaState } | { how: 'reload' } | null;
+export function offerOf(u: Pick<UpdateState, 'check' | 'ota' | 'newBuild'>): Offer {
+  if (canInstallUpdates && u.check?.state === 'available') return { how: 'apk', manifest: u.check.manifest };
+  if (u.ota.state === 'ready') return { how: 'ota', ota: u.ota };
+  if (u.newBuild) return { how: 'reload' };
+  return null;
 }
 
 let lastCheckedAt: number | null = null;

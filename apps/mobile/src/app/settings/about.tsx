@@ -2,8 +2,8 @@ import { Stack } from 'expo-router';
 import { ActivityIndicator, Linking } from 'react-native';
 
 import { useApp, useT } from '@/lib/app';
-import { checkNow, installUpdate, restartNow, useUpdates } from '@/lib/updates';
-import { canInstallUpdates, siteUrl, versionCode, versionName } from '@/platform/update';
+import { checkNow, installUpdate, offerOf, restartNow, useUpdates } from '@/lib/updates';
+import { canInstallUpdates, reloadApp, siteUrl, versionCode, versionName } from '@/platform/update';
 import { Banner, Btn, Card, Info, Line, Screen, Txt } from '@/ui';
 import { colors } from '@/ui/theme';
 
@@ -11,9 +11,12 @@ export default function AboutScreen() {
   const t = useT();
   const { lang } = useApp();
   // The same answer as the card on Today; offline and errors only after the owner tapped the button.
-  const { check: last, manual, busy, failed, ota, restarting } = useUpdates();
+  const u = useUpdates();
+  const { check: last, manual, busy, failed, ota, restarting } = u;
   const check = last && (manual || last.state === 'available') ? last : null;
-  // A version that came over the air waits for a restart: not "you have the newest version".
+  // Whatever newer version the card on Today offers, About offers too: never "you have the newest version" then.
+  const offer = offerOf(u);
+  // A version that came over the air waits for a restart.
   const otaReady = ota.state === 'ready' && check?.state !== 'available';
 
   return (
@@ -35,7 +38,13 @@ export default function AboutScreen() {
             <Btn testID="update-restart" label={restarting ? t('today.update_restarting') : t('today.update_now')} disabled={restarting} onPress={() => void restartNow()} />
           </>
         ) : null}
-        {check?.state === 'current' && !otaReady ? <Banner tone="ok" text={t('settings.update_current')} /> : null}
+        {offer?.how === 'reload' ? (
+          <>
+            <Banner text={t('today.update_title')} />
+            <Btn testID="update-refresh" label={t('today.update_refresh')} onPress={() => void reloadApp()} />
+          </>
+        ) : null}
+        {check?.state === 'current' && !offer ? <Banner tone="ok" text={t('settings.update_current')} /> : null}
         {check?.state === 'offline' ? <Banner text={t('settings.update_offline')} /> : null}
         {check?.state === 'error' ? <Banner tone="danger" text={t('settings.update_error', { message: check.message })} /> : null}
         {check?.state === 'available' ? (

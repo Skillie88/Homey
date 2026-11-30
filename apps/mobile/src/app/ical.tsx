@@ -1,11 +1,18 @@
 import {
+  EMPTY_FEED_MARK,
+  type GoneStay,
   type IcalBlockView,
+  LONG_STAY_NIGHTS,
   type LicenceCheck,
+  blockOffer,
   bookingFromBlock,
+  cancelBooking,
   diffDays,
   findOverlaps,
   isSyncEnabled,
+  keepGoneStay,
   listChannels,
+  listGoneStays,
   listIcalBlocks,
   listIcalFeeds,
   listRooms,
@@ -16,11 +23,11 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
 import { errorMessage, useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { pollIcalFeed, pollIcalFeeds } from '@/lib/cloud';
+import { feedErrorKey, pollIcalFeed, pollIcalFeeds } from '@/lib/cloud';
 import { cloudConfigured, getSession, licenceState, roomCalendarLink, siteUrl } from '@/lib/cloudSession';
 import { shareLink } from '@/platform/files';
-import { Banner, Btn, Card, Chips, Divider, Field, Info, Row, Screen, Section, Txt, Empty } from '@/ui';
-import { notify } from '@/ui/dialogs';
+import { Banner, Btn, Card, Chips, Divider, Field, Info, Row, Screen, Section, Txt, Empty, money } from '@/ui';
+import { confirm, notify } from '@/ui/dialogs';
 import { colors, space } from '@/ui/theme';
 
 /**
@@ -35,8 +42,11 @@ const PLATFORMS: Record<string, string> = {
 };
 
 type Out = { state: 'loading' } | { state: 'ready' } | { state: 'needs_cloud' } | { state: 'lapsed' };
-/** A stay the calendar shows and no booking explains; `free` = no other booking has any of these nights. */
-type Stay = IcalBlockView & { free: boolean };
+/**
+ * Nights a calendar shows and no booking explains. `free`: no other booking has any of them.
+ * `plain`: a reservation of at most LONG_STAY_NIGHTS nights, the only kind "Add all" takes.
+ */
+type Stay = IcalBlockView & { free: boolean; plain: boolean };
 
 /**
  * Connect a room's calendar with Booking.com, Airbnb and Agoda, both ways:
@@ -54,7 +64,14 @@ export default function IcalScreen() {
   const rooms = useQuery((c) => listRooms(c));
   const feeds = useQuery((c) => listIcalFeeds(c));
   const coming = useQuery((c) => listIcalBlocks(c, { from: c.today() }));
-  const unknown = useQuery((c) => listIcalBlocks(c, { from: c.today(), unknownOnly: true }).map((b): Stay => ({ ...b, free: findOverlaps(c, b.room_id, b.start_date, b.end_date).length === 0 })));
+  const unknown = useQuery((c) =>
+    listIcalBlocks(c, { from: c.today(), unknownOnly: true }).map((b): Stay => ({
+      ...b,
+      free: findOverlaps(c, b.room_id, b.start_date, b.end_date).length === 0,
+      plain: b.kind === 'stay' && diffDays(b.start_date, b.end_date) <= LONG_STAY_NIGHTS,
+    })),
+  );
+  const gone = useQuery((c) => listGoneStays(c));
   const syncOn = useQuery((c) => isSyncEnabled(c.db));
   const [roomId, setRoomId] = useState<string | null>(rooms.find((r) => r.id === params.room)?.id ?? rooms[0]?.id ?? null);
   const [channelId, setChannelId] = useState<string | null>(channels.find((c) => c.key === params.channel)?.id ?? channels[0]?.id ?? null);
@@ -93,6 +110,8 @@ export default function IcalScreen() {
   const key = `${channel.id}|${room.id}`;
   const feed = feeds.find((f) => f.channel_id === channel.id && f.room_id === room.id);
   const value = drafts[key] ?? feed?.url ?? '';
+  // Why the calendar could not be read last time, as a sentence in the owner's language (the feed keeps the text).
+  const readProblem = feed?.last_error ? feedErrorKey(feed.last_error) : null;
   // The room has one link; the copy given to a platform carries that platform's id, so that the
   // nights that platform itself closed are left out of what it reads back (see the route).
   const forPlatform = (link: string) => link.replace(/\.ics$/, `-${channel.id}.ics`);
@@ -112,13 +131,13 @@ export default function IcalScreen() {
     setReading({ key, done: true });
   };
 
-  /** "Add as booking": through the core, which re-checks every stay first, so no night is booked twice. */
-  const add = (list: Stay[]) => {
+  /** Make the bookings: through the core, which re-checks every stay first, so no night is booked twice. */
+  const make = (list: Stay[], deliberate: boolean) => {
     const made = new Set<string>();
     let problem: unknown = null;
     for (const b of list) {
       try {
-        made.add(bookingFromBlock(ctx, b.id, { guestName: t('booking.ical_guest', { channel: b.channel_name }) }));
+        made.add(bookingFromBlock(ctx, b.id, { guestName: t('booking.ical_guest', { channel: b.channel_name }), deliberate }));
       } catch (e) {
         problem ??= e;
       }
@@ -127,8 +146,45 @@ export default function IcalScreen() {
     if (problem) void notify(errorMessage(problem, t));
   };
 
+  /** What a stay is, when it is not a plain reservation: closed, not said, or very long. */
+  const note = (b: Stay) =>
+    b.kind === 'closed' ? t('booking.ical_closed_note', { channel: b.channel_name }) : b.kind === 'unclear' ? t('booking.ical_unclear_note', { channel: b.channel_name }) : !b.plain ? t('booking.ical_long_note') : null;
+
+  /** The nights and the amounts, per currency ("LKR 27,000 + USD 60.00"). */
+  const amounts = (list: Stay[]) => {
+    const sums = new Map<string, number>();
+    let nights = 0;
+    for (const b of list) {
+      const o = blockOffer(ctx, b.id);
+      nights += o.nights;
+      sums.set(o.currency, (sums.get(o.currency) ?? 0) + o.totalMinor);
+    }
+    return `${t('common.nights_count', { n: nights })} · ${[...sums].map(([c, m]) => money(m, c)).join(' + ')}`;
+  };
+
+  /** Ask first, with the nights and the amount; a stay that left the calendar meanwhile is said so. */
+  const ask = async (list: Stay[], title: string, confirmLabel: string, why: string | null) => {
+    let summary: string;
+    try {
+      summary = amounts(list);
+    } catch (e) {
+      return void notify(errorMessage(e, t));
+    }
+    return confirm(why ? `${summary}\n${why}` : summary, { title, confirmLabel });
+  };
+
+  /** "Add as booking" on one stay: always the owner's own yes, after the nights and the amount. */
+  const addOne = async (b: Stay) => {
+    if (await ask([b], t('booking.ical_add_confirm'), t('booking.ical_add'), note(b))) make([b], true);
+  };
+
+  /** "Add all": only plain reservations, after one question with the nights and the amount of all of them. */
+  const addAll = async (list: Stay[]) => {
+    if (await ask(list, t('booking.ical_add_all_confirm', { n: list.length }), t('booking.ical_add_all', { n: list.length }), null)) make(list, false);
+  };
+
   const stays = (list: Stay[]) => {
-    const free = list.filter((b) => b.free);
+    const all = list.filter((b) => b.free && b.plain);
     return (
       <>
         {list.map((b, i) => (
@@ -136,9 +192,14 @@ export default function IcalScreen() {
             {i > 0 ? <Divider /> : null}
             <Txt bold>{`${b.room_name} · ${t('common.nights_count', { n: diffDays(b.start_date, b.end_date) })}`}</Txt>
             <Txt variant="small">{t('booking.ical_block', { channel: b.channel_name, from: b.start_date, to: b.end_date })}</Txt>
+            {note(b) ? (
+              <Txt variant="small" color={colors.warn} testID={`ical-note-${b.start_date}`}>
+                {note(b)}
+              </Txt>
+            ) : null}
             {b.free ? null : <Txt variant="small" color={colors.warn}>{t('booking.ical_overlaps')}</Txt>}
             <Row>
-              {b.free ? <Btn small testID={`ical-add-${b.start_date}`} label={t('booking.ical_add')} onPress={() => add([b])} style={{ flex: 1 }} /> : null}
+              {b.free ? <Btn small kind={b.plain ? 'primary' : 'secondary'} testID={`ical-add-${b.start_date}`} label={t('booking.ical_add')} onPress={() => void addOne(b)} style={{ flex: 1 }} /> : null}
               <Btn
                 small
                 kind={b.free ? 'ghost' : 'secondary'}
@@ -149,7 +210,7 @@ export default function IcalScreen() {
             </Row>
           </View>
         ))}
-        {free.length > 1 ? <Btn testID="ical-add-all" label={t('booking.ical_add_all', { n: free.length })} onPress={() => add(free)} /> : null}
+        {all.length > 1 ? <Btn testID="ical-add-all" label={t('booking.ical_add_all', { n: all.length })} onPress={() => void addAll(all)} /> : null}
       </>
     );
   };
@@ -158,16 +219,25 @@ export default function IcalScreen() {
   const fresh = reading?.key === key && reading.done;
   const here = fresh ? unknown.filter((b) => b.channel_id === channel.id && b.room_id === room.id) : [];
   const elsewhere = unknown.filter((b) => !here.includes(b));
-  const found = coming.filter((b) => b.channel_id === channel.id && b.room_id === room.id).length;
+  // Nights the platform closed are kept as taken, but they are not stays.
+  const found = coming.filter((b) => b.channel_id === channel.id && b.room_id === room.id && b.kind !== 'closed').length;
 
   const refresh = async () => {
     setBusy(true);
     try {
       const r = await pollIcalFeeds(ctx);
-      await notify(r.feeds > 0 && r.failed === r.feeds ? t('booking.ical_offline') : t('booking.ical_result', { feeds: r.feeds, added: r.added, failed: r.failed }));
+      const left = listGoneStays(ctx).length;
+      const result = r.feeds > 0 && r.failed === r.feeds ? t('booking.ical_offline') : t('booking.ical_result', { feeds: r.feeds, added: r.added, failed: r.failed });
+      await notify(left > 0 ? `${result}\n${t('booking.ical_gone_count', { n: left })}` : result);
     } finally {
       setBusy(false);
     }
+  };
+
+  /** The platform no longer shows this booking: the owner cancels it here, or keeps it. Never by itself. */
+  const cancelGone = async (g: GoneStay) => {
+    if (!(await confirm(`${g.guestName} · ${g.roomName} · ${g.checkIn} → ${g.checkOut}`, { title: t('booking.ical_gone_cancel_confirm'), confirmLabel: t('booking.cancel_booking'), danger: true }))) return;
+    act(() => cancelBooking(ctx, g.bookingId, { reason: t('booking.ical_gone_reason', { channel: g.channelName }) }));
   };
 
   const copyMine = async () => {
@@ -194,9 +264,25 @@ export default function IcalScreen() {
 
       {added > 0 ? <Banner tone="ok" text={t('booking.ical_added', { n: added })} action={t('common.tab_calendar')} onPress={() => router.push('/calendar')} /> : null}
 
-      {elsewhere.length > 0 ? (
+      {gone.map((g) => (
+        <Card key={g.bookingId} testID={`ical-gone-${g.checkIn}`} style={{ borderColor: colors.warn, borderWidth: 2 }}>
+          <Txt bold>{`${g.guestName} · ${g.roomName} · ${g.checkIn} → ${g.checkOut}`}</Txt>
+          <Txt>{t('booking.ical_gone', { channel: g.channelName })}</Txt>
+          <Row>
+            <Btn small kind="secondary" testID="ical-gone-cancel" label={t('booking.ical_gone_cancel')} onPress={() => void cancelGone(g)} style={{ flex: 1 }} />
+            <Btn small kind="ghost" testID="ical-gone-keep" label={t('booking.ical_gone_keep')} onPress={() => act(() => keepGoneStay(ctx, g.bookingId))} style={{ flex: 1 }} />
+          </Row>
+        </Card>
+      ))}
+
+      {elsewhere.some((b) => b.kind !== 'closed') ? (
         <Section title={t('booking.ical_unknown')}>
-          <Card testID="ical-unknown">{stays(elsewhere)}</Card>
+          <Card testID="ical-unknown">{stays(elsewhere.filter((b) => b.kind !== 'closed'))}</Card>
+        </Section>
+      ) : null}
+      {elsewhere.some((b) => b.kind === 'closed') ? (
+        <Section title={t('booking.ical_closed_title')}>
+          <Card testID="ical-closed">{stays(elsewhere.filter((b) => b.kind === 'closed'))}</Card>
         </Section>
       ) : null}
 
@@ -223,11 +309,15 @@ export default function IcalScreen() {
             keyboardType="url"
             hint={feed ? (feed.last_fetched_at ? t('booking.ical_last', { when: feed.last_fetched_at.slice(0, 16).replace('T', ' ') }) : t('booking.ical_never')) : undefined}
           />
-          {feed?.last_error ? <Banner tone="danger" text={t('booking.ical_error', { message: feed.last_error })} /> : null}
+          {feed?.last_error?.startsWith(EMPTY_FEED_MARK) ? (
+            <Banner text={t('booking.ical_empty_kept', { channel: channel.name })} />
+          ) : feed?.last_error ? (
+            <Banner tone="danger" text={t('booking.ical_error', { message: readProblem ? t(readProblem) : feed.last_error })} />
+          ) : null}
           {drafts[key] !== undefined ? <Btn small label={t('common.save')} onPress={() => void save()} /> : null}
           {reading?.key === key && !feed?.last_error ? (
             <Txt bold testID="ical-found">
-              {!reading.done ? t('booking.ical_reading') : found === 0 ? t('booking.ical_found_none') : t('booking.ical_found', { found, fresh: here.length })}
+              {!reading.done ? t('booking.ical_reading') : found === 0 ? t('booking.ical_found_none') : t('booking.ical_found', { found, fresh: here.filter((b) => b.kind !== 'closed').length })}
             </Txt>
           ) : null}
           {here.length > 0 ? stays(here) : null}

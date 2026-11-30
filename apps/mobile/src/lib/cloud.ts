@@ -4,8 +4,11 @@ import {
   type ImportDraft,
   type PulledRow,
   type SiteDesign,
+  type StoredPhoto,
   type SyncRow,
   type SyncTransport,
+  calendarLink,
+  isCalendarText,
   listIcalFeeds,
   markIcalFeedError,
   parseIcal,
@@ -38,8 +41,6 @@ export class CloudError extends Error {
     readonly code: string,
     message: string,
     readonly status: number,
-    /** True when `message` is already written for the owner (the platform calendars' own checks). */
-    readonly plain = false,
   ) {
     super(message);
     this.name = 'CloudError';
@@ -326,6 +327,16 @@ export async function deleteSitePhotos(cfg: CloudConfig, paths: string[]): Promi
   if (paths.length > 0) await request(cfg, '/storage/v1/object/site-photos', { method: 'DELETE', body: { prefixes: paths } });
 }
 
+/** Every photo file in the guesthouse's folder, with when it was added (owner or manager, no plan needed: 0008_sites.sql). */
+export async function listSitePhotos(cfg: CloudConfig, propertyId: string): Promise<StoredPhoto[]> {
+  const rows = await request<Array<{ name: string; id: string | null; created_at?: string | null }> | null>(cfg, '/storage/v1/object/list/site-photos', {
+    method: 'POST',
+    body: { prefix: propertyId, limit: 100, offset: 0, sortBy: { column: 'name', order: 'asc' } },
+  });
+  // A folder lists itself as an entry without id; only the photos count.
+  return (rows ?? []).filter((r) => r.id !== null && r.name.endsWith('.jpg')).map((r) => ({ path: `${propertyId}/${r.name}`, createdAt: r.created_at ?? null }));
+}
+
 // ---------------------------------------------------------------- what the owner reads
 
 /** Codes that have their own sentence under `cloud.err_<code>`; every other code reads as `cloud.err_unknown`. */
@@ -355,6 +366,13 @@ const OWN_SENTENCE: Record<string, string> = {
   demo: 'demo',
   over_email_send_rate_limit: 'wait',
   over_request_rate_limit: 'wait',
+  // A platform calendar that could not be read (fetchIcal).
+  invalid_url: 'calendar_link',
+  calendar_host: 'calendar_host',
+  calendar_too_large: 'calendar_too_large',
+  not_a_calendar: 'not_a_calendar',
+  calendar_timeout: 'calendar_timeout',
+  calendar_unreachable: 'calendar_unreachable',
 };
 
 /**
@@ -379,26 +397,74 @@ export async function ensureCalendarLink(cfg: CloudConfig, propertyId: string, r
   return `${siteUrl.replace(/\/+$/, '')}/ical/${token}.ics`;
 }
 
-/** Download a channel calendar. iCal links are public, unauthenticated URLs chosen by the owner. */
+/** At most this much calendar is read; a real feed of one room is a few kilobytes. */
+const MAX_CALENDAR_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Why a platform calendar could not be read, per code. The text is what a feed keeps as its
+ * `last_error` (synced, and shown as it is by older versions of the app); the owner reads the
+ * sentence for the code instead (`feedErrorKey`).
+ */
+const CALENDAR_PROBLEM = {
+  invalid_url: 'The calendar link must start with https://',
+  calendar_host: 'Only calendar links from Booking.com, Airbnb and Agoda can be read',
+  calendar_too_large: 'The calendar is too large',
+  not_a_calendar: 'This link is not a calendar',
+  calendar_timeout: 'The calendar did not answer in time',
+  calendar_unreachable: 'The calendar could not be loaded',
+  network: 'No connection',
+} as const;
+type CalendarProblem = keyof typeof CALENDAR_PROBLEM;
+
+const calendarError = (code: CalendarProblem, status = 0, detail = '') => new CloudError(code, `${CALENDAR_PROBLEM[code]}${detail}`, status);
+
+/** What the website's /api/ical answered in the browser, as one of our codes. */
+const ROUTE_PROBLEM: Record<string, CalendarProblem> = {
+  calendar_host: 'calendar_host',
+  calendar_too_large: 'calendar_too_large',
+  not_a_calendar: 'not_a_calendar',
+  calendar_timeout: 'calendar_timeout',
+};
+
+/**
+ * The i18n key of the sentence for a feed's stored `last_error`, when it is one of the calendar
+ * problems above; null for any other text.
+ */
+export function feedErrorKey(lastError: string): string | null {
+  const code = (Object.keys(CALENDAR_PROBLEM) as CalendarProblem[]).find((c) => lastError.startsWith(CALENDAR_PROBLEM[c]));
+  return code ? `cloud.err_${OWN_SENTENCE[code]}` : null;
+}
+
+/**
+ * Download a channel calendar. Only the platforms' own https links are read (`calendarLink`, the
+ * same rule as the website's /api/ical), also after a redirect, and only a whole calendar is taken.
+ */
 export async function fetchIcal(url: string, opts: { timeoutMs?: number; fetch?: typeof fetch } = {}): Promise<string> {
-  if (!/^https:\/\//i.test(url)) throw new CloudError('invalid_url', 'The calendar link must start with https://', 0, true);
+  if (!/^https:\/\//i.test(url.trim())) throw calendarError('invalid_url');
+  const link = calendarLink(url);
+  if (!link) throw calendarError('calendar_host');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
   try {
     // A page in a browser may not fetch the platforms' links itself: there the website fetches it (/api/ical).
     const inBrowser = !opts.fetch && typeof document !== 'undefined';
-    const res = await (opts.fetch ?? fetch)(inBrowser ? `/api/ical?url=${encodeURIComponent(url)}` : url, { headers: { Accept: 'text/calendar, text/plain;q=0.8' }, signal: controller.signal });
+    const res = await (opts.fetch ?? fetch)(inBrowser ? `/api/ical?url=${encodeURIComponent(link.href)}` : link.href, { headers: { Accept: 'text/calendar, text/plain;q=0.8' }, signal: controller.signal });
+    // The phone follows redirects by itself: what answered must still be the platform.
+    if (!inBrowser && res.url && !calendarLink(res.url)) throw calendarError('calendar_host');
     if (!res.ok) {
-      const refused = inBrowser && res.status === 400;
-      throw new CloudError(refused ? 'calendar_host' : `http_${res.status}`, refused ? 'In the browser only calendar links from Booking.com, Airbnb and Agoda can be read' : `The calendar could not be loaded (${res.status})`, res.status, true);
+      // The website names what went wrong ({error: code}); the platform itself only gives a status.
+      const said = inBrowser ? String(((await res.json().catch(() => null)) as { error?: unknown } | null)?.error ?? '') : '';
+      throw calendarError(ROUTE_PROBLEM[said] ?? (inBrowser && res.status === 400 ? 'calendar_host' : 'calendar_unreachable'), res.status, ` (${res.status})`);
     }
+    if (Number(res.headers.get('content-length') ?? 0) > MAX_CALENDAR_BYTES) throw calendarError('calendar_too_large', res.status);
     const text = await res.text();
-    if (!/BEGIN:VCALENDAR/i.test(text)) throw new CloudError('not_a_calendar', 'This link is not a calendar', res.status, true);
+    if (text.length > MAX_CALENDAR_BYTES) throw calendarError('calendar_too_large', res.status);
+    if (!isCalendarText(text)) throw calendarError('not_a_calendar', res.status);
     return text;
   } catch (e) {
     if (e instanceof CloudError) throw e;
     const aborted = e instanceof Error && e.name === 'AbortError';
-    throw new CloudError(aborted ? 'timeout' : 'network', aborted ? 'The calendar did not answer in time' : 'No connection', 0, true);
+    throw calendarError(aborted ? 'calendar_timeout' : 'network');
   } finally {
     clearTimeout(timer);
   }

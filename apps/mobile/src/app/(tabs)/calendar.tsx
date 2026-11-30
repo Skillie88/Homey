@@ -102,7 +102,7 @@ export default function CalendarScreen() {
                           </Txt>
                         ) : block && (block.start_date === d || d === days[0]) ? (
                           <Txt variant="small" bold numberOfLines={2} color={colors.warn} style={{ fontSize: 11, lineHeight: 14 }}>
-                            ? {block.channel_name}
+                            {block.kind === 'closed' ? '✕' : '?'} {block.channel_name}
                           </Txt>
                         ) : null}
                       </Pressable>

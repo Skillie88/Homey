@@ -1,4 +1,4 @@
-import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, slugCandidates, whatsappNumber } from '@homey/core';
+import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, mapLink, phoneDigits, phoneDisplay, slugCandidates, unusedSitePhotos } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, Switch, View } from 'react-native';
@@ -14,6 +14,7 @@ import {
   deleteSitePhotos,
   fetchSubscription,
   getMySite,
+  listSitePhotos,
   planActive,
   saveMySite,
   siteNeedsCloud,
@@ -38,6 +39,8 @@ const PREVIEW: Record<SiteDesign, number> = {
   evening: require('../../assets/site-evening.jpg'),
 };
 const MAX_PHOTOS = 8;
+/** A photo file nothing uses is removed once it is this old: one being added on another phone right now stays. */
+const UNUSED_PHOTO_AGE_MS = 60 * 60 * 1000;
 /** As many rooms as the server takes (save_my_site, 0010_sites_free.sql). */
 const MAX_ROOMS = 30;
 
@@ -51,8 +54,29 @@ type Out = 'loading' | 'ready' | 'sign_in' | 'needs_cloud' | 'plan_ended' | 'oth
 type Form = Omit<SiteContent, 'photos' | 'show_prices' | 'rooms'>;
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-/** Phone numbers as people type them ("077-123 4567") in the one shape the server accepts. */
-const tidyPhone = (v: string) => v.replace(/[-().\/]/g, ' ').replace(/\s+/g, ' ').trim();
+/** A typed phone number as guests will dial it ("+94 77 123 4567"), '' when empty, null when it is no number. */
+const dialled = (v: string) => {
+  const digits = phoneDigits(v);
+  return digits === null ? null : phoneDisplay(digits);
+};
+
+/** The store takes no more photos for this guesthouse or account, and none of them can go by itself. */
+class PhotoLimit extends Error {}
+
+/**
+ * Remove the photo files of this guesthouse that nothing uses (`unusedSitePhotos`): not in `inUse`
+ * and at least `minAgeMs` old. Null when the store could not be asked; a failure only leaves a file.
+ */
+async function tidyPhotos(cfg: ReturnType<typeof cloudConfig>, propertyId: string, inUse: string[], minAgeMs: number): Promise<{ removed: number; left: number } | null> {
+  try {
+    const files = await listSitePhotos(cfg, propertyId);
+    const unused = unusedSitePhotos(files, inUse, new Date().toISOString(), minAgeMs);
+    if (unused.length > 0) await deleteSitePhotos(cfg, unused);
+    return { removed: unused.length, left: files.length - unused.length };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The rooms as the website shows them, from the rooms in the app: the names, and the price per
@@ -138,11 +162,13 @@ export default function WebsiteScreen() {
       setAccount(session?.email ?? null);
       setOut(next);
       if (mine?.published) markWebsitePublished(ctx.db);
+      // Photos added earlier and never published (the owner left the screen) take room from the 20: remove them.
+      if (next === 'ready') void tidyPhotos(cloudConfig(), ctx.propertyId, (mine?.content.photos ?? []).map((p) => p.path), UNUSED_PHOTO_AGE_MS);
       if (mine) {
         const c = mine.content;
         setSite(mine);
         setDesign(mine.design);
-        setForm({ name: c.name ?? property.name, place: c.place ?? '', tagline: c.tagline ?? '', about: c.about ?? '', whatsapp: c.whatsapp ? `+${c.whatsapp}` : '', phone: c.phone ?? '', email: c.email ?? '', map: c.map ?? '' });
+        setForm({ name: c.name ?? property.name, place: c.place ?? '', tagline: c.tagline ?? '', about: c.about ?? '', whatsapp: c.whatsapp ? phoneDisplay(c.whatsapp) : '', phone: c.phone ?? '', email: c.email ?? '', map: c.map ?? '' });
         setPrices(c.show_prices ?? true);
         setPhotos(c.photos ?? []);
       }
@@ -278,17 +304,20 @@ export default function WebsiteScreen() {
   const online = !!site?.published && site.plan_active;
   const set = (key: keyof Form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
+  const whatsapp = phoneDigits(form.whatsapp);
+  const phone = dialled(form.phone);
+  const map = mapLink(form.map);
   const content = (): SiteContent => ({
     name: form.name.trim(),
     place: form.place.trim(),
     tagline: form.tagline.trim(),
     about: form.about.trim(),
-    whatsapp: whatsappNumber(form.whatsapp),
-    phone: tidyPhone(form.phone),
+    whatsapp: whatsapp ?? '',
+    phone: phone ?? '',
     email: form.email.trim(),
     show_prices: prices,
     photos,
-    map: form.map.trim(),
+    map: map.ok ? map.link : '',
     // Sent on every save, so the website shows the rooms as they are in the app now.
     rooms: siteRooms(rooms, prices),
   });
@@ -304,11 +333,18 @@ export default function WebsiteScreen() {
   const save = async (publish: boolean) => {
     const c = content();
     if (!c.name) return void notify(t('cloud.site_err_name'));
+    // Never published as something else than what was typed: a number that cannot be dialled is refused here.
+    if (whatsapp === null) return void notify(t('cloud.site_err_whatsapp'));
+    if (phone === null) return void notify(t('cloud.site_err_phone'));
+    // Never cut off: a link that does not fit even without its tracking part is refused, not shortened by force.
+    if (!map.ok) return void notify(t(map.reason === 'too_long' ? 'cloud.site_err_map_long' : 'cloud.site_err_map'));
     setBusy('publish');
     setDone(null);
     try {
-      const saved = await saveMySite(cfg, { propertyId: ctx.propertyId, design, content: c, publish, slugCandidates: slugCandidates(c.name, c.place) });
+      const saved = await saveMySite(cfg, { propertyId: ctx.propertyId, design, content: c, publish, slugCandidates: slugCandidates(c.name, c.place, { random }) });
       setSite(saved);
+      // What is stored: the map link without its tracking part.
+      setForm((f) => ({ ...f, map: c.map }));
       if (saved.published) markWebsitePublished(ctx.db);
       setDone(t(publish ? 'cloud.site_published' : 'cloud.site_offline_done'));
       // The website no longer shows these: remove the files. A failure only leaves an unused file behind.
@@ -335,10 +371,26 @@ export default function WebsiteScreen() {
       if (picked === 'too_big') return void (await notify(t('cloud.site_photo_too_big')));
       if (picked === 'not_a_photo') return void (await notify(t('cloud.site_photo_not_jpeg')));
       const path = `${ctx.propertyId}/${hex(random(12))}.jpg`;
-      await uploadSitePhoto(cfg, path, picked.jpeg);
+      try {
+        await uploadSitePhoto(cfg, path, picked.jpeg);
+      } catch (e) {
+        // Refused by the store's rule (folder, plan, or the limit of 20 files per guesthouse and 60
+        // per account): make room from files nothing uses and try once more.
+        if (!(e instanceof CloudError) || e.status < 400 || e.status >= 500) throw e;
+        const inUse = [...(site?.content.photos ?? []), ...photos].map((p) => p.path);
+        const tidied = await tidyPhotos(cfg, ctx.propertyId, inUse, 0);
+        let added = false;
+        if (tidied && tidied.removed > 0) added = await uploadSitePhoto(cfg, path, picked.jpeg).then(() => true, () => false);
+        if (!added) {
+          // With an active plan the only refusal left is the limit; without one, the screen shows why.
+          const plan = await fetchSubscription(cfg, ctx.propertyId).then(planActive, () => null);
+          if (plan === false) return setOut(site?.published ? 'plan_ended' : 'needs_cloud');
+          throw plan === true ? new PhotoLimit() : e;
+        }
+      }
       setPhotos((list) => [...list, { path, w: picked.width, h: picked.height }].slice(0, MAX_PHOTOS));
     } catch (e) {
-      await notify(t('cloud.site_photo_failed', { message: errorMessage(e, t) }));
+      await notify(e instanceof PhotoLimit ? t('cloud.site_photo_limit') : t('cloud.site_photo_failed', { message: errorMessage(e, t) }));
     } finally {
       setBusy(null);
     }
@@ -404,8 +456,19 @@ export default function WebsiteScreen() {
 
       <Section title={t('cloud.site_contact_title')}>
         <Card>
-          <Field testID="site-whatsapp" label={t('cloud.site_whatsapp')} hint={t('cloud.site_whatsapp_hint')} value={form.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" maxLength={24} placeholder="+94 77 123 4567" />
+          <Field testID="site-whatsapp" label={t('cloud.site_whatsapp')} hint={t('cloud.site_whatsapp_hint')} value={form.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" maxLength={24} placeholder="077 123 4567" />
+          {/* The number exactly as guests will reach it, so a wrong country code shows before publishing. */}
+          {whatsapp ? (
+            <Txt variant="small" testID="site-whatsapp-as">
+              {t('cloud.site_whatsapp_as', { number: phoneDisplay(whatsapp) })}
+            </Txt>
+          ) : null}
           <Field testID="site-phone" label={t('cloud.site_phone')} value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" maxLength={24} />
+          {phone ? (
+            <Txt variant="small" testID="site-phone-as">
+              {t('cloud.site_phone_as', { number: phone })}
+            </Txt>
+          ) : null}
           <Field testID="site-email" label={t('cloud.site_email')} value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={120} />
           <Field
             testID="site-map"
@@ -416,7 +479,6 @@ export default function WebsiteScreen() {
             keyboardType="url"
             autoCapitalize="none"
             autoCorrect={false}
-            maxLength={400}
             placeholder="https://maps.app.goo.gl/…"
           />
           <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>

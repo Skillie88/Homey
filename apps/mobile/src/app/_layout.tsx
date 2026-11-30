@@ -12,7 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from '@/lib/app';
 import { getNewestAndRestart } from '@/lib/updates';
 import { demoHome } from '@/platform/demo';
-import { otaEnabled, siteUrl } from '@/platform/update';
+import { otaEnabled, reloadApp, siteUrl } from '@/platform/update';
 import { LockScreen } from '@/screens/Lock';
 import { Onboarding } from '@/screens/Onboarding';
 import { Banner, Btn, Txt } from '@/ui';
@@ -24,6 +24,7 @@ import { colors, fontFor, space } from '@/ui/theme';
  * The records were saved by a newer version of the app than the one running: on a phone that takes
  * updates over the air, get that version and restart into it (one tap; the records are not touched).
  * Without internet the owner is told so; with nothing newer for this phone, the download page.
+ * In the browser the newer version comes with the page itself: there the button reloads it.
  */
 function NewerVersionNeeded() {
   const { t } = useApp();
@@ -65,7 +66,12 @@ function Gate() {
         <Txt variant="title">{t('common.error_title')}</Txt>
         <Txt>{error}</Txt>
         {errorCode === 'database_newer_than_app' && Platform.OS !== 'web' ? <NewerVersionNeeded /> : null}
-        <Btn kind={errorCode === 'database_newer_than_app' && otaEnabled ? 'ghost' : 'primary'} label={t('common.try_again')} onPress={() => void refresh()} />
+        {errorCode === 'database_newer_than_app' && Platform.OS === 'web' ? (
+          // The browser has the newer version as soon as it loads the page again: opening the records once more would not.
+          <Btn testID="newer-refresh" label={t('today.update_refresh')} onPress={() => void reloadApp()} />
+        ) : (
+          <Btn kind={errorCode === 'database_newer_than_app' && otaEnabled ? 'ghost' : 'primary'} label={t('common.try_again')} onPress={() => void refresh()} />
+        )}
         {Platform.OS === 'web' ? <Btn kind="ghost" label={t('common.back_to_site')} testID="back-to-site" onPress={() => demoHome(lang)} /> : null}
       </View>
     );

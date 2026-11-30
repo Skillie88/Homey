@@ -67,6 +67,19 @@ export function demoLanguage(): Lang | null {
 }
 
 /**
+ * The language in the address (?lang=si), also after a reload: for a screen shown before the
+ * records could be opened (then there is no language chosen in the app to respect).
+ */
+export function pageLanguage(): Lang | null {
+  try {
+    const lang = new URLSearchParams(globalThis.location?.search ?? '').get('lang');
+    return LANGS.includes(lang as Lang) ? (lang as Lang) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The browser's language when the app speaks it (English, Sinhala or Tamil), else null: the first
  * of the visitor's languages, as the browser lists them, that is one of the three.
  */
