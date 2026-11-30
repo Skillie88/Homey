@@ -13,6 +13,7 @@
   "already_void": "This was already cancelled.",
   "already_reversed": "This was already reversed.",
   "already_credited": "These charges were already credited.",
+  "choose_lines": "Choose what was wrong on the receipt.",
   "use_credit_note": "This is on a receipt already given. Make a credit note instead.",
   "use_change_stay": "To change the nights, change the dates of the stay.",
   "use_add_ride": "Use \"Ride or tour\" for this item.",

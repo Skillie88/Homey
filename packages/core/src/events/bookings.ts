@@ -465,6 +465,18 @@ export function voidLineEntries(ctx: Ctx, lineId: string, reason: string): void 
   });
 }
 
+/** Ids of folio lines that appear on an issued receipt and have not been credited since. */
+export function receiptedLineIds(ctx: Ctx, bookingId: string): Set<string> {
+  const rows = ctx.db.all<{ kind: string; payload_json: string }>('SELECT kind, payload_json FROM receipts WHERE booking_id = ? ORDER BY number', [bookingId]);
+  const ids = new Set<string>();
+  for (const r of rows) {
+    const p = JSON.parse(r.payload_json) as { lineIds?: string[]; creditedLineIds?: string[] };
+    if (r.kind === 'receipt') for (const id of p.lineIds ?? []) ids.add(id);
+    else for (const id of p.creditedLineIds ?? []) ids.delete(id);
+  }
+  return ids;
+}
+
 function liveNightLines(ctx: Ctx, bookingId: string): Array<{ id: string }> {
   return ctx.db.all<{ id: string }>(
     `SELECT f.id FROM folio_lines f
@@ -554,7 +566,13 @@ export function changeStay(ctx: Ctx, bookingId: string, change: StayChange): voi
       ctx.db.update('bookings', bookingId, { ...patch, ...stamp(ctx) });
     } else {
       const reason = change.reason?.trim() || 'Stay changed';
-      for (const l of liveNightLines(ctx, bookingId)) voidLineEntries(ctx, l.id, reason);
+      const nights = liveNightLines(ctx, bookingId);
+      // After the guest has left, a night on a receipt already given is corrected by a credit note
+      // first, never just taken off. (In house the stay is still open: shortening or extending it is
+      // the normal way to change it.)
+      const given = b.status === 'checked_out' ? receiptedLineIds(ctx, bookingId) : new Set<string>();
+      if (nights.some((l) => given.has(l.id))) throw new DomainError('use_credit_note', 'These nights are on an issued receipt; issue a credit note first');
+      for (const l of nights) voidLineEntries(ctx, l.id, reason);
       next.stay_rev = b.stay_rev + 1;
       ctx.db.update('bookings', bookingId, { ...patch, stay_rev: next.stay_rev, ...stamp(ctx) });
       postNights(ctx, next);

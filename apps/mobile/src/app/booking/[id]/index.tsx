@@ -6,6 +6,7 @@ import {
   type Lang,
   type PayMethod,
   addDiscount,
+  bookingCorrection,
   cancelBooking,
   changeStay,
   checkIn,
@@ -32,7 +33,7 @@ import {
   voidPayment,
 } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
@@ -46,7 +47,8 @@ const METHODS: PayMethod[] = ['cash', 'card', 'bank'];
 type Panel = null | 'deposit' | 'refund' | 'stay' | 'usage';
 
 export default function FolioScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `refund` / `amount`: opened from a credit note to give the guest's credit back.
+  const { id, refund: refundCurrency, amount: refundAmount } = useLocalSearchParams<{ id: string; refund?: string; amount?: string }>();
   const { t, lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
@@ -62,6 +64,13 @@ export default function FolioScreen() {
   const [panel, setPanel] = useState<Panel>(null);
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<string>(BASE_CURRENCY);
+  // The bill may already be open under the credit note, so the request is taken when it arrives.
+  useEffect(() => {
+    if (!refundCurrency) return;
+    setPanel('refund');
+    setAmount(refundAmount ?? '');
+    setCurrency(refundCurrency);
+  }, [refundCurrency, refundAmount]);
   const [method, setMethod] = useState<PayMethod>('cash');
   const [moneyRates, setMoneyRates] = useState<Record<string, string>>(() => Object.fromEntries(['USD', 'EUR'].map((c) => [c, String(rateToDecimal(getRate(ctx, c) ?? 0) || '')])));
   const moneyRate = currency !== BASE_CURRENCY && Number(moneyRates[currency]) > 0 ? Math.round(Number(moneyRates[currency]) * 1_000_000) : undefined;
@@ -87,6 +96,18 @@ export default function FolioScreen() {
 
   const nightLines = folio.lines.filter((l) => l.kind === 'night' && !l.voided);
   const otherLines = folio.lines.filter((l) => l.kind !== 'night');
+  // Lines taken off by a credit note show its number instead of "Cancelled".
+  const creditedOn = new Map<string, string>();
+  for (const r of receipts) {
+    if (r.kind !== 'credit_note') continue;
+    const p = JSON.parse(r.payload_json) as { creditedLineIds?: string[] };
+    for (const lineId of p.creditedLineIds ?? []) creditedOn.set(lineId, formatReceiptNumber(r.series, r.number));
+  }
+  const creditedNights = folio.lines.filter((l) => l.kind === 'night' && l.voided && creditedOn.has(l.id));
+  // The newest document is a credit note: what was right goes back on the bill and a new receipt follows,
+  // also after the guest has left, so the owner is never stuck.
+  const correction = useQuery((c) => bookingCorrection(c, id), [id]);
+  const correctingLeft = !!correction && b.status === 'checked_out';
 
   const doCheckIn = async () => {
     // A stay that does not start today (or last night) is most likely the wrong booking: ask once.
@@ -237,6 +258,12 @@ export default function FolioScreen() {
         </Row>
       </Card>
 
+      {correctingLeft && canPay ? (
+        <View testID="correction">
+          <Banner text={t('booking.correcting', { number: correction?.originalNumber ?? correction?.number ?? '' })} />
+        </View>
+      ) : null}
+
       <Section title={t('booking.charges')}>
         <Card>
           {nightLines.length > 0 ? (
@@ -247,7 +274,18 @@ export default function FolioScreen() {
               right={nightLines[0].platformPaid ? null : money(nightLines.reduce((s, l) => s + l.gross_minor, 0), nightLines[0].currency)}
               rightSub={nightLines[0].platformPaid ? t('booking.paid_by_platform', { channel: b.channel_name }) : null}
             />
-          ) : b.status === 'confirmed' ? (
+          ) : null}
+          {creditedNights.length > 0 ? (
+            <ListItem
+              testID="credited-nights"
+              left="🛏"
+              title={t('booking.nights_line', { n: creditedNights.length })}
+              subtitle={t('booking.credited_on', { number: creditedOn.get(creditedNights[0].id) ?? '' })}
+              right={money(creditedNights.reduce((s, l) => s + l.gross_minor, 0), creditedNights[0].currency)}
+              tone="muted"
+            />
+          ) : null}
+          {nightLines.length > 0 || creditedNights.length > 0 ? null : b.status === 'confirmed' ? (
             <ListItem left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={`${money(b.rate_minor, b.currency)} ${t('common.per_night')}`} right={money(plannedNights, b.currency)} tone="ok" />
           ) : null}
           {otherLines.map((l) => (
@@ -257,7 +295,7 @@ export default function FolioScreen() {
                 testID={`line-${l.item_key ?? l.kind}`}
                 left={l.kind === 'discount' ? '🏷' : icon(l.icon ?? (l.kind === 'ride' ? 'car' : 'star'))}
                 title={`${l.qty_milli > 1000 ? `${l.qty_milli / 1000} × ` : ''}${lineName(l)}`}
-                subtitle={l.voided ? `${t('common.voided')}: ${l.void_reason ?? ''}` : l.service_date}
+                subtitle={l.voided ? (creditedOn.has(l.id) ? t('booking.credited_on', { number: creditedOn.get(l.id) ?? '' }) : `${t('common.voided')}: ${l.void_reason ?? ''}`) : l.service_date}
                 right={l.kind === 'ride' && l.gross_minor === 0 ? null : money(l.gross_minor, l.currency)}
                 rightSub={l.kind === 'ride' && l.gross_minor === 0 ? t('booking.not_on_bill') : null}
                 tone={l.voided ? 'muted' : undefined}
@@ -360,11 +398,12 @@ export default function FolioScreen() {
       {canPay ? (
         <Section title="·">
           <Row>
+            {correctingLeft ? <Btn small kind="secondary" testID="add-extra-btn" label={`+ ${t('booking.add_extra')}`} onPress={() => router.push(`/booking/${id}/extras`)} /> : null}
             {b.status === 'checked_in' ? <Btn small kind="secondary" testID="add-ride-btn" label={t('booking.add_ride')} onPress={() => router.push(`/booking/${id}/ride`)} /> : null}
             {b.status === 'checked_in' ? <Btn small kind="secondary" testID="discount-btn" label={t('booking.add_discount')} onPress={() => void discount()} /> : null}
             {b.status === 'confirmed' ? <Btn small kind="secondary" testID="deposit-btn" label={t('booking.take_deposit')} onPress={() => setPanel('deposit')} /> : null}
-            {live ? <Btn small kind="secondary" testID="stay-btn" label={t('booking.change_stay')} onPress={() => setPanel('stay')} /> : null}
-            {refundable ? <Btn small kind="secondary" label={t('booking.refund')} onPress={() => setPanel('refund')} /> : null}
+            {live || correctingLeft ? <Btn small kind="secondary" testID="stay-btn" label={t('booking.change_stay')} onPress={() => setPanel('stay')} /> : null}
+            {refundable ? <Btn small kind="secondary" testID="refund-btn" label={t('booking.refund')} onPress={() => setPanel('refund')} /> : null}
             {b.status === 'checked_in' && owed.length === 0 ? <Btn small kind="secondary" label={t('booking.check_out')} onPress={() => act(() => checkOut(ctx, id))} /> : null}
             {b.status !== 'confirmed' && folio.lines.some((l) => !l.voided) ? <Btn small kind="secondary" testID="receipt-btn" label={t('booking.issue_receipt')} onPress={makeReceipt} /> : null}
             {b.status === 'confirmed' ? <Btn small kind="ghost" label={t('booking.no_show')} onPress={() => void cancel(true)} /> : null}

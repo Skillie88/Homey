@@ -198,6 +198,16 @@ they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more �
   (`deposit_used_by_fee`), so the kept deposit is never a second fee on top.
 * Void of any charge (before receipt) or credit note (after receipt): the exact reverse of the original
   entry, dated the original date unless that period is locked, linked by `reverses_entry_id`, reason mandatory.
+* Credit note (`issueCreditNote`, tests: `credit-note.test.ts`): reverses only the lines the owner chose as
+  wrong on the stay's newest receipt (`creditableLines`); the rest of the stay stays in the books. Nothing is
+  chosen for the owner; "The whole receipt was wrong" is its own choice (all lines). Before confirming the
+  screen shows `previewCreditNote`: what comes off the bill and whether the guest then has credit, still owes,
+  or neither. Night 9 000 + breakfast 1 500 paid 10 500, breakfast credited → `Dr Breakfast 1 500 / Cr Guest
+  receivable 1 500`: credit 1 500 for the guest, earned 9 000. A line on a receipt already given is never just
+  voided (`use_credit_note`), also not by changing the dates of a stay that has left. While the stay's newest
+  document is a credit note (`bookingCorrection`, also for whole-receipt credit notes of earlier versions) the
+  bill of a stay that has left offers to add extras, change the stay (puts credited nights back) and make a new
+  receipt, next to giving the credit back.
 
 ### Other cash events
 * Bank deposit / change between drawers — `transferMoney`: `Dr Bank / Cr Cash` · `transfer`. From a

@@ -3,7 +3,7 @@ import { type Ctx, DomainError, audit } from '../db';
 import { type Bucket, type LineInput, cr, dr, post } from '../ledger';
 import { BASE_CURRENCY, RATE_ONE, assertMinor, mulDiv, toBase } from '../money';
 import { type ChargeKind, chargeCredits, loadPricing, priceCharge } from '../pricing';
-import { type BookingView, getBooking, settlementRates, voidLineEntries } from './bookings';
+import { type BookingView, getBooking, receiptedLineIds, settlementRates, voidLineEntries } from './bookings';
 import { issueStock, restoreStock } from './inventory';
 import { type ExtraItemRow, requireRate } from './setup';
 import type { Tender } from './payments';
@@ -328,18 +328,6 @@ export function addDiscount(ctx: Ctx, input: { bookingId: string; amountMinor: n
     audit(ctx, 'add_discount', 'folio_line', lineId, input);
     return lineId;
   });
-}
-
-/** Ids of folio lines that appear on an issued receipt and have not been credited since. */
-export function receiptedLineIds(ctx: Ctx, bookingId: string): Set<string> {
-  const rows = ctx.db.all<{ kind: string; payload_json: string }>('SELECT kind, payload_json FROM receipts WHERE booking_id = ? ORDER BY number', [bookingId]);
-  const ids = new Set<string>();
-  for (const r of rows) {
-    const p = JSON.parse(r.payload_json) as { lineIds?: string[]; creditedLineIds?: string[] };
-    if (r.kind === 'receipt') for (const id of p.lineIds ?? []) ids.add(id);
-    else for (const id of p.creditedLineIds ?? []) ids.delete(id);
-  }
-  return ids;
 }
 
 /**
