@@ -37,6 +37,7 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, promptText } from '@/ui/dialogs';
+import { RateFields } from '@/ui/RateFields';
 import { colors, icon } from '@/ui/theme';
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
@@ -61,6 +62,8 @@ export default function FolioScreen() {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<string>(BASE_CURRENCY);
   const [method, setMethod] = useState<PayMethod>('cash');
+  const [moneyRates, setMoneyRates] = useState<Record<string, string>>(() => Object.fromEntries(['USD', 'EUR'].map((c) => [c, String(rateToDecimal(getRate(ctx, c) ?? 0) || '')])));
+  const moneyRate = currency !== BASE_CURRENCY && Number(moneyRates[currency]) > 0 ? Math.round(Number(moneyRates[currency]) * 1_000_000) : undefined;
   const [newIn, setNewIn] = useState(b.check_in);
   const [newOut, setNewOut] = useState(b.check_out);
   const [newRate, setNewRate] = useState(String(b.rate_minor / 100));
@@ -140,10 +143,10 @@ export default function FolioScreen() {
     if (!minor) return;
     const m = currency === BASE_CURRENCY ? method : 'cash';
     const ok = act(() => {
-      if (panel === 'deposit') receiveDeposit(ctx, { bookingId: id, amountMinor: minor, currency, method: m });
+      if (panel === 'deposit') receiveDeposit(ctx, { bookingId: id, amountMinor: minor, currency, method: m, rateE6: moneyRate });
       else {
         const from = folio.deposits.some((d) => d.currency === currency) ? 'deposit' : 'credit';
-        refund(ctx, { bookingId: id, amountMinor: minor, currency, method: m, from, reason: t('booking.refund') });
+        refund(ctx, { bookingId: id, amountMinor: minor, currency, method: m, from, reason: t('booking.refund'), rateE6: moneyRate });
       }
       return true;
     });
@@ -299,8 +302,12 @@ export default function FolioScreen() {
         <Card>
           <Txt variant="h2">{t(panel === 'deposit' ? 'booking.take_deposit' : 'booking.refund')}</Txt>
           <MoneyField testID="money-amount" label={t('common.amount')} currency={currency} value={amount} onChangeText={setAmount} autoFocus />
-          <Chips value={currency} options={CURRENCIES} onChange={setCurrency} />
-          {currency === BASE_CURRENCY ? <Chips<PayMethod> value={method} options={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={setMethod} /> : null}
+          <Chips testID="money-currency" value={currency} options={CURRENCIES} onChange={setCurrency} />
+          {currency === BASE_CURRENCY ? (
+            <Chips<PayMethod> value={method} options={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={setMethod} />
+          ) : (
+            <RateFields currencies={[currency]} used={amount ? [currency] : []} rates={moneyRates} onChange={setMoneyRates} missing={amount && !moneyRate ? currency : undefined} />
+          )}
           <Row>
             <Btn kind="ghost" label={t('common.cancel')} onPress={() => setPanel(null)} style={{ flex: 1 }} />
             <Btn testID="money-save" label={t('common.save')} onPress={submitMoney} style={{ flex: 1 }} />
