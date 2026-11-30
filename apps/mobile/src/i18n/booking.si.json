@@ -25,6 +25,8 @@
   "total_stay": "රාත්‍රි {{n}} · {{amount}}",
   "check_in": "පැමිණීම සටහන් කරන්න",
   "check_in_rate": "{{currency}} සඳහා අද අනුපාතය",
+  "check_in_other_day": "මෙම නවාතැන {{from}} සිට {{to}} දක්වා ය. කෙසේ වෙතත් පැමිණීම සටහන් කරන්නද?",
+  "check_in_anyway": "කෙසේ වෙතත් සටහන් කරන්න",
   "check_out": "පිටවීම සටහන් කරන්න",
   "checkout_pay": "පිටවීම සහ ගෙවීම",
   "take_payment": "ගෙවීම ලබා ගන්න",

@@ -25,6 +25,8 @@
   "total_stay": "{{n}} nights · {{amount}}",
   "check_in": "Check in",
   "check_in_rate": "Today's rate for {{currency}}",
+  "check_in_other_day": "This stay is from {{from}} to {{to}}. Check in anyway?",
+  "check_in_anyway": "Check in anyway",
   "check_out": "Check out",
   "checkout_pay": "Check out and pay",
   "take_payment": "Take payment",

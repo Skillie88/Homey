@@ -485,6 +485,16 @@ export function settlementRates(ctx: Ctx, b: Pick<BookingRow, 'currency' | 'fx_r
 }
 
 /**
+ * Checking in on another day than the first night, or the morning after it (a late arrival), is
+ * most likely the wrong booking: a stay months ahead would be "staying now" and its nights booked.
+ * The screen asks once before it calls `checkIn`.
+ */
+export function checkInIsOffDay(ctx: Ctx, b: Pick<BookingRow, 'check_in'>): boolean {
+  const today = ctx.today();
+  return b.check_in !== today && addDays(b.check_in, 1) !== today;
+}
+
+/**
  * Check the guest in: posts every night of the stay (event 2), the commission per night (event 5)
  * and applies any deposit to the bill.
  */

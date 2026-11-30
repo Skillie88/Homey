@@ -9,6 +9,7 @@ import {
   cancelBooking,
   changeStay,
   checkIn,
+  checkInIsOffDay,
   checkOut,
   defaultExtraName,
   diffDays,
@@ -88,6 +89,8 @@ export default function FolioScreen() {
   const otherLines = folio.lines.filter((l) => l.kind !== 'night');
 
   const doCheckIn = async () => {
+    // A stay that does not start today (or last night) is most likely the wrong booking: ask once.
+    if (checkInIsOffDay(ctx, b) && !(await confirm(t('booking.check_in_other_day', { from: b.check_in, to: b.check_out }), { confirmLabel: t('booking.check_in_anyway') }))) return;
     let rateE6: number | undefined;
     if (b.currency !== BASE_CURRENCY) {
       const known = getRate(ctx, b.currency);
