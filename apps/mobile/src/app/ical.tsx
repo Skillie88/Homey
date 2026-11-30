@@ -1,13 +1,18 @@
 import {
+  EMPTY_FEED_MARK,
+  type GoneStay,
   type IcalBlockView,
   LONG_STAY_NIGHTS,
   type LicenceCheck,
   blockOffer,
   bookingFromBlock,
+  cancelBooking,
   diffDays,
   findOverlaps,
   isSyncEnabled,
+  keepGoneStay,
   listChannels,
+  listGoneStays,
   listIcalBlocks,
   listIcalFeeds,
   listRooms,
@@ -66,6 +71,7 @@ export default function IcalScreen() {
       plain: b.kind === 'stay' && diffDays(b.start_date, b.end_date) <= LONG_STAY_NIGHTS,
     })),
   );
+  const gone = useQuery((c) => listGoneStays(c));
   const syncOn = useQuery((c) => isSyncEnabled(c.db));
   const [roomId, setRoomId] = useState<string | null>(rooms.find((r) => r.id === params.room)?.id ?? rooms[0]?.id ?? null);
   const [channelId, setChannelId] = useState<string | null>(channels.find((c) => c.key === params.channel)?.id ?? channels[0]?.id ?? null);
@@ -218,10 +224,18 @@ export default function IcalScreen() {
     setBusy(true);
     try {
       const r = await pollIcalFeeds(ctx);
-      await notify(r.feeds > 0 && r.failed === r.feeds ? t('booking.ical_offline') : t('booking.ical_result', { feeds: r.feeds, added: r.added, failed: r.failed }));
+      const left = listGoneStays(ctx).length;
+      const result = r.feeds > 0 && r.failed === r.feeds ? t('booking.ical_offline') : t('booking.ical_result', { feeds: r.feeds, added: r.added, failed: r.failed });
+      await notify(left > 0 ? `${result}\n${t('booking.ical_gone_count', { n: left })}` : result);
     } finally {
       setBusy(false);
     }
+  };
+
+  /** The platform no longer shows this booking: the owner cancels it here, or keeps it. Never by itself. */
+  const cancelGone = async (g: GoneStay) => {
+    if (!(await confirm(`${g.guestName} · ${g.roomName} · ${g.checkIn} → ${g.checkOut}`, { title: t('booking.ical_gone_cancel_confirm'), confirmLabel: t('booking.cancel_booking'), danger: true }))) return;
+    act(() => cancelBooking(ctx, g.bookingId, { reason: t('booking.ical_gone_reason', { channel: g.channelName }) }));
   };
 
   const copyMine = async () => {
@@ -247,6 +261,17 @@ export default function IcalScreen() {
       <Info text={t('booking.ical_hint')} />
 
       {added > 0 ? <Banner tone="ok" text={t('booking.ical_added', { n: added })} action={t('common.tab_calendar')} onPress={() => router.push('/calendar')} /> : null}
+
+      {gone.map((g) => (
+        <Card key={g.bookingId} testID={`ical-gone-${g.checkIn}`} style={{ borderColor: colors.warn, borderWidth: 2 }}>
+          <Txt bold>{`${g.guestName} · ${g.roomName} · ${g.checkIn} → ${g.checkOut}`}</Txt>
+          <Txt>{t('booking.ical_gone', { channel: g.channelName })}</Txt>
+          <Row>
+            <Btn small kind="secondary" testID="ical-gone-cancel" label={t('booking.ical_gone_cancel')} onPress={() => void cancelGone(g)} style={{ flex: 1 }} />
+            <Btn small kind="ghost" testID="ical-gone-keep" label={t('booking.ical_gone_keep')} onPress={() => act(() => keepGoneStay(ctx, g.bookingId))} style={{ flex: 1 }} />
+          </Row>
+        </Card>
+      ))}
 
       {elsewhere.some((b) => b.kind !== 'closed') ? (
         <Section title={t('booking.ical_unknown')}>
@@ -282,7 +307,11 @@ export default function IcalScreen() {
             keyboardType="url"
             hint={feed ? (feed.last_fetched_at ? t('booking.ical_last', { when: feed.last_fetched_at.slice(0, 16).replace('T', ' ') }) : t('booking.ical_never')) : undefined}
           />
-          {feed?.last_error ? <Banner tone="danger" text={t('booking.ical_error', { message: feed.last_error })} /> : null}
+          {feed?.last_error?.startsWith(EMPTY_FEED_MARK) ? (
+            <Banner text={t('booking.ical_empty_kept', { channel: channel.name })} />
+          ) : feed?.last_error ? (
+            <Banner tone="danger" text={t('booking.ical_error', { message: feed.last_error })} />
+          ) : null}
           {drafts[key] !== undefined ? <Btn small label={t('common.save')} onPress={() => void save()} /> : null}
           {reading?.key === key && !feed?.last_error ? (
             <Txt bold testID="ical-found">

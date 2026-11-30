@@ -314,11 +314,38 @@ export function markIcalFeedError(ctx: Ctx, feedId: string, message: string): vo
 }
 
 /**
+ * `last_error` of a feed whose calendar came back without any coming nights while it had some
+ * before: `empty_since:<ISO time of the first such read>`. Until that is EMPTY_FEED_HOURS old the
+ * nights it showed are kept as they were.
+ */
+export const EMPTY_FEED_MARK = 'empty_since:';
+export const EMPTY_FEED_HOURS = 24;
+
+/**
  * Store the result of one poll. Ids are stable per (channel, uid), so two devices polling the same
  * feed write the same rows. Blocks that left the feed are archived, never deleted (sync-safe).
+ * A calendar that suddenly holds no coming nights at all is more likely a fault on the platform
+ * than every guest cancelling at once: its blocks stay until it has been empty for
+ * EMPTY_FEED_HOURS (`held`), so no booking is reported as gone by mistake.
  */
-export function saveIcalBlocks(ctx: Ctx, channelId: string, roomId: string, blocks: IcalBlock[]): { added: number; changed: number; removed: number } {
+export function saveIcalBlocks(ctx: Ctx, channelId: string, roomId: string, blocks: IcalBlock[]): { added: number; changed: number; removed: number; held?: boolean } {
   return ctx.db.tx(() => {
+    const today = ctx.today();
+    const feedId = stableId(ctx.propertyId, 'ical-feed', channelId, roomId);
+    const feed = ctx.db.get<{ last_error: string | null }>('SELECT last_error FROM ical_feeds WHERE id = ?', [feedId]);
+    const hadComing = ctx.db.scalar<number>(
+      'SELECT COUNT(*) FROM ical_blocks WHERE property_id = ? AND channel_id = ? AND room_id = ? AND archived = 0 AND end_date > ?',
+      [ctx.propertyId, channelId, roomId, today],
+      0,
+    );
+    if (hadComing > 0 && !blocks.some((b) => b.end > today)) {
+      const since = feed?.last_error?.startsWith(EMPTY_FEED_MARK) ? feed.last_error.slice(EMPTY_FEED_MARK.length) : null;
+      const hours = since ? (Date.parse(ctx.now()) - Date.parse(since)) / 3_600_000 : 0;
+      if (!(hours >= EMPTY_FEED_HOURS)) {
+        if (feed) ctx.db.update('ical_feeds', feedId, { last_error: `${EMPTY_FEED_MARK}${since ?? ctx.now()}`, last_fetched_at: ctx.now(), ...stamp(ctx) });
+        return { added: 0, changed: 0, removed: 0, held: true };
+      }
+    }
     const bookings = ctx.db.all<BookingSpan>('SELECT id, room_id, check_in, check_out, status FROM bookings WHERE property_id = ? AND room_id = ?', [ctx.propertyId, roomId]);
     const match = matchBlocks(blocks, bookings, roomId);
     const matchedBy = new Map(match.matched.map((m) => [m.block.uid, m.bookingId]));
@@ -349,11 +376,49 @@ export function saveIcalBlocks(ctx: Ctx, channelId: string, roomId: string, bloc
         stats.removed++;
       }
     }
-    const feedId = stableId(ctx.propertyId, 'ical-feed', channelId, roomId);
-    if (ctx.db.get('SELECT id FROM ical_feeds WHERE id = ?', [feedId])) {
-      ctx.db.update('ical_feeds', feedId, { last_fetched_at: ctx.now(), last_error: null, ...stamp(ctx) });
-    }
+    if (feed) ctx.db.update('ical_feeds', feedId, { last_fetched_at: ctx.now(), last_error: null, ...stamp(ctx) });
     return stats;
+  });
+}
+
+/** A booking from a platform that this platform's calendar no longer shows: cancelled there, or moved. */
+export interface GoneStay {
+  bookingId: string;
+  guestName: string;
+  roomName: string;
+  channelName: string;
+  checkIn: string;
+  checkOut: string;
+}
+
+/**
+ * Bookings of a platform whose nights were in that platform's calendar (a block matched them) and
+ * are not any more, while the booking is still to come here. Only a booking of that same platform
+ * counts: a direct booking that the platform merely shows as taken is not its to cancel. Listed
+ * until the owner cancels the booking or keeps it (`keepGoneStay`); never cancelled by itself.
+ */
+export function listGoneStays(ctx: Ctx): GoneStay[] {
+  return ctx.db.all<GoneStay>(
+    `SELECT DISTINCT k.id AS bookingId, g.name AS guestName, r.name AS roomName, c.name AS channelName, k.check_in AS checkIn, k.check_out AS checkOut
+       FROM ical_blocks b
+       JOIN bookings k ON k.id = b.matched_booking_id AND k.property_id = b.property_id
+       JOIN channels c ON c.id = b.channel_id
+       JOIN rooms r ON r.id = k.room_id
+       LEFT JOIN guests g ON g.id = k.guest_id
+      WHERE b.property_id = ? AND b.archived = 1 AND k.status = 'confirmed' AND k.channel_id = b.channel_id AND k.check_out > ?
+        AND EXISTS (SELECT 1 FROM ical_feeds f WHERE f.property_id = b.property_id AND f.channel_id = b.channel_id AND f.room_id = b.room_id AND f.archived = 0)
+        AND NOT EXISTS (SELECT 1 FROM ical_blocks x WHERE x.property_id = b.property_id AND x.archived = 0 AND x.matched_booking_id = k.id)
+      ORDER BY k.check_in`,
+    [ctx.propertyId, ctx.today()],
+  );
+}
+
+/** The owner keeps the booking although the platform's calendar no longer shows it: it is not listed again. */
+export function keepGoneStay(ctx: Ctx, bookingId: string): void {
+  ctx.db.tx(() => {
+    const rows = ctx.db.all<{ id: string }>('SELECT id FROM ical_blocks WHERE property_id = ? AND archived = 1 AND matched_booking_id = ?', [ctx.propertyId, bookingId]);
+    for (const r of rows) ctx.db.update('ical_blocks', r.id, { matched_booking_id: null, ...stamp(ctx) });
+    audit(ctx, 'keep_gone_stay', 'booking', bookingId, { blocks: rows.length });
   });
 }
 

@@ -189,6 +189,14 @@ platforms' calendars, is block 1 and needs no Cloud).
   else is "not said". Only a reservation of at most 28 nights (`LONG_STAY_NIGHTS`) becomes a booking
   without a question (`bookingFromBlock` refuses the others unless `deliberate`); every kind blocks
   the room on the calendar, in the double-booking warnings and in the feed the other platforms read.
+* **A platform booking that left its calendar** (`listGoneStays`). When a booking of a platform
+  was in that platform's calendar (a block matched it) and a later read no longer has it, while the
+  booking is still to come, Platform calendars shows it with **Cancel it here** and **Keep it**, and
+  Today says how many there are. Nothing is cancelled by itself; *Keep it* (`keepGoneStay`) stops the
+  notice for good, and the notice goes by itself when the platform shows the nights again. A direct
+  booking that a platform only showed as taken is not reported. A read that fails changes nothing; a
+  calendar that comes back without any coming nights while it had some keeps its nights for 24 hours
+  (`last_error` `empty_since:…`, "… sent an empty calendar") and only then counts as read.
 * **Link.** `<site>/ical/<token>.ics`. `ensure_calendar_link(p_property_id, p_room_id)` (migration
   `0007_calendar_links.sql`, owner or manager, room must have synced) returns the room's token and
   creates it on first use: 64 random hex characters, one per room, the same on every call. Table
