@@ -6,6 +6,11 @@ import { View } from 'react-native';
 import { useAction, useCan, useQuery, useT } from '@/lib/app';
 import { amountOf, Btn, Card, Chips, DateField, Divider, Empty, Field, Info, ListItem, money, MoneyField, Row, Screen, Section, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
+import { moneyRule } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+/** A room's price for one night is more than zero. */
+const NIGHT = (currency: string) => ({ ...moneyRule(currency, 'positive'), required: true });
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
 interface RoomDraft {
@@ -27,6 +32,7 @@ export default function RoomsSettings() {
   const t = useT();
   const owner = useCan('settings');
   const act = useAction();
+  const check = useNumberCheck();
   const ctx = useQuery((c) => c);
   const rooms = useQuery((c) => listRooms(c));
   const preferred = useQuery((c) => getPreferredCurrency(c.db));
@@ -39,6 +45,7 @@ export default function RoomsSettings() {
     if (!room) return;
     const rate = amountOf(room.rate, room.currency);
     if (!room.name.trim()) return void notify(t('errors.name_required'));
+    if (!check([room.rate, NIGHT(room.currency)])) return;
     if (rate === null || rate <= 0) return void notify(t('errors.invalid_amount'));
     const ok = act(() => {
       if (room.id) updateRoom(ctx, room.id, { name: room.name.trim(), base_rate_minor: rate, currency: room.currency });
@@ -58,6 +65,7 @@ export default function RoomsSettings() {
     if (!season) return;
     const rate = amountOf(season.rate, season.currency);
     if (!season.name.trim()) return void notify(t('errors.name_required'));
+    if (!check([season.rate, NIGHT(season.currency)])) return;
     if (rate === null || rate <= 0) return void notify(t('errors.invalid_amount'));
     const ok = act(() => {
       addSeasonalRate(ctx, { name: season.name.trim(), roomId: season.roomId === 'all' ? null : season.roomId, startDate: season.start, endDate: season.end, rateMinor: rate, currency: season.currency });
@@ -89,7 +97,7 @@ export default function RoomsSettings() {
               <Card testID="room-form">
                 <Txt bold>{room.id ? t('settings.room_edit') : t('settings.room_add')}</Txt>
                 <Field testID="room-name" label={t('settings.room_name')} value={room.name} onChangeText={(v) => setRoom({ ...room, name: v })} autoFocus />
-                <MoneyField testID="room-rate" label={t('settings.room_rate')} currency={room.currency} value={room.rate} onChangeText={(v) => setRoom({ ...room, rate: v })} />
+                <MoneyField testID="room-rate" label={t('settings.room_rate')} currency={room.currency} number={NIGHT(room.currency)} value={room.rate} onChangeText={(v) => setRoom({ ...room, rate: v })} />
                 <Chips value={room.currency} options={CURRENCIES} onChange={(v) => setRoom({ ...room, currency: v })} />
                 <Row>
                   <Btn kind="ghost" label={t('common.cancel')} onPress={() => setRoom(null)} style={{ flex: 1 }} />
@@ -129,7 +137,7 @@ export default function RoomsSettings() {
                   <DateField label={t('settings.season_to')} value={season.end} onChange={(v) => setSeason({ ...season, end: v })} />
                 </Row>
                 <Chips label={t('common.room')} value={season.roomId} options={[{ value: 'all', label: t('settings.season_all_rooms') }, ...rooms.map((r) => ({ value: r.id, label: r.name }))]} onChange={(v) => setSeason({ ...season, roomId: v })} />
-                <MoneyField testID="season-rate" label={t('settings.room_rate')} currency={season.currency} value={season.rate} onChangeText={(v) => setSeason({ ...season, rate: v })} />
+                <MoneyField testID="season-rate" label={t('settings.room_rate')} currency={season.currency} number={NIGHT(season.currency)} value={season.rate} onChangeText={(v) => setSeason({ ...season, rate: v })} />
                 <Chips value={season.currency} options={CURRENCIES} onChange={(v) => setSeason({ ...season, currency: v })} />
                 <Row>
                   <Btn kind="ghost" label={t('common.cancel')} onPress={() => setSeason(null)} style={{ flex: 1 }} />

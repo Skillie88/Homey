@@ -34,6 +34,8 @@ import { type SetupTodo, saveSetupTodo } from '@/lib/setupTodo';
 import { pickFileBytes } from '@/platform/files';
 import { Btn, Card, Chips, Field, Info, MoneyField, Row, Screen, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { type FieldRule, NUMBER_RULES, moneyRule, numberError, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 import { LangButton } from '@/ui/LangButton';
 import { colors, icon, space } from '@/ui/theme';
 
@@ -51,6 +53,15 @@ const PLATFORMS = ['booking_com', 'airbnb', 'agoda'].map((key) => {
   return { key, name: c.name, pct: String(c.commissionBps / 100) };
 });
 const FIXED = ['exp_wages', 'exp_rent', 'exp_internet', 'exp_licences'] as const;
+/** A room's price for a night is more than zero. */
+const NIGHT = (currency: string) => ({ ...moneyRule(currency, 'positive'), required: true });
+const RATE = { ...NUMBER_RULES.rate, required: true };
+/** A platform's commission: 0 to 50 %. */
+const PLATFORM_PCT = { ...NUMBER_RULES.percent, max: 5_000, required: true };
+/** "How many now?" counts pieces. */
+const PIECES = NUMBER_RULES.whole;
+/** The tax charged to guests: more than 0, at most 50 %. */
+const TAX = { ...NUMBER_RULES.percent, min: 'positive', max: 5_000, required: true } as const;
 const CURRENCY_CHOICES = [
   { value: 'LKR', label: 'LKR' },
   { value: 'USD', label: 'USD' },
@@ -83,6 +94,7 @@ function Choice({ on, label, onPress, testID }: { on: boolean; label: string; on
 export function Onboarding() {
   const { db, t, lang, refresh } = useApp();
   const insets = useSafeAreaInsets();
+  const check = useNumberCheck();
   // No language question: the app starts in the language of the phone or the browser (AppProvider),
   // and the button at the top of every step changes it with one tap.
   const [step, setStep] = useState<Step>(db && noticeAcknowledged(db) ? 'property' : 'notice');
@@ -135,21 +147,38 @@ export function Onboarding() {
   const index = wizard.indexOf(step);
   const last = index === wizard.length - 1;
   const roomName = (r: RoomDraft, i: number) => r.name.trim() || t('setup.room_default', { n: i + 1 });
-  const taxBps = Math.round(Number(tax.pct.trim().replace(',', '.')) * 100);
-  const taxValid = tax.pct.trim() !== '' && Number.isInteger(taxBps) && taxBps > 0 && taxBps <= 5000;
+  const taxBps = valueOf(tax.pct, TAX, 0);
   /** Why the tax answer cannot be used yet, or null. */
-  const taxProblem = () => (!tax.on ? null : !taxValid ? t('errors.invalid_rate') : tax.inclusive === null ? t('setup.tax_included_missing') : null);
+  const taxProblem = () => (!tax.on ? null : (numberError(t, tax.pct, TAX, true) ?? (tax.inclusive === null ? t('setup.tax_included_missing') : null)));
+  /** The numbers typed on a step, each with its rule; "Next" goes on only when every one is taken. */
+  const typedOn = (s: Step): Array<[string | undefined, FieldRule]> => {
+    if (s === 'rooms') return rooms.map((r) => [r.rate, NIGHT(r.currency)]);
+    if (s === 'rates') return ['USD', 'EUR'].map((c) => [rates[c], RATE]);
+    if (s === 'platforms') return ticked.map((p) => [platforms[p.key].pct, PLATFORM_PCT]);
+    if (s === 'extras')
+      return [
+        ...extras.filter((e) => e.on).flatMap((e): Array<[string, FieldRule]> => [[e.price, moneyRule()], [e.keepsStock ? e.stock : '', PIECES]]),
+        ...FIXED.map((key): [string | undefined, FieldRule] => [fixed[key], moneyRule()]),
+      ];
+    if (s === 'tax' && tax.on) return [[tax.pct, TAX]];
+    return [];
+  };
 
   /**
    * Set everything up. What the owner said yes to and has not done yet goes on the Today screen as
    * "Finish setting up"; with `calendarOf` the Platform calendars open right away on that platform.
    */
   const finish = (calendarOf?: string) => {
-    const stockMilli = (text: string): number | null => (text.trim() ? Math.round(Number(text.trim().replace(',', '.')) * 1000) : null);
-    if (extras.some((e) => e.on && e.keepsStock && stockMilli(e.stock) !== null && !(stockMilli(e.stock)! >= 0))) {
-      setStep('extras');
-      return void notify(t('errors.invalid_quantity'));
+    // Every step was checked on "Next"; this only catches a step that was skipped.
+    const unchecked = wizard.find((s) => typedOn(s).some(([text, rule]) => numberError(t, text, rule, true)));
+    if (unchecked) {
+      setStep(unchecked);
+      return void check(...typedOn(unchecked));
     }
+    const stockMilli = (text: string): number | null => {
+      const pieces = valueOf(text, PIECES);
+      return pieces === null ? null : pieces * 1000;
+    };
     const problem = taxProblem();
     if (problem) {
       setStep('tax');
@@ -186,8 +215,8 @@ export function Onboarding() {
         else if (present.rates) for (const c of ['USD', 'EUR']) setRate(ctx, c, rateFromDecimal(rates[c] || '1'));
         for (const p of PLATFORMS) {
           const choice = platforms[p.key];
-          const pct = Number(choice.pct);
-          updateChannel(ctx, stableId(ctx.propertyId, 'channel', p.key), { archived: choice.on ? 0 : 1, ...(pct >= 0 && pct <= 50 ? { default_commission_bps: Math.round(pct * 100) } : {}) });
+          const bps = choice.on ? valueOf(choice.pct, PLATFORM_PCT) : null;
+          updateChannel(ctx, stableId(ctx.propertyId, 'channel', p.key), { archived: choice.on ? 0 : 1, ...(bps !== null ? { default_commission_bps: bps } : {}) });
         }
       });
       // In the browser the visitor is signed in already: attach the new guesthouse to that account right away.
@@ -204,8 +233,7 @@ export function Onboarding() {
 
   const next = () => {
     if (step === 'property' && !name.trim()) return void notify(t('errors.name_required'));
-    if (step === 'rooms' && rooms.some((r) => !(Number(parseAmount(r.rate, r.currency)) > 0))) return void notify(t('errors.invalid_amount'));
-    if (step === 'rates' && ['USD', 'EUR'].some((c) => !(Number(rates[c]) > 0))) return void notify(t('errors.invalid_rate'));
+    if (!check(...typedOn(step))) return;
     const problem = step === 'tax' ? taxProblem() : null;
     if (problem) return void notify(problem);
     if (last) return finish();
@@ -408,7 +436,7 @@ export function Onboarding() {
             {rooms.map((r, i) => (
               <Card key={i}>
                 <Field label={t('setup.room_name')} placeholder={t('setup.room_default', { n: i + 1 })} value={r.name} onChangeText={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
-                <MoneyField testID={`room-rate-${i}`} label={t('setup.rate_per_night')} currency={r.currency} value={r.rate} onChangeText={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, rate: v } : x)))} />
+                <MoneyField testID={`room-rate-${i}`} label={t('setup.rate_per_night')} currency={r.currency} number={NIGHT(r.currency)} value={r.rate} onChangeText={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, rate: v } : x)))} />
                 <Chips value={r.currency} options={CURRENCY_CHOICES} onChange={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, currency: v, rate: v === 'LKR' ? '9000' : '30' } : x)))} />
                 {rooms.length > 1 ? <Btn small kind="ghost" label={t('common.remove')} onPress={() => setRooms(rooms.filter((_, j) => j !== i))} /> : null}
               </Card>
@@ -423,7 +451,7 @@ export function Onboarding() {
             <Info text={t('setup.rate_hint')} />
             <Row>
               {['USD', 'EUR'].map((c) => (
-                <Field key={c} testID={`setup-rate-${c}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c]} onChangeText={(v) => setRates({ ...rates, [c]: v })} />
+                <Field key={c} testID={`setup-rate-${c}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: c })} number={RATE} value={rates[c]} onChangeText={(v) => setRates({ ...rates, [c]: v })} />
               ))}
             </Row>
           </>
@@ -445,7 +473,7 @@ export function Onboarding() {
                       {p.name}
                     </Txt>
                   </Pressable>
-                  {choice.on ? <Field label={t('setup.commission_pct')} keyboardType="decimal-pad" selectTextOnFocus value={choice.pct} onChangeText={(v) => setPlatforms({ ...platforms, [p.key]: { ...choice, pct: v } })} /> : null}
+                  {choice.on ? <Field testID={`setup-pct-${p.key}`} label={t('setup.commission_pct')} number={PLATFORM_PCT} selectTextOnFocus value={choice.pct} onChangeText={(v) => setPlatforms({ ...platforms, [p.key]: { ...choice, pct: v } })} /> : null}
                 </Card>
               );
             })}
@@ -469,7 +497,7 @@ export function Onboarding() {
                   </Pressable>
                   {e.on ? (
                     <View style={{ width: 110 }}>
-                      <MoneyField label="" currency="" placeholder="LKR" value={e.price} onChangeText={(v) => setExtras(extras.map((x, j) => (j === i ? { ...x, price: v } : x)))} />
+                      <MoneyField testID={`setup-price-${e.key}`} label="" currency="" placeholder="LKR" value={e.price} onChangeText={(v) => setExtras(extras.map((x, j) => (j === i ? { ...x, price: v } : x)))} />
                     </View>
                   ) : null}
                 </View>
@@ -479,7 +507,7 @@ export function Onboarding() {
                       📦 {t('setup.stock_now')}
                     </Txt>
                     <View style={{ width: 110 }}>
-                      <Field testID={`setup-stock-${e.key}`} label="" keyboardType="number-pad" placeholder="—" value={e.stock} onChangeText={(v) => setExtras(extras.map((x, j) => (j === i ? { ...x, stock: v } : x)))} />
+                      <Field testID={`setup-stock-${e.key}`} label="" number={PIECES} placeholder="—" value={e.stock} onChangeText={(v) => setExtras(extras.map((x, j) => (j === i ? { ...x, stock: v } : x)))} />
                     </View>
                   </View>
                 ) : null}
@@ -491,7 +519,7 @@ export function Onboarding() {
             </Txt>
             <Info text={t('setup.fixed_hint')} />
             {FIXED.map((key) => (
-              <MoneyField key={key} label={t(`accounts.${key}`)} value={fixed[key] ?? ''} onChangeText={(v) => setFixed({ ...fixed, [key]: v })} placeholder="0" />
+              <MoneyField key={key} testID={`setup-fixed-${key}`} label={t(`accounts.${key}`)} value={fixed[key] ?? ''} onChangeText={(v) => setFixed({ ...fixed, [key]: v })} placeholder="0" />
             ))}
           </>
         ) : null}
@@ -505,7 +533,7 @@ export function Onboarding() {
             </Row>
             {tax.on ? (
               <Card>
-                <Field testID="tax-pct" label={t('setup.tax_pct')} keyboardType="decimal-pad" value={tax.pct} onChangeText={(v) => setTax({ ...tax, pct: v })} />
+                <Field testID="tax-pct" label={t('setup.tax_pct')} number={TAX} value={tax.pct} onChangeText={(v) => setTax({ ...tax, pct: v })} />
                 <Txt bold>{t('setup.tax_included')}</Txt>
                 <Row>
                   <Choice testID="tax-included-yes" on={tax.inclusive === true} label={t('common.yes')} onPress={() => setTax({ ...tax, inclusive: true })} />

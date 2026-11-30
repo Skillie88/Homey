@@ -6,6 +6,13 @@ import { Switch } from 'react-native';
 import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
 import { Banner, Btn, Card, Chips, Empty, Field, Info, Row, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { NUMBER_RULES, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+/** Service charge: 0 to 50 %. */
+const SERVICE = { ...NUMBER_RULES.percent, max: 5_000 };
+/** A tax: more than 0, at most 100 %. */
+const TAX = { ...NUMBER_RULES.percent, min: 'positive', required: true } as const;
 import { colors } from '@/ui/theme';
 
 type Applies = TaxRow['applies_to'];
@@ -47,6 +54,7 @@ export default function TaxesSettings() {
   const t = useT();
   const owner = useCan('settings');
   const act = useAction();
+  const check = useNumberCheck();
   const ctx = useCtx();
   const property = useQuery((c) => getProperty(c));
   const taxes = useQuery((c) => listTaxes(c));
@@ -64,9 +72,9 @@ export default function TaxesSettings() {
   const guestSwitch = setup.guestTax || opening;
 
   const saveService = () => {
-    const pct = Number(service || '0');
-    if (!Number.isFinite(pct) || pct < 0 || pct > 50) return void notify(t('errors.invalid_rate'));
-    if (act(() => (updateProperty(ctx, { service_charge_bps: Math.round(pct * 100) }), true))) void notify(t('common.saved'));
+    if (!check([service, SERVICE])) return;
+    const bps = valueOf(service, SERVICE, 0);
+    if (act(() => (updateProperty(ctx, { service_charge_bps: bps }), true))) void notify(t('common.saved'));
   };
 
   const switchGuestTax = (on: boolean) => {
@@ -80,9 +88,9 @@ export default function TaxesSettings() {
   };
 
   const saveGuestTax = () => {
-    const pct = Number(rate.replace(',', '.'));
-    if (!rate.trim() || !Number.isFinite(pct) || pct <= 0 || pct > 100) return void notify(t('errors.invalid_rate'));
-    const ok = act(() => (setGuestTax(ctx, { rateBps: Math.round(pct * 100), inclusive: placement === 'inside', name: t('settings.tax_default_name') }), true));
+    if (!check([rate, TAX])) return;
+    const rateBps = valueOf(rate, TAX, 0);
+    const ok = act(() => (setGuestTax(ctx, { rateBps, inclusive: placement === 'inside', name: t('settings.tax_default_name') }), true));
     if (ok) {
       setOpening(false);
       void notify(t('common.saved'));
@@ -91,11 +99,11 @@ export default function TaxesSettings() {
 
   const save = () => {
     if (!draft) return;
-    const pct = Number(draft.rate);
     if (!draft.name.trim()) return void notify(t('errors.name_required'));
-    if (!Number.isFinite(pct) || pct <= 0 || pct > 100) return void notify(t('errors.invalid_rate'));
+    if (!check([draft.rate, TAX])) return;
+    const rateBps = valueOf(draft.rate, TAX, 0);
     const ok = act(() => {
-      const fields = { name: draft.name.trim(), rate_bps: Math.round(pct * 100), applies_to: draft.applies, inclusive: draft.inclusive === 'yes' ? 1 : 0, on_service_charge: draft.onServiceCharge === 'yes' ? 1 : 0 };
+      const fields = { name: draft.name.trim(), rate_bps: rateBps, applies_to: draft.applies, inclusive: draft.inclusive === 'yes' ? 1 : 0, on_service_charge: draft.onServiceCharge === 'yes' ? 1 : 0 };
       // A new tax is saved switched off; the owner turns it on deliberately in the list.
       if (draft.id) updateTax(ctx, draft.id, fields);
       else addTax(ctx, { name: fields.name, rateBps: fields.rate_bps, appliesTo: fields.applies_to, inclusive: !!fields.inclusive, onServiceCharge: !!fields.on_service_charge, enabled: false });
@@ -124,7 +132,7 @@ export default function TaxesSettings() {
                   <Field
                     testID="tax-percent"
                     label={setup.enabledCount > 1 && setup.main ? t('settings.tax_percent_of', { name: setup.main.name }) : t('settings.tax_percent')}
-                    keyboardType="decimal-pad"
+                    number={TAX}
                     value={rate}
                     onChangeText={setRate}
                     placeholder="0"
@@ -155,7 +163,7 @@ export default function TaxesSettings() {
 
           <Section title={t('settings.service_charge')}>
             <Card>
-              <Field testID="service-charge" label={t('settings.service_charge_rate')} hint={t('settings.service_charge_hint')} keyboardType="decimal-pad" value={service} onChangeText={setService} />
+              <Field testID="service-charge" label={t('settings.service_charge_rate')} hint={t('settings.service_charge_hint')} number={SERVICE} value={service} onChangeText={setService} />
               <Btn testID="service-save" small kind="secondary" label={t('common.save')} onPress={saveService} />
             </Card>
           </Section>
@@ -187,7 +195,7 @@ export default function TaxesSettings() {
                 <Card testID="tax-form">
                   <Txt bold>{draft.id ? t('settings.tax_edit') : t('settings.tax_add')}</Txt>
                   <Field testID="tax-name" label={t('common.name')} placeholder={t('settings.tax_name_ph')} value={draft.name} onChangeText={(v) => set({ name: v })} />
-                  <Field testID="tax-rate" label={t('settings.tax_rate')} keyboardType="decimal-pad" value={draft.rate} onChangeText={(v) => set({ rate: v })} />
+                  <Field testID="tax-rate" label={t('settings.tax_rate')} number={TAX} value={draft.rate} onChangeText={(v) => set({ rate: v })} />
                   <Chips
                     label={t('settings.tax_applies')}
                     value={draft.applies}

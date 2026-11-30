@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput
 
 import { useT } from '@/lib/app';
 import { Btn, Txt } from '@/ui';
+import { type FieldRule, numberError } from '@/ui/numbers';
 import { colors, radius, space } from '@/ui/theme';
 
 /**
@@ -17,7 +18,8 @@ interface Dialog {
   initial?: string;
   confirmLabel?: string;
   danger?: boolean;
-  numeric?: boolean;
+  /** A number by this rule: OK is refused with the reason under the input until it can be taken. */
+  number?: FieldRule;
   secure?: boolean;
   resolve(value: string | boolean | null): void;
 }
@@ -37,7 +39,7 @@ export function confirm(message: string, opts: { title?: string; confirmLabel?: 
 /** Ask for a line of text (a reason, a passphrase). Resolves null when cancelled or left empty. */
 export function promptText(
   title: string,
-  opts: { message?: string; placeholder?: string; initial?: string; confirmLabel?: string; danger?: boolean; numeric?: boolean; secure?: boolean } = {},
+  opts: { message?: string; placeholder?: string; initial?: string; confirmLabel?: string; danger?: boolean; number?: FieldRule; secure?: boolean } = {},
 ): Promise<string | null> {
   return new Promise((resolve) => open({ kind: 'prompt', title, ...opts, resolve: (v) => resolve(typeof v === 'string' && v.trim() ? v.trim() : null) }));
 }
@@ -46,6 +48,7 @@ export function DialogHost() {
   const t = useT();
   const [stack, setStack] = useState<Dialog[]>([]);
   const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const current = stack[0];
 
   useEffect(() => {
@@ -56,7 +59,10 @@ export function DialogHost() {
     };
   }, []);
 
-  useEffect(() => setText(current?.initial ?? ''), [current]);
+  useEffect(() => {
+    setText(current?.initial ?? '');
+    setError(null);
+  }, [current]);
 
   if (!current) return null;
   const close = (value: string | boolean | null) => {
@@ -75,13 +81,21 @@ export function DialogHost() {
               testID="dialog-input"
               autoFocus
               value={text}
-              onChangeText={setText}
+              onChangeText={(v) => {
+                setText(v);
+                if (error && current.number) setError(numberError(t, v, current.number));
+              }}
               placeholder={current.placeholder}
               placeholderTextColor={colors.muted}
-              keyboardType={current.numeric ? 'number-pad' : 'default'}
+              keyboardType={current.number ? (current.number.decimals === 0 ? 'number-pad' : 'decimal-pad') : 'default'}
               secureTextEntry={current.secure}
-              style={styles.input}
+              style={[styles.input, error ? { borderColor: colors.danger } : null]}
             />
+          ) : null}
+          {error ? (
+            <Txt variant="small" color={colors.danger} testID="dialog-error" style={{ marginTop: 4 }}>
+              {error}
+            </Txt>
           ) : null}
           <View style={styles.actions}>
             {current.kind !== 'notify' ? <Btn kind="ghost" label={t('common.cancel')} onPress={() => close(null)} style={{ flex: 1 }} /> : null}
@@ -89,7 +103,11 @@ export function DialogHost() {
               testID="dialog-ok"
               kind={current.danger ? 'danger' : 'primary'}
               label={current.confirmLabel ?? t('common.ok')}
-              onPress={() => close(current.kind === 'prompt' ? text : true)}
+              onPress={() => {
+                const problem = current.kind === 'prompt' && current.number ? numberError(t, text, current.number) : null;
+                if (problem) setError(problem);
+                else close(current.kind === 'prompt' ? text : true);
+              }}
               style={{ flex: 1 }}
             />
           </View>

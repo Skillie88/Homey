@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
 import { amountOf, Btn, Card, Empty, Info, MoneyField, Screen, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { moneyRule } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 
 type Texts = Record<Utility, { fixed: string; unit: string }>;
 
@@ -15,6 +17,7 @@ export default function UtilitiesSettings() {
   const t = useT();
   const owner = useCan('settings');
   const act = useAction();
+  const check = useNumberCheck();
   const ctx = useCtx();
   const saved = useQuery((c) => utilityContracts(c));
   const [texts, setTexts] = useState<Texts>(() => ({
@@ -24,6 +27,7 @@ export default function UtilitiesSettings() {
   const set = (u: Utility, patch: Partial<Texts[Utility]>) => setTexts((x) => ({ ...x, [u]: { ...x[u], ...patch } }));
 
   const save = () => {
+    if (!check(...UTILITIES.flatMap((u) => [texts[u].fixed, texts[u].unit]).map((text): [string, ReturnType<typeof moneyRule>] => [text, moneyRule()]))) return;
     const parsed = UTILITIES.map((u) => {
       const fixed = texts[u].fixed.trim() ? amountOf(texts[u].fixed) : null;
       const unit = texts[u].unit.trim() ? amountOf(texts[u].unit) : null;

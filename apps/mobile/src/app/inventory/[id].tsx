@@ -1,14 +1,19 @@
-import { BASE_CURRENCY, type PayMethod, countStock, defaultExtraName, linkStock, listAllExtraItems, listInventory, purchaseStock, stockFigure, updateInventoryItem } from '@homey/core';
+import { BASE_CURRENCY, type PayMethod, countStock, defaultExtraName, linkStock, listAllExtraItems, listInventory, purchaseStock, scaledText, stockFigure, updateInventoryItem } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { amountOf, Banner, Btn, Card, Chips, Empty, Field, Info, ListItem, money, MoneyField, Row, Screen, Section, Stat } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
+import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 
 type How = PayMethod | 'later' | 'opening';
-const qtyText = (milli: number): string => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
-const toMilli = (text: string): number => Math.round(Number(text.replace(',', '.')) * 1000);
+const qtyText = (milli: number): string => scaledText(milli, 3);
+/** Stock in thousandths of its unit ("1,200" bottles, "2,5" kg). */
+const QTY = NUMBER_RULES.quantity;
+/** What is bought, or what one sale takes, is more than zero. */
+const SOME = { ...QTY, min: 'positive', required: true } as const;
 const NONE = 'none';
 
 export default function InventoryItemScreen() {
@@ -16,6 +21,7 @@ export default function InventoryItemScreen() {
   const { t, lang } = useApp();
   const ctx = useCtx();
   const run = useAction();
+  const check = useNumberCheck();
   const allowed = useCan('expenses');
   const item = useQuery((c) => listInventory(c).find((i) => i.id === id) ?? null, [id]);
   // Products that can take from stock: sold things, not rides or groups. Hidden ones keep their link.
@@ -34,7 +40,8 @@ export default function InventoryItemScreen() {
   const linked = extras.find((e) => e.inventory_item_id === item.id) ?? null;
 
   const buy = () => {
-    const qtyMilli = toMilli(qty);
+    if (!check([qty, SOME], [total, moneyRule()])) return;
+    const qtyMilli = valueOf(qty, SOME, 0);
     const totalCostMinor = amountOf(total || '0', BASE_CURRENCY);
     if (!(qtyMilli > 0)) return void notify(t('errors.invalid_quantity'));
     if (totalCostMinor === null || totalCostMinor < 0) return void notify(t('errors.invalid_amount'));
@@ -47,7 +54,8 @@ export default function InventoryItemScreen() {
   };
 
   const count = () => {
-    const countedMilli = toMilli(counted);
+    if (!check([counted, { ...QTY, required: true }])) return;
+    const countedMilli = valueOf(counted, QTY, 0);
     if (!(countedMilli >= 0) || counted.trim() === '') return void notify(t('errors.invalid_quantity'));
     const result = run(() => countStock(ctx, { itemId: item.id, countedMilli }));
     if (!result) return;
@@ -56,7 +64,8 @@ export default function InventoryItemScreen() {
   };
 
   const link = (extraId: string) => {
-    const stockQtyMilli = toMilli(perSale);
+    if (extraId !== NONE && !check([perSale, SOME])) return;
+    const stockQtyMilli = valueOf(perSale, SOME, 0);
     if (extraId !== NONE && !(stockQtyMilli > 0)) return void notify(t('errors.invalid_quantity'));
     run(() => {
       if (extraId !== NONE) linkStock(ctx, extraId, item.id, stockQtyMilli);
@@ -66,7 +75,8 @@ export default function InventoryItemScreen() {
 
   const saveLow = () => {
     if (low === null) return;
-    const lowMilli = toMilli(low || '0');
+    if (!check([low, QTY])) return;
+    const lowMilli = valueOf(low, QTY, 0);
     if (!(lowMilli >= 0)) return void notify(t('errors.invalid_quantity'));
     run(() => updateInventoryItem(ctx, item.id, { low_stock_milli: lowMilli }));
     setLow(null);
@@ -99,7 +109,7 @@ export default function InventoryItemScreen() {
       <Section title={t('money.buy_title')}>
         <Card>
           <Row>
-            <Field testID="buy-qty" style={{ flex: 1, minWidth: 110 }} label={`${t('money.buy_qty')} (${item.unit})`} keyboardType="decimal-pad" value={qty} onChangeText={setQty} placeholder="0" />
+            <Field testID="buy-qty" style={{ flex: 1, minWidth: 110 }} label={`${t('money.buy_qty')} (${item.unit})`} number={SOME} value={qty} onChangeText={setQty} placeholder="0" />
             <MoneyField testID="buy-total" style={{ flex: 1, minWidth: 140 }} label={t('money.buy_total')} value={total} onChangeText={setTotal} placeholder="0" />
           </Row>
           <Chips<How>
@@ -120,7 +130,7 @@ export default function InventoryItemScreen() {
 
       <Section title={t('money.count_title')}>
         <Card>
-          <Field testID="count-qty" label={`${t('money.count_qty')} (${item.unit})`} keyboardType="decimal-pad" value={counted} onChangeText={setCounted} placeholder={qtyText(item.qtyMilli)} />
+          <Field testID="count-qty" label={`${t('money.count_qty')} (${item.unit})`} number={QTY} value={counted} onChangeText={setCounted} placeholder={qtyText(item.qtyMilli)} />
           <Btn testID="count-save" kind="secondary" label={t('money.count_save')} onPress={count} />
         </Card>
       </Section>
@@ -137,7 +147,7 @@ export default function InventoryItemScreen() {
               onPress={() => router.push(`/settings/product?id=${linked.id}`)}
             />
           ) : null}
-          <Field testID="link-qty" label={`${t('money.link_qty')} (${item.unit})`} keyboardType="decimal-pad" value={linked ? qtyText(linked.stock_qty_milli) : perSale} onChangeText={setPerSale} editable={!linked} />
+          <Field testID="link-qty" label={`${t('money.link_qty')} (${item.unit})`} number={SOME} value={linked ? qtyText(linked.stock_qty_milli) : perSale} onChangeText={setPerSale} editable={!linked} />
           <Chips
             testID="link-extra"
             value={linked?.id ?? NONE}
@@ -149,7 +159,7 @@ export default function InventoryItemScreen() {
 
       <Section title={t('money.item_settings')}>
         <Card>
-          <Field testID="low-qty" label={`${t('money.low_at')} (${item.unit})`} keyboardType="decimal-pad" value={low ?? qtyText(item.low_stock_milli)} onChangeText={setLow} onBlur={saveLow} />
+          <Field testID="low-qty" label={`${t('money.low_at')} (${item.unit})`} number={QTY} value={low ?? qtyText(item.low_stock_milli)} onChangeText={setLow} onBlur={saveLow} />
           {low !== null ? <Btn small kind="secondary" label={t('common.save')} onPress={saveLow} /> : null}
           <Btn small kind="ghost" label={t('money.archive_item')} onPress={() => void archive()} />
         </Card>

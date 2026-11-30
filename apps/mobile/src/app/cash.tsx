@@ -29,6 +29,8 @@ import { useState } from 'react';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Empty, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 
 type Action = 'opening' | 'transfer' | 'drawing' | 'contribution' | 'count' | 'card' | 'tips' | 'service' | 'driver' | 'driver_in' | 'taxes';
 const ACTIONS: Action[] = ['opening', 'transfer', 'drawing', 'contribution', 'count', 'card', 'tips', 'service', 'driver', 'driver_in', 'taxes'];
@@ -44,6 +46,7 @@ export default function CashScreen() {
   const { t, lang } = useApp();
   const ctx = useCtx();
   const run = useAction();
+  const check = useNumberCheck();
   const isOwner = useCan('cash');
   const balances = useQuery((c) => moneyBalances(c));
   const dues = useQuery((c) => ({
@@ -126,6 +129,12 @@ export default function CashScreen() {
 
   const save = () => {
     if (!action) return;
+    const amountCurrency = action === 'transfer' || action === 'count' ? (from?.currency ?? BASE_CURRENCY) : action === 'drawing' || action === 'contribution' ? currency : BASE_CURRENCY;
+    const typed: Array<[string, ReturnType<typeof moneyRule>]> =
+      action === 'opening'
+        ? DRAWER_CURRENCIES.map((c) => [startCash[c] ?? '', moneyRule(c)])
+        : [[amount, moneyRule(amountCurrency)], [received, moneyRule(to?.currency)], [fee, moneyRule()], [foreign && (action === 'drawing' || action === 'contribution') ? rate : '', NUMBER_RULES.rate]];
+    if (!check(...typed)) return;
     if (action === 'opening') {
       const items = DRAWER_CURRENCIES.map((c) => ({ currency: c, amountMinor: amountOf(startCash[c] || '0', c) }));
       if (items.some((i) => i.amountMinor === null || i.amountMinor < 0) || !items.some((i) => (i.amountMinor ?? 0) > 0)) return void notify(t('errors.invalid_amount'));
@@ -158,7 +167,7 @@ export default function CashScreen() {
       return;
     }
     if (action === 'drawing' || action === 'contribution') {
-      if (foreign && !(Number(rate) > 0)) return void notify(t('errors.missing_rate', { currency }));
+      if (foreign && !valueOf(rate, NUMBER_RULES.rate)) return void notify(t('errors.missing_rate', { currency }));
       const input = { amountMinor, currency, method, rateE6: foreign ? rateFromDecimal(rate) : undefined, date, memo: memo.trim() || undefined };
       if (run(() => (action === 'drawing' ? ownerDrawing(ctx, input) : ownerContribution(ctx, input)))) finish();
       return;
@@ -251,7 +260,7 @@ export default function CashScreen() {
               <Txt variant="small">{t(action === 'drawing' ? 'money.drawing_hint' : 'money.contribution_hint')}</Txt>
               <MoneyField testID="cash-amount" label={t('common.amount')} currency={currency} value={amount} onChangeText={setAmount} placeholder="0" />
               <Chips testID="cash-currency" label={t('common.currency')} value={currency} onChange={pickCurrency} options={['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} />
-              {foreign ? <Field label={t('common.rate_for', { currency })} keyboardType="decimal-pad" value={rate} onChangeText={setRate} /> : null}
+              {foreign ? <Field testID="cash-rate" label={t('common.rate_for', { currency })} number={NUMBER_RULES.rate} value={rate} onChangeText={setRate} /> : null}
               {methodChips}
               <Field label={`${t('money.memo')} (${t('common.optional')})`} value={memo} onChangeText={setMemo} />
             </>

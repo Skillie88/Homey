@@ -1,5 +1,5 @@
-import { BASE_CURRENCY, addDays, formatAmount, isDate, parseAmount } from '@homey/core';
-import { type ReactNode, useState } from 'react';
+import { BASE_CURRENCY, addDays, formatAmount, isDate, moneyRule, parseAmount } from '@homey/core';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '@/lib/app';
+import { type FieldRule, numberError, onReveal } from '@/ui/numbers';
 import { colors, fontFor, radius, space } from '@/ui/theme';
 
 type Variant = 'title' | 'h2' | 'body' | 'small' | 'label' | 'big' | 'huge';
@@ -151,10 +152,20 @@ export interface FieldProps extends Omit<TextInputProps, 'style'> {
   error?: string | null;
   right?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /**
+   * The field takes a number by this rule (see `readNumber`). What cannot be taken is said under
+   * the field when the owner leaves it, and when a save is refused (`useNumberCheck`).
+   */
+  number?: FieldRule;
 }
 
-export function Field({ label, hint, error, right, style, ...input }: FieldProps) {
+export function Field({ label, hint, error, right, style, number, ...input }: FieldProps) {
+  const { t } = useApp();
   const [open, setOpen] = useState(false);
+  const [checked, setChecked] = useState<'left' | 'save' | null>(null);
+  const hasRule = !!number;
+  useEffect(() => (hasRule ? onReveal(() => setChecked('save')) : undefined), [hasRule]);
+  const shown = error ?? (number && checked ? numberError(t, input.value, number, checked === 'save') : null);
   return (
     <View style={[{ gap: 4 }, style]}>
       <View style={styles.labelRow}>
@@ -163,13 +174,22 @@ export function Field({ label, hint, error, right, style, ...input }: FieldProps
         </Txt>
         {hint ? <InfoDot open={open} onPress={() => setOpen(!open)} label={hint} /> : null}
       </View>
-      <View style={[styles.inputWrap, error ? { borderColor: colors.danger } : null]}>
-        <TextInput placeholderTextColor="#9AA5A2" {...input} style={styles.input} />
+      <View style={[styles.inputWrap, shown ? { borderColor: colors.danger } : null]}>
+        <TextInput
+          placeholderTextColor="#9AA5A2"
+          keyboardType={number ? (number.decimals === 0 ? 'number-pad' : 'decimal-pad') : undefined}
+          {...input}
+          onBlur={(e) => {
+            if (number) setChecked((c) => c ?? 'left');
+            input.onBlur?.(e);
+          }}
+          style={styles.input}
+        />
         {right}
       </View>
-      {error ? (
-        <Txt variant="small" color={colors.danger}>
-          {error}
+      {shown ? (
+        <Txt variant="small" color={colors.danger} testID={input.testID ? `${input.testID}-error` : undefined}>
+          {shown}
         </Txt>
       ) : hint && open ? (
         <Txt variant="small">{hint}</Txt>
@@ -178,12 +198,13 @@ export function Field({ label, hint, error, right, style, ...input }: FieldProps
   );
 }
 
-/** Amount typed as text, with the currency shown; parsing to minor units happens in `amountOf`. */
+/** Amount typed as text, with the currency shown; read by the money rule of that currency unless `number` says otherwise. */
 export function MoneyField({ currency = BASE_CURRENCY, ...rest }: FieldProps & { currency?: string }) {
   return (
     <Field
       keyboardType="decimal-pad"
       selectTextOnFocus
+      number={moneyRule(currency || BASE_CURRENCY)}
       right={
         <Txt bold color={colors.muted} style={{ paddingRight: space.md }}>
           {currency}

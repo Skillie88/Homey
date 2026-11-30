@@ -7,7 +7,8 @@ import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Divider, Field, Info, Line, Screen, Section, Txt, money } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 import { ProductMenu } from '@/ui/ProductMenu';
-import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, missingRateOf, paidOf, realTenders } from '@/ui/Tenders';
+import { FOREIGN, RATE_FIELD, type TenderDraft, Tenders, TipCard, amountText, missingRateOf, paidOf, paymentFields, ratesOnScreen, realTenders } from '@/ui/Tenders';
+import { useNumberCheck } from '@/ui/useNumbers';
 import { colors, icon, space } from '@/ui/theme';
 
 const qtyText = (milli: number) => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
@@ -18,6 +19,7 @@ export default function SaleDetailScreen() {
   const { t, lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
+  const check = useNumberCheck();
   const canChange = useCan('checkout');
   const sale = useQuery((c) => getSale(c, id), [id]);
   const [editing, setEditing] = useState(false);
@@ -38,14 +40,7 @@ export default function SaleDetailScreen() {
   const kept = lines.filter((l) => l.qtyMilli > 0);
   const key = JSON.stringify(kept);
   const newTotal = useQuery((c) => (kept.length ? priceBasket(c, kept.map((l) => ({ ...l, unitPriceMinor: sale.lines.find((x) => x.extraItemId === l.extraItemId)?.unitPriceMinor })), sale.date).totalBase : 0), [key, sale]);
-  const ratesE6 = useMemo(() => {
-    const out: Record<string, number> = { LKR: 1_000_000 };
-    for (const c of FOREIGN) {
-      const n = Number(rates[c]);
-      if (n > 0) out[c] = Math.round(n * 1_000_000);
-    }
-    return out;
-  }, [rates]);
+  const ratesE6 = useMemo(() => ratesOnScreen(rates), [rates]);
   const paid = paidOf(tenders, ratesE6);
   const short = newTotal - paid;
   const tip = paid > newTotal ? paid - newTotal : 0;
@@ -92,6 +87,7 @@ export default function SaleDetailScreen() {
   }, [picking, groupId]);
 
   const save = () => {
+    if (!check(...paymentFields(tenders, rates))) return;
     const rateMap = Object.fromEntries(foreignUsed.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]]));
     const next = act(() => correctSale(ctx, id, { lines: kept, tenders: realTenders(tenders), rates: rateMap }));
     if (next) router.replace(`/sale/${next}`);
@@ -185,7 +181,7 @@ export default function SaleDetailScreen() {
             remaining={short}
           />
           {foreignUsed.map((c) => (
-            <Field key={c} testID={`rate-${c}`} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
+            <Field key={c} testID={`rate-${c}`} label={t('common.rate_for', { currency: c })} number={RATE_FIELD} value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
           ))}
           {kept.length > 0 ? <TipCard tip={tip} /> : null}
         </Section>

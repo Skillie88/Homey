@@ -66,5 +66,14 @@
   "sale_short": "The money received is less than the total. A walk-in pays everything now.",
   "empty_basket": "Add at least one product.",
   "use_correct_sale": "Change this sale from the list of today's sales.",
-  "sale_not_found": "This sale was not found."
+  "sale_not_found": "This sale was not found.",
+  "number_empty": "Type a number here.",
+  "number_not_number": "This is not a number.",
+  "number_unclear": "Unclear number. Write it like 1,500.50.",
+  "number_whole": "Type a whole number here, like 3.",
+  "number_decimals": "At most {{n}} digits after the dot.",
+  "number_negative": "This cannot be less than zero.",
+  "number_zero": "This must be more than zero.",
+  "number_max": "This can be at most {{max}}.",
+  "number_currency": "Type this amount in {{currency}}."
 }

@@ -1,7 +1,8 @@
-import { BASE_CURRENCY, type CheckoutDraft, type PayMethod, type Tender, fromBase, toBase } from '@homey/core';
+import { BASE_CURRENCY, type CheckoutDraft, NUMBER_RULES, type PayMethod, RATE_SCALE, type Tender, fromBase, moneyRule, numberOf, toBase } from '@homey/core';
 
 import { useApp } from '@/lib/app';
 import { Btn, Card, Chips, Info, MoneyField, Row, Txt, amountOf, money } from '@/ui';
+import type { FieldRule } from '@/ui/numbers';
 
 export type TenderDraft = CheckoutDraft['tenders'][number];
 export const FOREIGN = ['USD', 'EUR'];
@@ -25,6 +26,31 @@ export function paidOf(tenders: TenderDraft[], ratesE6: Record<string, number>):
 export function realTenders(tenders: TenderDraft[]): Tender[] {
   return tenders.map((x) => ({ amountMinor: amountOf(x.amount || '0', x.currency) ?? 0, currency: x.currency, method: x.method })).filter((x) => x.amountMinor > 0);
 }
+
+/** The rule of an exchange-rate field ("300,50" is 300.50). */
+export const RATE_FIELD = NUMBER_RULES.rate;
+
+/** LKR for one unit as typed in a rate field, as a decimal number; NaN when it is not a rate. */
+export const typedRate = (text: string | undefined): number => {
+  const e6 = numberOf(text ?? '', RATE_FIELD);
+  return e6 === null ? NaN : e6 / RATE_SCALE;
+};
+
+/** LKR per unit, scaled by 1e6, of each rate typed on screen (LKR itself is 1). */
+export function ratesOnScreen(rates: Record<string, string>): Record<string, number> {
+  const out: Record<string, number> = { LKR: RATE_SCALE };
+  for (const c of FOREIGN) {
+    const e6 = numberOf(rates[c] ?? '', RATE_FIELD);
+    if (e6) out[c] = e6;
+  }
+  return out;
+}
+
+/** The typed amounts and rates of a payment screen, for `useNumberCheck`. */
+export const paymentFields = (tenders: TenderDraft[], rates: Record<string, string>): Array<[string | undefined, FieldRule]> => [
+  ...tenders.map((x): [string, FieldRule] => [x.amount, moneyRule(x.currency)]),
+  ...FOREIGN.map((c): [string | undefined, FieldRule] => [rates[c], RATE_FIELD]),
+];
 
 /** A foreign currency typed without a rate on screen, if any. */
 export function missingRateOf(tenders: TenderDraft[], ratesE6: Record<string, number>): string | undefined {

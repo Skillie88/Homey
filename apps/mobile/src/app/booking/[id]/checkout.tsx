@@ -25,7 +25,9 @@ import { View } from 'react-native';
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
-import { FOREIGN, type TenderDraft, Tenders, TipCard, emptyTender, paidOf, realTenders, tenderValue } from '@/ui/Tenders';
+import { FOREIGN, RATE_FIELD, type TenderDraft, Tenders, TipCard, emptyTender, paidOf, paymentFields, realTenders, tenderValue, typedRate } from '@/ui/Tenders';
+import { moneyRule } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 import { colors } from '@/ui/theme';
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
@@ -35,6 +37,7 @@ export default function CheckoutScreen() {
   const { t } = useApp();
   const ctx = useCtx();
   const act = useAction();
+  const check = useNumberCheck();
   const folio = useQuery((c) => getFolio(c, id), [id]);
   const b = folio.booking;
   const guestLang = useQuery((c) => c.db.scalar<Lang | null>('SELECT language FROM guests WHERE id = ?', [b.guest_id], null), [b.guest_id]);
@@ -71,7 +74,7 @@ export default function CheckoutScreen() {
   const ratesE6 = useMemo(() => {
     const out: Record<string, number> = { LKR: 1_000_000 };
     for (const c of FOREIGN) {
-      const n = Number(rates[c]);
+      const n = typedRate(rates[c]);
       if (n > 0) out[c] = Math.round(n * 1_000_000);
     }
     return out;
@@ -85,6 +88,7 @@ export default function CheckoutScreen() {
   const missingRate = [...folio.balances.map((x) => x.currency), ...tenders.filter((x) => x.amount).map((x) => x.currency)].find((c) => c !== BASE_CURRENCY && !ratesE6[c]);
 
   const submit = async () => {
+    if (!check(...paymentFields(tenders, rates), [discount, moneyRule(b.currency)], [tip, moneyRule(tipCurrency)])) return;
     const real = realTenders(tenders);
     if (remaining > 0 && !(await confirm(t('booking.confirm_short', { amount: money(remaining) }), { danger: true, confirmLabel: t('booking.confirm_payment') }))) return;
     const tipMinor = amountOf(tip || '0', tipCurrency) ?? 0;
@@ -146,7 +150,7 @@ export default function CheckoutScreen() {
       <Section title={t('booking.rates_today')}>
         <Row>
           {FOREIGN.map((c) => (
-            <Field key={c} testID={`rate-${c}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
+            <Field key={c} testID={`rate-${c}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: c })} number={RATE_FIELD} value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
           ))}
         </Row>
         {missingRate ? <Banner tone="danger" text={t('errors.missing_rate', { currency: missingRate })} /> : null}

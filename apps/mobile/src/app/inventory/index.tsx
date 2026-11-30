@@ -5,11 +5,14 @@ import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Btn, Card, Divider, Empty, Field, Info, ListItem, money, Screen, Section, Txt } from '@/ui';
+import { NUMBER_RULES, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 
 export default function InventoryScreen() {
   const { t } = useApp();
   const ctx = useCtx();
   const run = useAction();
+  const check = useNumberCheck();
   const allowed = useCan('expenses');
   const items = useQuery((c) => listInventory(c));
   const [adding, setAdding] = useState(false);
@@ -20,7 +23,8 @@ export default function InventoryScreen() {
   if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
 
   const add = () => {
-    const lowMilli = Math.round((Number(low.replace(',', '.')) || 0) * 1000);
+    if (!check([low, NUMBER_RULES.quantity])) return;
+    const lowMilli = valueOf(low, NUMBER_RULES.quantity, 0);
     const id = run(() => addInventoryItem(ctx, { name, unit: unit.trim() || t('money.unit_default'), lowStockMilli: lowMilli }));
     if (!id) return;
     setAdding(false);
@@ -38,7 +42,7 @@ export default function InventoryScreen() {
         <Card>
           <Field testID="stock-name" label={t('money.item_name')} value={name} onChangeText={setName} autoFocus />
           <Field testID="stock-unit" label={t('money.unit')} placeholder={t('money.unit_default')} value={unit} onChangeText={setUnit} />
-          <Field testID="stock-low" label={t('money.low_at')} keyboardType="decimal-pad" placeholder="0" value={low} onChangeText={setLow} />
+          <Field testID="stock-low" label={t('money.low_at')} number={NUMBER_RULES.quantity} placeholder="0" value={low} onChangeText={setLow} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Btn kind="ghost" label={t('common.cancel')} onPress={() => setAdding(false)} style={{ flex: 1 }} />
             <Btn testID="stock-save" label={t('common.save')} onPress={add} style={{ flex: 2 }} />

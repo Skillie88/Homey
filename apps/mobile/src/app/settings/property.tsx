@@ -5,11 +5,17 @@ import { useState } from 'react';
 import { useAction, useCan, useQuery, useT } from '@/lib/app';
 import { Btn, Card, Chips, Empty, Field, Info, Screen, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+/** Days the passport details are kept. */
+const DAYS = { decimals: 0, min: 'positive', max: 3650, required: true } as const;
 
 export default function PropertySettings() {
   const t = useT();
   const owner = useCan('settings');
   const act = useAction();
+  const check = useNumberCheck();
   const p = useQuery((ctx) => getProperty(ctx));
   const ctx = useQuery((c) => c);
   const [name, setName] = useState(p.name);
@@ -20,8 +26,9 @@ export default function PropertySettings() {
   const [preferred, setPreferred] = useState(() => getPreferredCurrency(ctx.db));
 
   const save = () => {
-    const days = Number(retention);
     if (!name.trim()) return void notify(t('errors.name_required'));
+    if (!check([retention, DAYS])) return;
+    const days = valueOf(retention, DAYS, 0);
     if (!Number.isInteger(days) || days < 1 || days > 3650) return void notify(t('settings.retention_invalid'));
     if (lock.trim() && !isDate(lock.trim())) return void notify(t('settings.lock_invalid'));
     const done = act(() => {
@@ -47,7 +54,7 @@ export default function PropertySettings() {
           <Info text={t('settings.receipt_language_hint')} />
           <Card>
             <Txt bold>{t('settings.passport_title')}</Txt>
-            <Field testID="property-retention" label={t('settings.passport_days')} hint={t('settings.passport_hint')} keyboardType="number-pad" value={retention} onChangeText={setRetention} />
+            <Field testID="property-retention" label={t('settings.passport_days')} hint={t('settings.passport_hint')} number={DAYS} value={retention} onChangeText={setRetention} />
           </Card>
           <Card>
             <Txt bold>{t('settings.lock_title')}</Txt>

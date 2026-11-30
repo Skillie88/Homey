@@ -1,4 +1,4 @@
-import { type ExtraItemRow, addExtra, defaultExtraName, getBooking } from '@homey/core';
+import { type ExtraItemRow, NUMBER_RULES, addExtra, defaultExtraName, getBooking, moneyRule, numberOf } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, Platform } from 'react-native';
@@ -7,6 +7,9 @@ import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Screen, Txt, amountOf } from '@/ui';
 import { promptText } from '@/ui/dialogs';
 import { ProductMenu } from '@/ui/ProductMenu';
+
+/** "How many?" on a long press: 1, 2, or 1.5 (kg, litres). */
+const QTY = { ...NUMBER_RULES.quantity, min: 'positive' } as const;
 
 /**
  * Staff add an extra in two taps: "Add extra" on the bill, then the product. A product in a group
@@ -43,10 +46,11 @@ export default function ExtrasGrid() {
 
   const custom = async (item: ExtraItemRow) => {
     if (item.kind === 'ride') return add(item);
-    const q = await promptText(nameOf(item), { message: t('booking.qty_prompt'), numeric: true, initial: '1' });
-    const qty = Number(q);
-    if (!q || !(qty > 0)) return;
-    const p = await promptText(t('booking.price_prompt'), { numeric: true, initial: String(item.price_minor / 100), message: item.currency });
+    const q = await promptText(nameOf(item), { message: t('booking.qty_prompt'), number: QTY, initial: '1' });
+    const qtyMilli = q ? numberOf(q, QTY) : null;
+    if (!qtyMilli) return;
+    const qty = qtyMilli / 1000;
+    const p = await promptText(t('booking.price_prompt'), { number: moneyRule(item.currency), initial: String(item.price_minor / 100), message: item.currency });
     const price = p ? amountOf(p, item.currency) : null;
     if (price == null) return;
     add(item, qty, price);

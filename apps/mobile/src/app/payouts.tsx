@@ -6,12 +6,17 @@ import { Pressable, View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { amountOf, Btn, Card, Chips, DateField, Divider, Empty, Info, Line, money, MoneyField, Row, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { moneyRule } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+const PAID = (currency?: string) => ({ ...moneyRule(currency, 'positive'), required: true });
 import { colors, space } from '@/ui/theme';
 
 export default function PayoutsScreen() {
   const { t } = useApp();
   const ctx = useCtx();
   const run = useAction();
+  const check = useNumberCheck();
   const isOwner = useCan('cash');
   const channels = useQuery((c) => listChannels(c).filter((ch) => ch.kind === 'ota'));
   const [channelId, setChannelId] = useState<string | null>(null);
@@ -44,6 +49,7 @@ export default function PayoutsScreen() {
   const savePayout = () => {
     if (!current) return;
     if (selected.length === 0) return void notify(t('errors.nothing_selected'));
+    if (!check([received, PAID()], [fee, moneyRule()])) return;
     const receivedMinor = amountOf(received, BASE_CURRENCY);
     if (!receivedMinor || receivedMinor <= 0) return void notify(t('errors.invalid_amount'));
     const feeMinor = amountOf(fee || '0', BASE_CURRENCY) ?? 0;
@@ -58,6 +64,7 @@ export default function PayoutsScreen() {
 
   const saveCommission = (currency: string, owedMinor: number) => {
     if (!current) return;
+    if (!check([invoice[currency] ?? String(owedMinor / 100), PAID(currency)], [paid[currency], PAID()])) return;
     const amountMinor = amountOf(invoice[currency] ?? String(owedMinor / 100), currency);
     const paidMinor = amountOf(paid[currency] ?? '', BASE_CURRENCY);
     if (!amountMinor || amountMinor <= 0 || !paidMinor || paidMinor <= 0) return void notify(t('errors.invalid_amount'));
@@ -120,7 +127,7 @@ export default function PayoutsScreen() {
 
       {items.length > 0 ? (
         <>
-          <MoneyField testID="payout-received" label={t('money.received_lkr')} value={received} onChangeText={setReceived} placeholder="0" />
+          <MoneyField testID="payout-received" label={t('money.received_lkr')} number={PAID()} value={received} onChangeText={setReceived} placeholder="0" />
           <MoneyField testID="payout-fee" label={`${t('money.fee_lkr')} (${t('common.optional')})`} value={fee} onChangeText={setFee} placeholder="0" />
           <Row>
             <DateField testID="payout-date" label={t('common.date')} value={date} onChange={setDate} />
@@ -135,8 +142,8 @@ export default function PayoutsScreen() {
         {commission.map((c) => (
           <Card key={c.currency}>
             <Line label={t('money.commission_owed', { channel: channels.find((ch) => ch.id === current)?.name ?? '' })} value={money(c.amount, c.currency)} bold />
-            <MoneyField testID={`commission-amount-${c.currency}`} label={t('money.commission_amount')} currency={c.currency} value={invoice[c.currency] ?? String(c.amount / 100)} onChangeText={(v) => setInvoice({ ...invoice, [c.currency]: v })} />
-            <MoneyField testID={`commission-paid-${c.currency}`} label={t('money.commission_paid')} value={paid[c.currency] ?? (c.currency === BASE_CURRENCY ? String(c.amount / 100) : '')} onChangeText={(v) => setPaid({ ...paid, [c.currency]: v })} placeholder="0" />
+            <MoneyField testID={`commission-amount-${c.currency}`} label={t('money.commission_amount')} currency={c.currency} number={PAID(c.currency)} value={invoice[c.currency] ?? String(c.amount / 100)} onChangeText={(v) => setInvoice({ ...invoice, [c.currency]: v })} />
+            <MoneyField testID={`commission-paid-${c.currency}`} label={t('money.commission_paid')} number={PAID()} value={paid[c.currency] ?? (c.currency === BASE_CURRENCY ? String(c.amount / 100) : '')} onChangeText={(v) => setPaid({ ...paid, [c.currency]: v })} placeholder="0" />
             <Btn testID={`commission-pay-${c.currency}`} kind="secondary" label={t('money.pay_commission')} onPress={() => saveCommission(c.currency, c.amount)} />
           </Card>
         ))}

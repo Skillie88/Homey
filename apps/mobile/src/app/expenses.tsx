@@ -6,6 +6,11 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { amountOf, Btn, Card, Chips, Divider, Empty, Info, ListItem, money, MoneyField, Row, Screen, Txt } from '@/ui';
 import { confirm, notify, promptText } from '@/ui/dialogs';
+import { moneyRule } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+/** What is confirmed or paid of a cost is more than zero. */
+const PAY = (currency: string) => ({ ...moneyRule(currency, 'positive'), required: true });
 import { colors, space } from '@/ui/theme';
 
 type Tab = 'drafts' | 'unpaid' | 'all';
@@ -17,6 +22,7 @@ export default function ExpensesScreen() {
   const { t, lang } = useApp();
   const ctx = useCtx();
   const run = useAction();
+  const check = useNumberCheck();
   const allowed = useCan('expenses');
   const all = useQuery((c) => listExpenses(c));
   const taxes = useQuery((c) => taxSetup(c));
@@ -60,6 +66,7 @@ export default function ExpensesScreen() {
       .join(' · ');
 
   const doConfirm = (e: ExpenseView) => {
+    if (!check([amount, PAY(e.currency)], [taxRate === null ? '' : tax, moneyRule(e.currency)])) return;
     const amountMinor = amountOf(amount, e.currency);
     if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
     const taxMinor = taxRate === null ? undefined : taxOf(e);
@@ -77,6 +84,7 @@ export default function ExpensesScreen() {
   };
 
   const doPay = (e: ExpenseView) => {
+    if (!check([amount, PAY(e.currency)])) return;
     const amountMinor = amountOf(amount, e.currency);
     if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
     const ok = run(() => payExpense(ctx, e.id, { method: method === 'later' ? 'cash' : method, amountMinor }));
@@ -84,6 +92,7 @@ export default function ExpensesScreen() {
   };
 
   const doTax = (e: ExpenseView) => {
+    if (!check([tax, moneyRule(e.currency)])) return;
     const taxMinor = taxOf(e);
     if (taxMinor === null) return void notify(t('errors.invalid_amount'));
     if (run(() => (changeExpenseTax(ctx, e.id, taxMinor), true))) void notify(t('common.saved'));
@@ -142,6 +151,7 @@ export default function ExpensesScreen() {
                         testID="draft-amount"
                         label={t('common.amount')}
                         currency={e.currency}
+                        number={PAY(e.currency)}
                         value={amount}
                         onChangeText={(v) => {
                           setAmount(v);
@@ -158,7 +168,7 @@ export default function ExpensesScreen() {
                   ) : null}
                   {e.status === 'posted' && e.open_minor > 0 ? (
                     <>
-                      <MoneyField testID="pay-amount" label={t('money.pay_amount')} currency={e.currency} value={amount} onChangeText={setAmount} />
+                      <MoneyField testID="pay-amount" label={t('money.pay_amount')} currency={e.currency} number={PAY(e.currency)} value={amount} onChangeText={setAmount} />
                       <Chips<Paid> testID="pay-method" label={t('common.method')} value={method} onChange={setMethod} options={methodOptions(e, false)} />
                       <Btn testID="pay-bill" label={t('money.pay')} onPress={() => doPay(e)} />
                     </>

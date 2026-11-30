@@ -7,8 +7,12 @@ import { Platform } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Btn, Card, Chips, DateField, Empty, Field, MoneyField, Row, Screen, Txt, amountOf } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 
 /** Accounts the app posts to by itself; not offered as a category to pick. */
+/** A cost is more than zero. */
+const COST = (currency: string) => ({ ...moneyRule(currency, 'positive'), required: true });
 const AUTOMATIC = ['exp_fx', 'exp_cash_short', 'exp_shrinkage', 'exp_commission'];
 type Paid = PayMethod | 'later';
 
@@ -16,6 +20,7 @@ export default function NewExpense() {
   const { t, lang } = useApp();
   const ctx = useCtx();
   const run = useAction();
+  const check = useNumberCheck();
   const allowed = useCan('expenses');
   const categories = useQuery((c) => accountsByType(c, 'expense').filter((a) => !AUTOMATIC.includes(a.key)));
   const taxes = useQuery((c) => taxSetup(c));
@@ -62,9 +67,10 @@ export default function NewExpense() {
 
   const save = () => {
     if (!accountId) return void notify(t('money.pick_category'));
+    if (!check([amount, COST(currency)], [taxRate === null ? '' : tax, moneyRule(currency)], [foreign ? rate : '', NUMBER_RULES.rate])) return;
     const amountMinor = amountOf(amount, currency);
     if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
-    if (foreign && !(Number(rate) > 0)) return void notify(t('errors.missing_rate', { currency }));
+    if (foreign && !valueOf(rate, NUMBER_RULES.rate)) return void notify(t('errors.missing_rate', { currency }));
     const taxMinor = taxRate === null ? undefined : tax.trim() ? amountOf(tax, currency) : 0;
     if (taxMinor === null) return void notify(t('errors.invalid_amount'));
     const id = run(() =>
@@ -96,12 +102,12 @@ export default function NewExpense() {
     <Screen footer={<Btn testID="save-cost" label={t('money.save_cost')} onPress={save} />}>
       <Stack.Screen options={{ title: t('money.cost_title') }} />
       <Chips testID="cost-category" label={t('money.category')} value={accountId} onChange={setAccountId} options={categories.map((a) => ({ value: a.id, label: accountName(a, lang) }))} />
-      <MoneyField testID="cost-amount" label={t('common.amount')} currency={currency} value={amount} onChangeText={setAmount} placeholder="0" />
+      <MoneyField testID="cost-amount" label={t('common.amount')} currency={currency} number={COST(currency)} value={amount} onChangeText={setAmount} placeholder="0" />
       {taxRate !== null ? (
         <MoneyField testID="cost-tax" label={`${t('money.cost_tax')} (${t('common.optional')})`} hint={t('money.cost_tax_hint')} currency={currency} value={tax} onChangeText={setTaxText} placeholder="0" />
       ) : null}
       <Chips testID="cost-currency" label={t('common.currency')} value={currency} onChange={pickCurrency} options={['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} />
-      {foreign ? <Field testID="cost-rate" label={t('money.rate_used', { currency })} keyboardType="decimal-pad" value={rate} onChangeText={setRate} /> : null}
+      {foreign ? <Field testID="cost-rate" label={t('money.rate_used', { currency })} number={NUMBER_RULES.rate} value={rate} onChangeText={setRate} /> : null}
       <Chips<Paid> testID="cost-paid" label={t('money.when_paid')} value={paid} onChange={setPaid} options={methods} />
       <Row>
         <DateField testID="cost-date" label={t('common.date')} value={date} onChange={setDate} />

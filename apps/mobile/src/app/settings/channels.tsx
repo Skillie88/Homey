@@ -6,6 +6,13 @@ import { View } from 'react-native';
 import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
 import { Btn, Card, Chips, Divider, Empty, Field, Info, ListItem, Row, Screen, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
+import { NUMBER_RULES, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+/** A platform's usual commission: 0 to 50 %. */
+const COMMISSION = { ...NUMBER_RULES.percent, max: 5_000 };
+/** Days until the platform pays out: 0 to 120. */
+const DELAY = { decimals: 0, max: 120 } as const;
 
 interface Draft {
   id: string | null;
@@ -22,6 +29,7 @@ export default function ChannelsSettings() {
   const t = useT();
   const owner = useCan('settings');
   const act = useAction();
+  const check = useNumberCheck();
   const ctx = useCtx();
   const channels = useQuery((c) => listChannels(c));
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -29,12 +37,10 @@ export default function ChannelsSettings() {
 
   const save = () => {
     if (!draft) return;
-    const pct = Number(draft.commission || '0');
-    const delay = Number(draft.delay || '0');
     if (!draft.name.trim()) return void notify(t('errors.name_required'));
-    if (!Number.isFinite(pct) || pct < 0 || pct > 50) return void notify(t('errors.invalid_rate'));
-    if (!Number.isInteger(delay) || delay < 0 || delay > 120) return void notify(t('settings.channel_delay_invalid'));
-    const bps = Math.round(pct * 100);
+    if (!check([draft.commission, COMMISSION], [draft.model === 'platform_collects' ? draft.delay : '', DELAY])) return;
+    const bps = valueOf(draft.commission, COMMISSION, 0);
+    const delay = valueOf(draft.delay, DELAY, 0);
     const model: PaymentModel = draft.kind === 'ota' ? draft.model : 'pay_at_property';
     const ok = act(() => {
       if (draft.id) updateChannel(ctx, draft.id, { name: draft.name.trim(), default_commission_bps: bps, default_payment_model: model, payout_delay_days: delay });
@@ -89,7 +95,7 @@ export default function ChannelsSettings() {
                   onChange={(v) => set({ kind: v })}
                 />
               ) : null}
-              <Field testID="channel-commission" label={t('settings.channel_commission')} hint={t('settings.channel_commission_hint')} keyboardType="decimal-pad" value={draft.commission} onChangeText={(v) => set({ commission: v })} />
+              <Field testID="channel-commission" label={t('settings.channel_commission')} hint={t('settings.channel_commission_hint')} number={COMMISSION} value={draft.commission} onChangeText={(v) => set({ commission: v })} />
               {draft.kind === 'ota' ? (
                 <>
                   <Chips
@@ -102,7 +108,7 @@ export default function ChannelsSettings() {
                     onChange={(v) => set({ model: v })}
                   />
                   <Txt variant="small">{t(`settings.channel_model_${draft.model}_hint`)}</Txt>
-                  {draft.model === 'platform_collects' ? <Field label={t('settings.channel_delay')} hint={t('settings.channel_delay_hint')} keyboardType="number-pad" value={draft.delay} onChangeText={(v) => set({ delay: v })} /> : null}
+                  {draft.model === 'platform_collects' ? <Field label={t('settings.channel_delay')} hint={t('settings.channel_delay_hint')} number={DELAY} value={draft.delay} onChangeText={(v) => set({ delay: v })} /> : null}
                 </>
               ) : null}
               <Row>

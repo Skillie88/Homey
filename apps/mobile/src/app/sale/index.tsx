@@ -7,7 +7,8 @@ import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Divider, Field, Info, Line, Row, Screen, Section, Txt, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
 import { ProductMenu } from '@/ui/ProductMenu';
-import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, emptyTender, missingRateOf, paidOf, realTenders } from '@/ui/Tenders';
+import { FOREIGN, RATE_FIELD, type TenderDraft, Tenders, TipCard, amountText, emptyTender, missingRateOf, paidOf, paymentFields, ratesOnScreen, realTenders } from '@/ui/Tenders';
+import { useNumberCheck } from '@/ui/useNumbers';
 import { colors, icon, space } from '@/ui/theme';
 
 type Basket = Record<string, number>;
@@ -20,6 +21,7 @@ export default function SaleScreen() {
   const { t, lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
+  const check = useNumberCheck();
   const [groupId, setGroupId] = useState<string | null>(null);
   const [basket, setBasket] = useState<Basket>({});
   const [step, setStep] = useState<'pick' | 'pay'>('pick');
@@ -36,14 +38,7 @@ export default function SaleScreen() {
   const total = priced.totalBase;
   const dirty = lines.length > 0;
 
-  const ratesE6 = useMemo(() => {
-    const out: Record<string, number> = { LKR: 1_000_000 };
-    for (const c of FOREIGN) {
-      const n = Number(rates[c]);
-      if (n > 0) out[c] = Math.round(n * 1_000_000);
-    }
-    return out;
-  }, [rates]);
+  const ratesE6 = useMemo(() => ratesOnScreen(rates), [rates]);
   const paid = paidOf(tenders, ratesE6);
   const short = total - paid;
   const tip = paid > total ? paid - total : 0;
@@ -77,6 +72,7 @@ export default function SaleScreen() {
   };
 
   const sell = () => {
+    if (!check(...paymentFields(tenders, rates))) return;
     const result = act(() =>
       sellBasket(ctx, { lines, tenders: realTenders(tenders), rates: Object.fromEntries(foreignUsed.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]])) }),
     );
@@ -122,7 +118,7 @@ export default function SaleScreen() {
         <Section title={t('booking.sale_received')}>
           <Tenders tenders={tenders} onChange={setTenders} ratesE6={ratesE6} remaining={short} />
           {foreignUsed.map((c) => (
-            <Field key={c} testID={`rate-${c}`} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
+            <Field key={c} testID={`rate-${c}`} label={t('common.rate_for', { currency: c })} number={RATE_FIELD} value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
           ))}
         </Section>
         <TipCard tip={tip} />

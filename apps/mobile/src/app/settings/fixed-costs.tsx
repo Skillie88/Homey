@@ -6,6 +6,12 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { amountOf, Btn, Card, Chips, Divider, Empty, Field, Info, Line, ListItem, money, MoneyField, Row, Screen, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
+import { moneyRule, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+const AMOUNT = { ...moneyRule('LKR', 'positive'), required: true };
+/** Day of the month: 1 to 28, so it is in every month. */
+const DAY = { decimals: 0, min: 'positive', max: 28 } as const;
 
 interface Draft {
   id: string | null;
@@ -19,6 +25,7 @@ export default function FixedCostsSettings() {
   const { t, lang } = useApp();
   const owner = useCan('settings');
   const act = useAction();
+  const check = useNumberCheck();
   const ctx = useCtx();
   const rows = useQuery((c) => listRecurringExpenses(c));
   const accounts = useQuery((c) => listAccounts(c).filter((a) => a.type === 'expense' && !['exp_commission', 'exp_cogs_food', 'exp_shrinkage', 'exp_fx', 'exp_cash_short'].includes(a.key)));
@@ -32,8 +39,9 @@ export default function FixedCostsSettings() {
 
   const save = () => {
     if (!draft) return;
+    if (!check([draft.amount, AMOUNT], [draft.day, DAY])) return;
     const amount = amountOf(draft.amount);
-    const day = Number(draft.day || '1');
+    const day = valueOf(draft.day, DAY, 1);
     if (!draft.accountId) return void notify(t('errors.invalid_category'));
     if (amount === null || amount <= 0) return void notify(t('errors.invalid_amount'));
     if (!Number.isInteger(day) || day < 1 || day > 28) return void notify(t('settings.fixed_day_invalid'));
@@ -89,8 +97,8 @@ export default function FixedCostsSettings() {
               <Txt bold>{draft.id ? t('settings.fixed_edit') : t('settings.fixed_add')}</Txt>
               <Chips label={t('settings.fixed_category')} value={draft.accountId} options={accounts.map((a) => ({ value: a.id, label: accountName(a, lang) }))} onChange={(v) => set({ accountId: v })} />
               <Field label={`${t('settings.fixed_name')} (${t('common.optional')})`} placeholder={nameOfAccount(draft.accountId)} value={draft.name} onChangeText={(v) => set({ name: v })} />
-              <MoneyField testID="fixed-amount" label={t('settings.fixed_amount')} value={draft.amount} onChangeText={(v) => set({ amount: v })} />
-              <Field label={t('settings.fixed_day')} hint={t('settings.fixed_day_hint')} keyboardType="number-pad" value={draft.day} onChangeText={(v) => set({ day: v })} />
+              <MoneyField testID="fixed-amount" label={t('settings.fixed_amount')} number={AMOUNT} value={draft.amount} onChangeText={(v) => set({ amount: v })} />
+              <Field label={t('settings.fixed_day')} hint={t('settings.fixed_day_hint')} number={DAY} value={draft.day} onChangeText={(v) => set({ day: v })} />
               <Row>
                 <Btn kind="ghost" label={t('common.cancel')} onPress={() => setDraft(null)} style={{ flex: 1 }} />
                 <Btn testID="fixed-save" label={t('common.save')} onPress={save} style={{ flex: 1 }} />

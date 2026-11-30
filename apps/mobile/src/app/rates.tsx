@@ -6,6 +6,8 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Btn, Card, Divider, Empty, Field, Info, Line, Row, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { NUMBER_RULES } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 
 const FOREIGN = ['USD', 'EUR'];
 const show = (rateE6: number) => rateToDecimal(rateE6).toFixed(2);
@@ -14,6 +16,7 @@ export default function RatesScreen() {
   const { t } = useApp();
   const ctx = useCtx();
   const run = useAction();
+  const check = useNumberCheck();
   const allowed = useCan('expenses');
   const current = useQuery((c) => Object.fromEntries(FOREIGN.map((cur) => [cur, getRate(c, cur)])) as Record<string, number | null>);
   const history = useQuery((c) =>
@@ -25,10 +28,10 @@ export default function RatesScreen() {
 
   const value = (cur: string) => typed[cur] ?? (current[cur] ? String(rateToDecimal(current[cur]!)) : '');
   const save = () => {
-    if (FOREIGN.some((cur) => value(cur) !== '' && !(Number(value(cur)) > 0))) return void notify(t('errors.invalid_rate'));
+    if (!check(...FOREIGN.map((cur): [string, typeof NUMBER_RULES.rate] => [value(cur), NUMBER_RULES.rate]))) return;
     const ok = run(() => {
       ctx.db.tx(() => {
-        for (const cur of FOREIGN) if (value(cur) !== '') setRate(ctx, cur, rateFromDecimal(value(cur)));
+        for (const cur of FOREIGN) if (value(cur).trim() !== '') setRate(ctx, cur, rateFromDecimal(value(cur)));
       });
       return true;
     });
@@ -44,7 +47,7 @@ export default function RatesScreen() {
       <Info text={t('money.rates_hint')} />
       <Row>
         {FOREIGN.map((cur) => (
-          <Field key={cur} testID={`rate-${cur}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: cur })} keyboardType="decimal-pad" selectTextOnFocus value={value(cur)} onChangeText={(v) => setTyped({ ...typed, [cur]: v })} />
+          <Field key={cur} testID={`rate-${cur}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: cur })} number={NUMBER_RULES.rate} selectTextOnFocus value={value(cur)} onChangeText={(v) => setTyped({ ...typed, [cur]: v })} />
         ))}
       </Row>
       <Section title={t('money.history')}>

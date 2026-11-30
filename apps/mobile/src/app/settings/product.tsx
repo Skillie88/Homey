@@ -20,6 +20,11 @@ import { Pressable, View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { amountOf, Btn, Card, Chips, Divider, Empty, Field, Info, ListItem, money, MoneyField, Row, Screen, Section, SwitchRow, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
+import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+/** New stock is counted in pieces: a whole number. */
+const PIECES = NUMBER_RULES.whole;
 import { ICONS, colors, icon, space } from '@/ui/theme';
 
 const amountText = (minor: number) => (minor ? String(minor / 100) : '');
@@ -52,6 +57,7 @@ export default function ProductScreen() {
   const { t, lang } = useApp();
   const owner = useCan('settings');
   const act = useAction();
+  const check = useNumberCheck();
   const ctx = useCtx();
   const all = useQuery((c) => listAllExtraItems(c));
   const stock = useQuery((c) => listInventory(c));
@@ -105,11 +111,13 @@ export default function ProductScreen() {
   const title = isGroup ? (item ? t('settings.group_edit') : t('settings.group_add')) : item ? t('settings.extra_edit') : t('settings.extra_add');
 
   const save = () => {
+    if (!draft.name.trim()) return void notify(t('errors.name_required'));
+    const wantsStock = !isGroup && keepStock && !linked && draft.stockChoice === NEW;
+    if (!isGroup && !check([draft.price, moneyRule()], [draft.kind === 'ride' ? draft.commission : '', moneyRule()], [draft.kind === 'ride' ? '' : draft.estCost, moneyRule()], [wantsStock ? draft.stockNow : '', PIECES])) return;
     const price = amountOf(draft.price || '0') ?? -1;
     const commission = amountOf(draft.commission || '0') ?? -1;
     const estCost = amountOf(draft.estCost || '0') ?? -1;
-    const stockNow = Math.round(Number((draft.stockNow.trim() || '0').replace(',', '.')) * 1000);
-    if (!draft.name.trim()) return void notify(t('errors.name_required'));
+    const stockNow = valueOf(draft.stockNow, PIECES, 0) * 1000;
     if (price < 0 || commission < 0 || estCost < 0) return void notify(t('errors.invalid_amount'));
     const wantsNewStock = keepStock && !linked && draft.stockChoice === NEW;
     if (wantsNewStock && !(stockNow >= 0)) return void notify(t('errors.invalid_quantity'));
@@ -268,7 +276,7 @@ export default function ProductScreen() {
                 />
               ) : null}
               {draft.stockChoice === NEW ? (
-                <Field testID="stock-now" label={t('settings.stock_now')} keyboardType="decimal-pad" value={draft.stockNow} onChangeText={(v) => set({ stockNow: v })} placeholder="0" />
+                <Field testID="stock-now" label={t('settings.stock_now')} number={PIECES} value={draft.stockNow} onChangeText={(v) => set({ stockNow: v })} placeholder="0" />
               ) : null}
             </>
           ) : null}

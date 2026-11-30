@@ -28,6 +28,10 @@ import { resolveImportDraft } from '@/lib/cloud';
 import { cloudConfig } from '@/lib/cloudSession';
 import { Banner, Btn, Card, Chips, DateField, Field, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
+import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
+
+const ADULTS = { decimals: 0, min: 'positive', required: true } as const;
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
 
@@ -35,6 +39,7 @@ export default function NewBooking() {
   const t = useT();
   const ctx = useCtx();
   const act = useAction();
+  const check = useNumberCheck();
   const params = useLocalSearchParams<{
     room?: string;
     date?: string;
@@ -129,6 +134,8 @@ export default function NewBooking() {
   };
 
   const save = async () => {
+    const rateRule = { ...moneyRule(currency), required: true };
+    if (!check([rate, rateRule], [adults, ADULTS], [isOta ? commission : '', NUMBER_RULES.percent], [deposit, moneyRule(depositCurrency)])) return;
     if (overlaps.length > 0 && !(await confirm(t('booking.overlap_confirm'), { danger: true }))) return;
     const id = act(() =>
       ctx.db.tx(() => {
@@ -142,8 +149,8 @@ export default function NewBooking() {
           checkOut,
           rateMinor,
           currency,
-          adults: Number(adults) || 1,
-          commissionBps: isOta ? Math.round((Number(commission) || 0) * 100) : 0,
+          adults: valueOf(adults, ADULTS, 1),
+          commissionBps: isOta ? valueOf(commission, NUMBER_RULES.percent, 0) : 0,
           paymentModel: isOta ? model : 'pay_at_property',
           notes: notes.trim() || null,
         });
@@ -212,13 +219,14 @@ export default function NewBooking() {
             style={{ flex: 2, minWidth: 160 }}
             label={t('booking.rate')}
             currency={currency}
+            number={{ ...moneyRule(currency), required: true }}
             value={rate}
             onChangeText={(v) => {
               setRate(v);
               setRateTouched(true);
             }}
           />
-          <Field style={{ flex: 1, minWidth: 80 }} label={t('booking.adults')} value={adults} onChangeText={setAdults} keyboardType="number-pad" />
+          <Field testID="adults" style={{ flex: 1, minWidth: 80 }} label={t('booking.adults')} value={adults} onChangeText={setAdults} number={ADULTS} />
         </Row>
         <Chips value={currency} options={CURRENCIES} onChange={(v) => { setCurrency(v); setRateTouched(true); }} />
         {nights > 0 ? <Txt bold>{t('booking.total_stay', { n: nights, amount: money(total, currency) })}</Txt> : null}
@@ -230,7 +238,7 @@ export default function NewBooking() {
           <>
             <Row>
               <Field style={{ flex: 2, minWidth: 160 }} label={t('booking.ref')} value={ref} onChangeText={setRef} />
-              <Field testID="commission" style={{ flex: 1, minWidth: 100 }} label={t('booking.commission_pct')} value={commission} onChangeText={setCommission} keyboardType="decimal-pad" />
+              <Field testID="commission" style={{ flex: 1, minWidth: 100 }} label={t('booking.commission_pct')} value={commission} onChangeText={setCommission} number={NUMBER_RULES.percent} />
             </Row>
             <Chips<PaymentModel>
               testID="model"

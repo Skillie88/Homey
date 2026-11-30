@@ -36,6 +36,8 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, promptText } from '@/ui/dialogs';
+import { NUMBER_RULES, moneyRule } from '@/ui/numbers';
+import { useNumberCheck } from '@/ui/useNumbers';
 import { colors, icon } from '@/ui/theme';
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
@@ -47,6 +49,7 @@ export default function FolioScreen() {
   const { t, lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
+  const check = useNumberCheck();
   const canPay = useCan('checkout');
   const folio = useQuery((c) => getFolio(c, id), [id]);
   const receipts = useQuery((c) => listReceipts(c, { bookingId: id }), [id]);
@@ -86,7 +89,7 @@ export default function FolioScreen() {
     let rateE6: number | undefined;
     if (b.currency !== BASE_CURRENCY) {
       const known = getRate(ctx, b.currency);
-      const typed = await promptText(t('booking.check_in_rate', { currency: b.currency }), { initial: known ? String(rateToDecimal(known)) : '', numeric: true, confirmLabel: t('booking.check_in') });
+      const typed = await promptText(t('booking.check_in_rate', { currency: b.currency }), { initial: known ? String(rateToDecimal(known)) : '', number: NUMBER_RULES.rate, confirmLabel: t('booking.check_in') });
       if (!typed) return;
       const parsed = act(() => rateFromDecimal(typed));
       if (!parsed) return;
@@ -109,7 +112,7 @@ export default function FolioScreen() {
   };
 
   const discount = async () => {
-    const typed = await promptText(t('booking.discount_amount'), { numeric: true, message: b.currency });
+    const typed = await promptText(t('booking.discount_amount'), { number: moneyRule(b.currency, 'positive'), message: b.currency });
     const minor = typed ? amountOf(typed, b.currency) : null;
     if (!minor) return;
     const reason = await promptText(t('booking.discount_reason'));
@@ -121,12 +124,12 @@ export default function FolioScreen() {
     if (!reason) return;
     let feeMinor: number | undefined;
     if (noShow) {
-      const fee = await promptText(t('booking.no_show_fee'), { numeric: true, message: b.currency, initial: '0' });
+      const fee = await promptText(t('booking.no_show_fee'), { number: moneyRule(b.currency), message: b.currency, initial: '0' });
       feeMinor = fee ? (amountOf(fee, b.currency) ?? 0) : 0;
     }
     const keepDeposit: Array<{ currency: string; amountMinor: number }> = [];
     for (const d of folio.deposits) {
-      const keep = await promptText(t('booking.keep_deposit'), { numeric: true, message: `${t('booking.deposit_held')}: ${money(d.amount, d.currency)}`, initial: '0' });
+      const keep = await promptText(t('booking.keep_deposit'), { number: moneyRule(d.currency), message: `${t('booking.deposit_held')}: ${money(d.amount, d.currency)}`, initial: '0' });
       const minor = keep ? (amountOf(keep, d.currency) ?? 0) : 0;
       if (minor > 0) keepDeposit.push({ currency: d.currency, amountMinor: minor });
     }
@@ -134,6 +137,7 @@ export default function FolioScreen() {
   };
 
   const submitMoney = () => {
+    if (!check([amount, { ...moneyRule(currency, 'positive'), required: true }])) return;
     const minor = amountOf(amount, currency);
     if (!minor) return;
     const m = currency === BASE_CURRENCY ? method : 'cash';
@@ -152,6 +156,7 @@ export default function FolioScreen() {
   };
 
   const submitStay = async () => {
+    if (!check([newRate, { ...moneyRule(b.currency), required: true }])) return;
     const rateMinor = amountOf(newRate, b.currency);
     if (rateMinor == null) return;
     const reason = b.status === 'confirmed' ? 'edit' : await promptText(t('booking.change_reason'));
@@ -166,6 +171,7 @@ export default function FolioScreen() {
   };
 
   const submitUsage = () => {
+    if (!check([elecUsed, NUMBER_RULES.quantity], [waterUsed, NUMBER_RULES.quantity])) return;
     const ok = act(() => {
       setStayUsage(ctx, id, { electricityMilli: unitsFromText(elecUsed), waterMilli: unitsFromText(waterUsed) });
       return true;
@@ -296,7 +302,7 @@ export default function FolioScreen() {
       {panel === 'deposit' || panel === 'refund' ? (
         <Card>
           <Txt variant="h2">{t(panel === 'deposit' ? 'booking.take_deposit' : 'booking.refund')}</Txt>
-          <MoneyField testID="money-amount" label={t('common.amount')} currency={currency} value={amount} onChangeText={setAmount} autoFocus />
+          <MoneyField testID="money-amount" label={t('common.amount')} currency={currency} number={moneyRule(currency, 'positive')} value={amount} onChangeText={setAmount} autoFocus />
           <Chips value={currency} options={CURRENCIES} onChange={setCurrency} />
           {currency === BASE_CURRENCY ? <Chips<PayMethod> value={method} options={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={setMethod} /> : null}
           <Row>
@@ -313,7 +319,7 @@ export default function FolioScreen() {
             <DateField label={t('booking.arrival')} value={newIn} onChange={setNewIn} />
             <DateField testID="stay-out" label={t('booking.leaving')} value={newOut} onChange={setNewOut} />
           </Row>
-          <MoneyField label={t('booking.rate')} currency={b.currency} value={newRate} onChangeText={setNewRate} />
+          <MoneyField testID="stay-rate" label={t('booking.rate')} currency={b.currency} value={newRate} onChangeText={setNewRate} />
           <Row>
             <Btn kind="ghost" label={t('common.cancel')} onPress={() => setPanel(null)} style={{ flex: 1 }} />
             <Btn testID="stay-save" label={t('common.save')} onPress={() => void submitStay()} style={{ flex: 1 }} />
@@ -327,8 +333,8 @@ export default function FolioScreen() {
           <Card testID="usage-form">
             <Txt variant="h2">{t('booking.usage_title')}</Txt>
             <Info text={t('booking.usage_hint')} />
-            <Field testID="usage-elec" label={t('booking.usage_elec')} keyboardType="decimal-pad" value={elecUsed} onChangeText={setElecUsed} />
-            <Field testID="usage-water" label={t('booking.usage_water')} hint={t('booking.usage_water_hint')} keyboardType="decimal-pad" value={waterUsed} onChangeText={setWaterUsed} />
+            <Field testID="usage-elec" label={t('booking.usage_elec')} number={NUMBER_RULES.quantity} value={elecUsed} onChangeText={setElecUsed} />
+            <Field testID="usage-water" label={t('booking.usage_water')} hint={t('booking.usage_water_hint')} number={NUMBER_RULES.quantity} value={waterUsed} onChangeText={setWaterUsed} />
             <Row>
               <Btn kind="ghost" label={t('common.cancel')} onPress={() => setPanel(null)} style={{ flex: 1 }} />
               <Btn testID="usage-save" label={t('common.save')} onPress={submitUsage} style={{ flex: 1 }} />
