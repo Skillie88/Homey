@@ -145,7 +145,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
   beforeAll(() => {
     psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; create schema public;');
-    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql', 'migrations/0014_sites_premium.sql', 'migrations/0015_daily_backup.sql']) {
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql', 'migrations/0014_sites_premium.sql', 'migrations/0015_daily_backup.sql', 'migrations/0016_accounts.sql']) {
       psql('', { file: resolve(SUPABASE, f) });
     }
     psql(
@@ -480,6 +480,10 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     asService(`select public.take_backup(${lit(P)}, ${lit(`backups/${P}/2026-12-02.json.gz`)}, 12345)`);
     expect(asService('select * from public.backup_candidates()')).toBe(P2);
     expect(() => asUser(manager, `select public.delete_my_data(${lit(P)})`)).toThrow(/owner_only/);
+    // Not while the payment runs (0016): the owner would lose sight of it and keep paying.
+    expect(() => asUser(owner, `select public.delete_my_data(${lit(P)})`)).toThrow(/subscription_active/);
+    expect(psql(`select count(*) from public.property_members where property_id = ${lit(P)}`)).not.toBe('0');
+    asService(`update public.subscriptions set status = 'canceled' where property_id = ${lit(P)}`);
     const deleted = JSON.parse(asUser(owner, `select public.delete_my_data(${lit(P)})`));
     expect(deleted.rows_deleted).toBe(Object.values(counts(a.db)).reduce((s, n) => s + n, 0));
     expect(deleted.storage_paths).toEqual([`backups/${P}/2026-12-02.json.gz`]);
@@ -542,6 +546,69 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(JSON.parse(page())).toMatchObject({ slug: 'sea-breeze', content: { name: 'Sea Breeze', tagline: 'Rooms by the beach.' } });
     expect(listed()).toBe(true);
     expect(mine()).toMatchObject({ published: true, plan_active: true });
+  });
+
+  /**
+   * Accounts (0016): a guesthouse id is linked only to the account it belongs to. After "Delete my
+   * Cloud data" nothing re-links it by itself, nobody else can take it over (with its paid
+   * subscription), and the data cannot be deleted while the payment still runs.
+   */
+  it('accounts: deletion waits for the payment, a deleted guesthouse stays the owner\'s', () => {
+    const own = randomUUID();
+    const kamal = randomUUID();
+    const other = randomUUID();
+    const H = randomUUID();
+    psql(`insert into auth.users (id, email) values (${lit(own)}, 'nimal@example.test'), (${lit(other)}, 'someone@example.test')`);
+    const claim = (who: string, again?: boolean) => JSON.parse(asUser(who, `select public.claim_property(${lit(H)}${again === undefined ? '' : `, ${again}`})`));
+    const members = () => psql(`select coalesce(string_agg(role || ':' || coalesce(app_user_id, '-'), ',' order by role), '') from public.property_members where property_id = ${lit(H)}`);
+
+    expect(claim(own)).toEqual({ property_id: H, role: 'owner' });
+    asService(`insert into public.subscriptions (property_id, stripe_customer_id, plan, status) values (${lit(H)}, 'cus_nimal', 'cloud', 'active')`);
+    psql(`insert into auth.users (id, email) values (${lit(kamal)}, 'kamal@example.test')`);
+    asUser(own, `select public.add_member(${lit(H)}, 'kamal@example.test', 'staff', 'app-kamal')`);
+
+    // The payment runs: nothing is deleted, everything stays as it was.
+    expect(() => asUser(own, `select public.delete_my_data(${lit(H)})`)).toThrow(/subscription_active/);
+    for (const status of ['past_due', 'unpaid', 'incomplete', 'paused', 'trialing']) {
+      asService(`update public.subscriptions set status = ${lit(status)} where property_id = ${lit(H)}`);
+      expect(() => asUser(own, `select public.delete_my_data(${lit(H)})`)).toThrow(/subscription_active/);
+    }
+    expect(members()).toBe('owner:-,staff:app-kamal');
+    expect(psql(`select count(*) from public.deletion_requests where property_id = ${lit(H)}`)).toBe('0');
+
+    // Stopped: deleted. The subscription row stays as the billing record.
+    asService(`update public.subscriptions set status = 'canceled' where property_id = ${lit(H)}`);
+    asUser(own, `select public.delete_my_data(${lit(H)})`);
+    expect(members()).toBe('');
+    expect(psql(`select status from public.subscriptions where property_id = ${lit(H)}`)).toBe('canceled');
+
+    // A staff phone that knows the id, or anyone else, cannot become owner of it, also not later.
+    expect(() => claim(kamal)).toThrow(/property_unavailable/);
+    expect(() => claim(other, true)).toThrow(/property_unavailable/);
+    // The owner's own app or browser linking by itself (an older app, the 5-minute timer): refused.
+    expect(() => claim(own)).toThrow(/property_deleted/);
+    expect(() => claim(own, false)).toThrow(/property_deleted/);
+    expect(members()).toBe('');
+    // The owner said "upload again": linked again, with its own billing record.
+    expect(claim(own, true)).toEqual({ property_id: H, role: 'owner' });
+    expect(claim(own)).toEqual({ property_id: H, role: 'owner' });
+    expect(asUser(own, `select status from public.subscriptions where property_id = ${lit(H)}`)).toBe('canceled');
+
+    // A subscription row or synced data whose members are gone (their logins were removed) is
+    // nobody else's to take either.
+    const Q = randomUUID();
+    asService(`insert into public.subscriptions (property_id, plan, status) values (${lit(Q)}, 'cloud', 'active')`);
+    expect(() => asUser(other, `select public.claim_property(${lit(Q)})`)).toThrow(/property_unavailable/);
+    const R = randomUUID();
+    const gone = randomUUID();
+    psql(`insert into auth.users (id, email) values (${lit(gone)}, 'gone@example.test')`);
+    asUser(gone, `select public.claim_property(${lit(R)})`);
+    psql(`insert into public.property (id, property_id, name, base_currency, tz_offset_min, default_language, service_charge_bps, passport_retention_days, created_at, updated_at, updated_by_device, server_seq)
+          values (${lit(R)}, ${lit(R)}, 'Gone House', 'LKR', 330, 'en', 0, 30, '2026-01-01', '2026-01-01', 'dev', nextval('public.homey_server_seq'))`);
+    psql(`delete from auth.users where id = ${lit(gone)}`);
+    expect(() => asUser(other, `select public.claim_property(${lit(R)})`)).toThrow(/property_unavailable/);
+    // A new guesthouse is claimed as before.
+    expect(JSON.parse(asUser(other, `select public.claim_property(${lit(randomUUID())})`))).toMatchObject({ role: 'owner' });
   });
 
   /**

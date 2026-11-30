@@ -121,7 +121,8 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
     // removes the files (backups and the photos of the guesthouse's website).
     const { error } = await client.functions.invoke('delete-my-data', { body: { property_id: p.id } });
     setBusy(false);
-    if (error) return setMessage({ tone: 'danger', text: t.error });
+    // 409: the server refuses while the payment still runs (0016_accounts.sql).
+    if (error) return setMessage({ tone: 'danger', text: (error as { context?: Response }).context?.status === 409 ? t.delete_cancel_first : t.error });
     setMessage({ tone: 'ok', text: t.delete_done });
     void load();
   };
@@ -162,6 +163,8 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
       {properties?.map((p) => {
         const owner = p.role === 'owner';
         const live = p.status === 'active' || p.status === 'trialing' || p.status === 'past_due';
+        // The server's rule for deleting (private.subscription_running): any payment Stripe has not ended for good.
+        const running = p.status !== null && p.status !== 'canceled' && p.status !== 'incomplete_expired';
         return (
           <div className="card stack" key={p.id}>
             <h2>{p.name}</h2>
@@ -206,12 +209,12 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
               <>
                 <h3>{t.delete_title}</h3>
                 <p className="small">{t.delete_text}</p>
-                {live ? <p className="small muted">{t.delete_cancel_first}</p> : null}
+                {running ? <p className="small muted">{t.delete_cancel_first}</p> : null}
                 <label className="field">
                   {fill(t.delete_confirm_label, { name: p.name })}
                   <input type="text" value={confirmText[p.id] ?? ''} onChange={(e) => setConfirmText({ ...confirmText, [p.id]: e.target.value })} autoComplete="off" />
                 </label>
-                <button type="button" className="btn danger" disabled={busy || live || confirmText[p.id]?.trim() !== p.name} onClick={() => void deleteData(p)}>
+                <button type="button" className="btn danger" disabled={busy || running || confirmText[p.id]?.trim() !== p.name} onClick={() => void deleteData(p)}>
                   {t.delete_button}
                 </button>
               </>
