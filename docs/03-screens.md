@@ -48,7 +48,7 @@ their own words.
 | M1 | **Money** home | 1 | O M | Drawer balance per currency, bank, card clearing; unpaid bills; platform payouts expected |
 | M2 | Expense quick entry | 1 | O M | Category grid, amount, currency, paid now / later, supplier, photo |
 | M3 | Expenses list (drafts · unpaid · all) | 1 | O M | Confirm monthly drafts, pay bill, void with reason |
-| M4 | Cash actions | 1 | O | **Cash you started with** (only until it is given; per currency, dated on the first day in the books), bank deposit / transfer, owner took money, owner put money in, cash count (says to enter the starting cash first while there is none), card settlement, pay out tips / service charge, pay driver |
+| M4 | Cash actions | 1 | O | **Cash you started with** (only until it is given; per currency and **Money in the bank**, dated on the first day in the books; empty or 0 is “none” and is saved too; a dollar or euro amount shows the rate field of that day), bank deposit / transfer, owner took money, owner put money in, cash count (says to enter the starting cash first while there is none), card settlement, pay out tips / service charge, pay driver |
 | M5 | Platform payouts | 1 | O | Per channel: open bookings, record payout (amount, date, fee), pay commission invoice |
 | M6 | Exchange rates | 1 | O M | Fetched automatically for every day (website `/api/rates`, one history for everybody); the owner can still type today's rate, which then wins for that day. History with typed days marked. |
 | I1 | Inventory list / item | 2 | O M | Stock level as **now / at last refill** ("17 / 24 pcs"; one number before the first refill), low-stock flag, purchase, count, **Sold as: …** the product that takes from it (tap to open it) |

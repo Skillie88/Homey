@@ -2,6 +2,8 @@ import {
   BASE_CURRENCY,
   type Ctx,
   type MoneyBalance,
+  type NumberRule,
+  type OpeningCash,
   type PayMethod,
   accountName,
   acct,
@@ -10,6 +12,7 @@ import {
   countCash,
   getRate,
   moneyBalances,
+  openingCashGiven,
   ownerContribution,
   ownerDrawing,
   payOutServiceCharge,
@@ -31,11 +34,14 @@ import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Empty, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
+import { RateFields } from '@/ui/RateFields';
+import { FOREIGN, RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
 import { useNumberCheck } from '@/ui/useNumbers';
 
 type Action = 'opening' | 'transfer' | 'drawing' | 'contribution' | 'count' | 'card' | 'tips' | 'service' | 'driver' | 'driver_in' | 'taxes';
 const ACTIONS: Action[] = ['opening', 'transfer', 'drawing', 'contribution', 'count', 'card', 'tips', 'service', 'driver', 'driver_in', 'taxes'];
 const DRAWER_CURRENCIES = ['LKR', 'USD', 'EUR'];
+const EMPTY_START: Record<string, string> = { LKR: '', USD: '', EUR: '', bank: '' };
 const LIABILITY: Partial<Record<Action, string>> = { tips: 'tips_payable', service: 'service_charge_payable', driver: 'partner_payable', driver_in: 'partner_payable', taxes: 'taxes_payable' };
 
 /** What was counted must be typed: "0" when the drawer is empty, never nothing. */
@@ -64,13 +70,14 @@ export default function CashScreen() {
   // The set-up no longer asks for the cash in the drawer. Until it is given here, the first count
   // would book the whole drawer as "cash surplus", so the count says so and offers this first.
   const opening = useQuery((c) => {
-    const given = c.db.scalar<number>("SELECT COUNT(*) FROM journal_entries WHERE property_id = ? AND event_type = 'opening_balance'", [c.propertyId], 0) > 0;
+    const given = openingCashGiven(c);
     const counted = c.db.scalar<number>('SELECT COUNT(*) FROM cash_counts WHERE property_id = ?', [c.propertyId], 0) > 0;
     // Dated on the first day in the books, so it is there before anything that came in or went out.
     const first = c.db.scalar<string | null>('SELECT MIN(entry_date) FROM journal_entries WHERE property_id = ?', [c.propertyId], null);
     return { given, counted, date: first && first < c.today() ? first : c.today() };
   });
-  const [startCash, setStartCash] = useState<Record<string, string>>({ LKR: '', USD: '', EUR: '' });
+  const [startCash, setStartCash] = useState<Record<string, string>>(EMPTY_START);
+  const [startRates, setStartRates] = useState<Record<string, string>>({});
 
   const [action, setAction] = useState<Action | null>(null);
   const [amount, setAmount] = useState('');
@@ -93,10 +100,15 @@ export default function CashScreen() {
   const drawers = balances.filter((b) => b.key.startsWith('cash_'));
   const accountChoices = (list: MoneyBalance[]) => list.map((b) => ({ value: b.accountId, label: `${name(b)} · ${money(b.amount, b.currency)}` }));
   const foreign = currency !== BASE_CURRENCY;
+  // Starting cash: a foreign amount needs the rate of that day; the screen asks for it only then.
+  const startForeign = FOREIGN.filter((c) => valueOf(startCash[c], moneyRule(c), 0) > 0);
+  const startRatesE6 = ratesOnScreen(startRates);
+  const startMissing = startForeign.find((c) => !startRatesE6[c]);
 
   const choose = (a: Action) => {
     setAction(a);
-    setStartCash({ LKR: '', USD: '', EUR: '' });
+    setStartCash(EMPTY_START);
+    setStartRates(Object.fromEntries(FOREIGN.map((c) => [c, String(rateToDecimal(getRate(ctx, c, opening.date) ?? getRate(ctx, c) ?? 0) || '')])));
     setAmount('');
     setReceived('');
     setFee('');
@@ -134,15 +146,19 @@ export default function CashScreen() {
   const save = async () => {
     if (!action) return;
     const amountCurrency = action === 'transfer' || action === 'count' ? (from?.currency ?? BASE_CURRENCY) : action === 'drawing' || action === 'contribution' ? currency : BASE_CURRENCY;
-    const typed: Array<[string, ReturnType<typeof moneyRule>]> =
+    const typed: Array<[string, NumberRule]> =
       action === 'opening'
-        ? DRAWER_CURRENCIES.map((c) => [startCash[c] ?? '', moneyRule(c)])
+        ? [...DRAWER_CURRENCIES.map((c): [string, NumberRule] => [startCash[c] ?? '', moneyRule(c)]), [startCash.bank ?? '', moneyRule()], ...startForeign.map((c): [string, NumberRule] => [startRates[c] ?? '', RATE_FIELD])]
         : [[amount, action === 'count' ? countRule(amountCurrency) : moneyRule(amountCurrency)], [received, moneyRule(to?.currency)], [fee, moneyRule()], [foreign && (action === 'drawing' || action === 'contribution') ? rate : '', NUMBER_RULES.rate]];
     if (!check(...typed)) return;
     if (action === 'opening') {
-      const items = DRAWER_CURRENCIES.map((c) => ({ currency: c, amountMinor: amountOf(startCash[c] || '0', c) }));
-      if (items.some((i) => i.amountMinor === null || i.amountMinor < 0) || !items.some((i) => (i.amountMinor ?? 0) > 0)) return void notify(t('errors.invalid_amount'));
-      if (run(() => setOpeningCash(ctx, items.map((i) => ({ currency: i.currency, amountMinor: i.amountMinor ?? 0 })), opening.date))) finish();
+      if (startMissing) return void notify(t('errors.missing_rate', { currency: startMissing }));
+      // Empty is none: all empty or zero is saved too, as "I started with nothing".
+      const items: OpeningCash[] = [
+        ...DRAWER_CURRENCIES.map((c) => ({ currency: c, amountMinor: valueOf(startCash[c], moneyRule(c), 0), rateE6: c === BASE_CURRENCY ? undefined : startRatesE6[c] })),
+        { currency: BASE_CURRENCY, method: 'bank', amountMinor: valueOf(startCash.bank, moneyRule(), 0) },
+      ];
+      if (run(() => (setOpeningCash(ctx, items, opening.date), true))) finish();
       return;
     }
     if (action === 'transfer') {
@@ -241,6 +257,8 @@ export default function CashScreen() {
               {DRAWER_CURRENCIES.map((c) => (
                 <MoneyField key={c} testID={`opening-${c}`} label={t('money.opening_in', { currency: c })} currency={c} value={startCash[c]} onChangeText={(v) => setStartCash({ ...startCash, [c]: v })} placeholder="0" />
               ))}
+              {startForeign.length > 0 ? <RateFields currencies={startForeign} rates={startRates} onChange={setStartRates} missing={startMissing} date={opening.date} /> : null}
+              <MoneyField testID="opening-bank" label={t('money.opening_bank')} value={startCash.bank} onChangeText={(v) => setStartCash({ ...startCash, bank: v })} placeholder="0" />
             </>
           ) : null}
 

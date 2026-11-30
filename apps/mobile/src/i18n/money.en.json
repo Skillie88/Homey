@@ -62,6 +62,7 @@
   "act_opening": "Cash you started with",
   "opening_hint": "The cash you had on {{date}}, before using the app. Leave 0 if none.",
   "opening_in": "Cash in {{currency}}",
+  "opening_bank": "Money in the bank",
   "count_no_opening": "Enter your starting cash first, or the difference is saved as surplus.",
   "act_card": "Card money arrived in the bank",
   "act_tips": "Give tips to staff",

@@ -62,7 +62,11 @@ Three accounts were added to your list because the events need them: **Cancellat
 ## Mappings
 
 ### 0. Opening balances (setup)
-`Dr Cash drawer (per currency) / Cr Owner capital` · cash category `opening`.
+`Dr Cash drawer (per currency) + Dr Bank (rupees) / Cr Owner capital` · cash category `opening` ·
+`setOpeningCash`, dated on the first day in the books. A dollar or euro amount is valued at the rate typed
+on the screen (saved as that day's rate) or else the stored rate of that day, never a later one. All zero is
+an answer too ("I had none"): nothing is booked, the audit row `opening_cash` remembers it
+(`openingCashGiven`), so the screen and the cash count stop asking.
 
 ### 1. Deposit received before arrival — `receiveDeposit`
 `Dr Cash | Bank | Card clearing  /  Cr Guest deposits` (dimension: booking) · `deposit_received`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { countCash, moneyBalances, ownerContribution, previewCount } from '../src';
-import { expectBalanced, world } from './helpers';
+import { countCash, getRate, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
+import { balance, expectBalanced, world } from './helpers';
 
 const drawer = (w: ReturnType<typeof world>, currency = 'LKR') => moneyBalances(w.ctx).find((b) => b.key === `cash_${currency.toLowerCase()}`)!;
 
@@ -32,5 +32,44 @@ describe('cash count: a large difference is asked once', () => {
     // The preview books nothing; the count itself still books what it says.
     expect(countCash(w.ctx, { accountId: id, countedMinor: 105_765_000 - 30_000 })).toEqual({ expectedMinor: 105_765_000, diffMinor: -30_000 });
     expectBalanced(w.ctx);
+  });
+});
+
+describe('starting cash: every combination can be saved', () => {
+  it('all zero is "none": nothing booked, remembered so the screens stop asking', () => {
+    const w = world('2026-11-01');
+    expect(openingCashGiven(w.ctx)).toBe(false);
+    expect(setOpeningCash(w.ctx, [{ currency: 'LKR', amountMinor: 0 }, { currency: 'USD', amountMinor: 0 }, { currency: 'LKR', method: 'bank', amountMinor: 0 }])).toBeNull();
+    expect(openingCashGiven(w.ctx)).toBe(true);
+    expect(trialBalance(w.ctx).totalDebit).toBe(0);
+  });
+
+  it('rupees, dollars at the rate typed and the bank in one entry, dated on the first day', () => {
+    const w = world('2026-11-01');
+    const id = setOpeningCash(
+      w.ctx,
+      [
+        { currency: 'LKR', amountMinor: 2_500_000 },
+        { currency: 'USD', amountMinor: 10_000, rateE6: 305_000_000 },
+        { currency: 'EUR', amountMinor: 0 },
+        { currency: 'LKR', method: 'bank', amountMinor: 5_000_000 },
+      ],
+      '2026-10-20',
+    );
+    expect(id).not.toBeNull();
+    expect(balance(w.ctx, 'cash_lkr')).toBe(2_500_000);
+    expect(balance(w.ctx, 'cash_usd')).toBe(3_050_000);
+    expect(balance(w.ctx, 'bank')).toBe(5_000_000);
+    expect(balance(w.ctx, 'owner_capital')).toBe(-10_550_000);
+    expect(getRate(w.ctx, 'USD', '2026-10-20')).toBe(305_000_000);
+    expect(openingCashGiven(w.ctx)).toBe(true);
+    expectBalanced(w.ctx);
+  });
+
+  it('a foreign amount without a rate of that day is refused, not valued at a later rate', () => {
+    const w = world('2026-11-01');
+    expect(() => setOpeningCash(w.ctx, [{ currency: 'USD', amountMinor: 10_000 }], '2026-10-20')).toThrow(/rate/);
+    expect(() => setOpeningCash(w.ctx, [{ currency: 'USD', method: 'bank', amountMinor: 10_000, rateE6: 300_000_000 }])).toThrow();
+    expect(openingCashGiven(w.ctx)).toBe(false);
   });
 });
