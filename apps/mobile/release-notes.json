@@ -1,7 +1,7 @@
 {
-  "en": "Your own website is now part of Cloud. Add a product to a sale you already saved. Clearer prices and plans.",
-  "si": "ඔබේම වෙබ් අඩවිය දැන් Cloud හි කොටසකි. දැනටමත් සුරැකූ විකිණීමකට නිෂ්පාදනයක් එකතු කරන්න. මිල ගණන් සහ සැලසුම් වඩාත් පැහැදිලියි.",
-  "ta": "உங்கள் சொந்த இணையதளம் இப்போது Cloud-இன் பகுதி. ஏற்கனவே சேமித்த விற்பனையில் ஒரு பொருளைச் சேர்க்கலாம். விலைகளும் திட்டங்களும் இன்னும் தெளிவாக.",
+  "en": "From now on the app renews itself when your phone has internet. Your own website is now part of Cloud. Add a product to a sale you already saved.",
+  "si": "මෙතැන් සිට ඔබේ දුරකථනයට අන්තර්ජාලය ඇති විට ඇප් එක තනිවම අලුත් වේ. ඔබේම වෙබ් අඩවිය දැන් Cloud හි කොටසකි. දැනටමත් සුරැකූ විකිණීමකට නිෂ්පාදනයක් එකතු කරන්න.",
+  "ta": "இனி உங்கள் தொலைபேசியில் இணையம் இருக்கும்போது செயலி தானாகவே புதுப்பிக்கப்படும். உங்கள் சொந்த இணையதளம் இப்போது Cloud-இன் பகுதி. ஏற்கனவே சேமித்த விற்பனையில் ஒரு பொருளைச் சேர்க்கலாம்.",
   "mandatory": false,
   "minSupportedVersionCode": 1
 }
