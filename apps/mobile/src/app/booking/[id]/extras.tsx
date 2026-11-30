@@ -58,7 +58,8 @@ export default function ExtrasGrid() {
 
   return (
     <Screen footer={<Btn testID="extras-done" label={t('common.done')} onPress={() => router.back()} />}>
-      <Stack.Screen options={{ title: `${t('booking.extras_title')} · ${booking.guest_name}` }} />
+      <Stack.Screen options={{ title: t('booking.extras_title') }} />
+      <Txt bold>{booking.guest_name}</Txt>
       {last ? <Banner tone="ok" text={t('booking.added', { name: last.name, qty: last.qty })} /> : <Txt variant="small">{t('booking.hold_for_qty')}</Txt>}
       <ProductMenu groupId={groupId} onGroup={setGroupId} testPrefix="extra" backTestID="extras-back" counts={counts} onPick={(item) => add(item)} onLongPress={(item) => void custom(item)} />
     </Screen>

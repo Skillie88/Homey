@@ -7,6 +7,7 @@ import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Btn, Card, Divider, Empty, Field, Info, ListItem, money, Screen, Section, Txt } from '@/ui';
 import { NUMBER_RULES, valueOf } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
+import { NoAccess } from '@/ui/NoAccess';
 
 export default function InventoryScreen() {
   const { t } = useApp();
@@ -20,7 +21,7 @@ export default function InventoryScreen() {
   const [unit, setUnit] = useState('');
   const [low, setLow] = useState('');
 
-  if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
+  if (!allowed) return <NoAccess title={t('money.stock_title')} text={t('money.not_allowed')} />;
 
   const add = () => {
     if (!check([low, NUMBER_RULES.quantity])) return;

@@ -109,11 +109,11 @@ export default function CheckoutScreen() {
     <Screen
       footer={
         <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Txt bold testID="remaining-label">
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+            <Txt bold testID="remaining-label" style={{ flex: 1 }}>
               {remaining > 0 ? t('booking.remaining') : tipOver > 0 ? t('booking.tip_label') : t('common.settled')}
             </Txt>
-            <Txt bold testID="remaining-amount" color={remaining > 0 ? colors.danger : colors.ok}>
+            <Txt bold testID="remaining-amount" color={remaining > 0 ? colors.danger : colors.ok} style={{ flexShrink: 0, textAlign: 'right' }}>
               {remaining > 0 ? money(remaining) : tipOver > 0 ? money(tipOver) : '✓'}
             </Txt>
           </View>

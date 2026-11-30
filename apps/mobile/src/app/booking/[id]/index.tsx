@@ -1,4 +1,5 @@
 import {
+  channelName,
   BASE_CURRENCY,
   type FolioLineView,
   LANGS,
@@ -131,13 +132,13 @@ export default function FolioScreen() {
   const removeLine = async (l: FolioLineView) => {
     if (l.voided || !canPay) return;
     if (!(await confirm(t('booking.void_line'), { title: lineName(l), danger: true }))) return;
-    const reason = await promptText(t('booking.void_reason'), { danger: true });
+    const reason = await promptText(t('booking.void_reason'), { danger: true, required: true });
     if (reason) act(() => voidFolioLine(ctx, l.id, reason));
   };
 
   const removePayment = async (paymentId: string) => {
     if (!canPay || !(await confirm(t('booking.void_payment'), { danger: true }))) return;
-    const reason = await promptText(t('booking.void_reason'), { danger: true });
+    const reason = await promptText(t('booking.void_reason'), { danger: true, required: true });
     if (reason) act(() => voidPayment(ctx, paymentId, reason));
   };
 
@@ -145,12 +146,12 @@ export default function FolioScreen() {
     const typed = await promptText(t('booking.discount_amount'), { number: moneyRule(b.currency, 'positive'), message: b.currency });
     const minor = typed ? amountOf(typed, b.currency) : null;
     if (!minor) return;
-    const reason = await promptText(t('booking.discount_reason'));
+    const reason = await promptText(t('booking.discount_reason'), { required: true });
     if (reason) act(() => addDiscount(ctx, { bookingId: id, amountMinor: minor, currency: b.currency, reason }));
   };
 
   const cancel = async (noShow: boolean) => {
-    const reason = await promptText(t('booking.cancel_reason'), { danger: true, confirmLabel: noShow ? t('booking.no_show') : t('booking.cancel_booking') });
+    const reason = await promptText(t('booking.cancel_reason'), { danger: true, required: true, confirmLabel: noShow ? t('booking.no_show') : t('booking.cancel_booking') });
     if (!reason) return;
     let feeMinor: number | undefined;
     const held = folio.deposits.map((d) => money(d.amount, d.currency)).join(' + ');
@@ -193,7 +194,7 @@ export default function FolioScreen() {
     if (!check([newRate, { ...moneyRule(b.currency), required: true }])) return;
     const rateMinor = amountOf(newRate, b.currency);
     if (rateMinor == null) return;
-    const reason = b.status === 'confirmed' ? 'edit' : await promptText(t('booking.change_reason'));
+    const reason = b.status === 'confirmed' ? 'edit' : await promptText(t('booking.change_reason'), { required: true });
     if (!reason) return;
     if (act(() => (changeStay(ctx, id, { checkIn: newIn, checkOut: newOut, rateMinor, reason }), true))) setPanel(null);
   };
@@ -252,7 +253,7 @@ export default function FolioScreen() {
           {b.room_name} · {b.check_in} → {b.check_out} · {t('common.nights_count', { n: nights })}
         </Txt>
         <Txt variant="small">
-          {b.channel_name}
+          {channelName(b.channel_name, lang)}
           {b.booking_ref ? ` · ${b.booking_ref}` : ''} · {t(`common.model_${b.payment_model}`)}
         </Txt>
         <Row style={{ alignItems: 'center' }}>
@@ -279,7 +280,7 @@ export default function FolioScreen() {
               title={t('booking.nights_line', { n: nightLines.length })}
               subtitle={`${money(nightLines[0].unit_price_minor, nightLines[0].currency)} ${t('common.per_night')}`}
               right={nightLines[0].platformPaid ? null : money(nightLines.reduce((s, l) => s + l.gross_minor, 0), nightLines[0].currency)}
-              rightSub={nightLines[0].platformPaid ? t('booking.paid_by_platform', { channel: b.channel_name }) : null}
+              rightSub={nightLines[0].platformPaid ? t('booking.paid_by_platform', { channel: channelName(b.channel_name, lang) }) : null}
             />
           ) : null}
           {creditedNights.length > 0 ? (
@@ -346,7 +347,9 @@ export default function FolioScreen() {
         {credit.map((x) => (
           <Line key={x.currency} bold tone="ok" label={t('common.credit')} value={money(-x.txn, x.currency)} />
         ))}
-        {owed.length === 0 && credit.length === 0 ? <Line bold tone="ok" label={t('common.balance_due')} value={b.status === 'confirmed' ? '—' : t('common.settled')} /> : null}
+        {owed.length === 0 && credit.length === 0 ? (
+          b.status === 'confirmed' ? <Line bold tone="ok" label={t('common.balance_due')} value="—" /> : <Txt bold color={colors.ok}>{t('common.settled')}</Txt>
+        ) : null}
       </Card>
       ) : null}
 

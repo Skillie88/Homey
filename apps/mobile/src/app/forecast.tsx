@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 
 import { useApp, useCan, useQuery } from '@/lib/app';
 import { Card, Divider, Empty, Info, Line, money, Screen, Section, Txt } from '@/ui';
-import { colors } from '@/ui/theme';
+import { colors, icon } from '@/ui/theme';
 
 /** An estimate does not need cents. */
 const whole = (minor: number) => money(Math.round(minor / 100) * 100);
@@ -31,7 +31,7 @@ export default function ForecastScreen() {
         return t('dash.tip_free_soon', { n: o.freeNights, days: o.days, usual: pct(o.usualBps) });
     }
   };
-  const tipIcon = (o: Opportunity): string => (o.kind === 'sell_more_extra' || o.kind === 'thin_extra' ? o.icon || '🍳' : o.kind === 'book_direct' ? '🤝' : o.kind === 'quiet_day' ? '📅' : '🛏');
+  const tipIcon = (o: Opportunity): string => (o.kind === 'sell_more_extra' || o.kind === 'thin_extra' ? icon(o.icon) || '🍳' : o.kind === 'book_direct' ? '🤝' : o.kind === 'quiet_day' ? '📅' : '🛏');
 
   const monthCard = (m: ForecastMonth) => (
     <Card key={m.month} testID={`forecast-${m.month}`}>

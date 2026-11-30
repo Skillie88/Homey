@@ -23,7 +23,7 @@ import {
   type BackupHeader,
 } from '@homey/core';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage, host, useApp } from '@/lib/app';
@@ -322,12 +322,12 @@ export function Onboarding() {
               {cloudConfigured ? <Btn kind="ghost" testID="join-start" label={t('cloud.join_title')} disabled={!ack} onPress={startJoin} /> : null}
             </>
           }>
-          <Txt variant="title">{t('setup.notice_title')}</Txt>
+          <Txt variant="title">{t(Platform.OS === 'web' ? 'setup.notice_title_web' : 'setup.notice_title')}</Txt>
           <Card>
             {[1, 2, 3, 4].map((n) => (
               <View key={n} style={{ flexDirection: 'row', gap: space.sm }}>
                 <Txt>•</Txt>
-                <Txt style={{ flex: 1 }}>{t(`setup.notice_${n}`)}</Txt>
+                <Txt style={{ flex: 1 }}>{t(`setup.notice_${n}${Platform.OS === 'web' && (n === 2 || n === 3) ? '_web' : ''}`)}</Txt>
               </View>
             ))}
           </Card>
@@ -546,8 +546,8 @@ export function Onboarding() {
           <>
             <Txt variant="title">{t('setup.tax_title')}</Txt>
             <Row>
-              <Choice testID="tax-no" on={!tax.on} label={t('common.no')} onPress={() => setTax({ ...tax, on: false })} />
               <Choice testID="tax-yes" on={tax.on} label={t('common.yes')} onPress={() => setTax({ ...tax, on: true })} />
+              <Choice testID="tax-no" on={!tax.on} label={t('common.no')} onPress={() => setTax({ ...tax, on: false })} />
             </Row>
             {tax.on ? (
               <Card>

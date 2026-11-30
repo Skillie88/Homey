@@ -136,6 +136,21 @@ describe('walk-in basket sale', () => {
     expectBalanced(w.ctx);
   });
 
+  it('a changed sale keeps the time of the sale, not the time of the change', () => {
+    const w = world(DAY);
+    const d = drinks(w);
+    // Sold at 11:30 on the property's clock (06:00 UTC); the change is booked at 17:30.
+    const first = sellBasket(w.ctx, { lines: basket(d), tenders: [cash(1_000)] });
+    w.ctx.now = () => '2026-11-01T12:00:00.000Z';
+    const soldTime = getSale(w.ctx, first.saleId).time;
+    const next = correctSale(w.ctx, first.saleId, { lines: [{ extraItemId: d.cola, qty: 1 }] });
+    expect(soldTime).toBe('11:30');
+    expect(getSale(w.ctx, next).time).toBe('11:30');
+    // And again: a sale changed twice still has the time of the first.
+    const again = correctSale(w.ctx, next, { lines: [{ extraItemId: d.fanta, qty: 1 }] });
+    expect(listSales(w.ctx, DAY).map((s) => [s.id, s.time])).toEqual([[again, soldTime]]);
+  });
+
   it('changed afterwards to 1 Cola: one Cola back in stock, earnings 550, 300 handed back, tip kept', () => {
     const w = world(DAY);
     const d = drinks(w);

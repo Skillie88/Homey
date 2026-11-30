@@ -59,6 +59,11 @@
     "tour": "Tour",
     "late_checkout": "Late checkout"
   },
+  "channels": {
+    "direct": "Direct",
+    "walk_in": "Walk-in",
+    "other": "Other"
+  },
   "methods": { "cash": "Cash", "card": "Card", "bank": "Bank transfer" },
   "receipt": {
     "title": "Receipt",

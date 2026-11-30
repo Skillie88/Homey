@@ -41,9 +41,20 @@ export function defaultExtraName(itemKey: string | null, storedName: string | nu
   return isDefaultName ? t(lang, key) : storedName;
 }
 
+/**
+ * Default channels are stored under the name of the language used at setup. Shown in another language
+ * they are translated, unless the owner renamed the channel. Names of real platforms stay as they are.
+ */
+export function channelName(storedName: string, lang: Lang): string {
+  for (const key of ['direct', 'walk_in', 'other']) {
+    if (LANGS.some((l) => lookup(DICTS[l], `channels.${key}`) === storedName)) return t(lang, `channels.${key}`);
+  }
+  return storedName;
+}
+
 /** Display name of an account: the owner's own name, else the translated default. */
 export function accountName(a: { key: string; name: string | null }, lang: Lang): string {
-  if (a.key.startsWith('platform_receivable:')) return t(lang, 'accounts.platform_receivable', { channel: a.name ?? '' });
+  if (a.key.startsWith('platform_receivable:')) return t(lang, 'accounts.platform_receivable', { channel: channelName(a.name ?? '', lang) });
   if (a.name) return a.name;
   return t(lang, `accounts.${a.key}`);
 }

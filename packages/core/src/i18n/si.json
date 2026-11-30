@@ -59,6 +59,11 @@
     "tour": "සංචාරය",
     "late_checkout": "ප්‍රමාද වී පිටවීම"
   },
+  "channels": {
+    "direct": "සෘජු",
+    "walk_in": "කෙලින්ම පැමිණි",
+    "other": "වෙනත්"
+  },
   "methods": {
     "cash": "මුදල්",
     "card": "කාඩ්",

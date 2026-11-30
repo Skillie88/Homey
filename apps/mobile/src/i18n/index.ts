@@ -54,7 +54,9 @@ export function tr(lang: Lang, key: string, vars?: Vars): string {
   const ns = APP[key.slice(0, dot)];
   if (!ns) return coreT(lang, key, vars);
   const name = key.slice(dot + 1);
-  const raw = ns[lang]?.[name] ?? ns.en[name];
+  // A number of exactly one uses "<key>_one" when the namespace has it ("1 night", not "1 nights").
+  const one = vars?.n === 1 ? (ns[lang]?.[`${name}_one`] ?? ns.en[`${name}_one`]) : undefined;
+  const raw = one ?? ns[lang]?.[name] ?? ns.en[name];
   if (raw === undefined) return key;
   return vars ? raw.replace(/\{\{(\w+)\}\}/g, (_, v: string) => (vars[v] === undefined ? `{{${v}}}` : String(vars[v]))) : raw;
 }

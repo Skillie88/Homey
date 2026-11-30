@@ -21,7 +21,7 @@ import {
 } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { errorMessage, useApp, useCan, useQuery } from '@/lib/app';
 import { accountantSheets, journalCsv, monthlyReportHtml, periodLabel, trialBalanceCsv } from '@/lib/exports';
@@ -102,7 +102,7 @@ export default function AccountantScreen() {
         nameOf,
         t,
       });
-      return shareHtmlAsPdf(html, `homesty-report-${month}.pdf`);
+      return shareHtmlAsPdf(html, `homesty-report-${month}.pdf`, t('common.print_save'));
     });
 
   const balanceRows = (rows: TrialBalanceRow[], sign: 1 | -1) =>
@@ -200,7 +200,7 @@ export default function AccountantScreen() {
             <Divider />
             <Line bold label={t('dash.net_profit')} value={money(pnl.net)} tone={pnl.net < 0 ? 'danger' : 'ok'} />
           </Card>
-          <Btn testID="export-report" kind="secondary" label={t('dash.export_report')} onPress={() => void exportReport()} />
+          <Btn testID="export-report" kind="secondary" label={t(Platform.OS === 'web' ? 'dash.export_report_web' : 'dash.export_report')} onPress={() => void exportReport()} />
         </>
       ) : null}
 

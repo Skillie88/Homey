@@ -6,8 +6,10 @@ import {
   MemorySyncServer,
   TABLES,
   acct,
+  addDiscount,
   addExtra,
   addUser,
+  backupAgeDays,
   checkIn,
   checkOut,
   createBooking,
@@ -227,5 +229,30 @@ describe('acceptance', () => {
     expectBalanced(restored);
     // Restoring on top of existing data is refused.
     expect(() => importBackup(fresh, file, 'mango-tree-42')).toThrow();
+  });
+
+  it('9b. a restore counts as a backup of the date of the file, not of the day of set-up', () => {
+    const w = world('2026-12-01');
+    // Made weeks after set-up, restored a day later.
+    const file = exportBackup(w.db, { passphrase: 'mango-tree-42', random: nodeRandom, now: '2027-02-10T08:00:00.000Z', logN: 10 });
+    const fresh = openNodeDb();
+    importBackup(fresh, file, 'mango-tree-42');
+    expect(backupAgeDays(fresh, '2027-02-11T08:00:00.000Z')).toBe(1);
+  });
+
+  it('9c. a discount typed without a reason prints "Discount" once on the receipt', () => {
+    const w = world('2026-12-01');
+    const bookingId = createBooking(w.ctx, { guestId: guest(w), roomId: w.rooms.lkr, channelId: w.channel('direct'), checkIn: '2026-12-01', checkOut: '2026-12-02', paymentModel: 'pay_at_property' });
+    checkIn(w.ctx, bookingId);
+    // The checkout screen stores the word "Discount" when the owner gives no reason.
+    addDiscount(w.ctx, { bookingId, amountMinor: 50_000, reason: 'Discount' });
+    const text = renderReceiptText(JSON.parse(issueReceipt(w.ctx, bookingId).payload_json));
+    expect(text).toContain('Discount');
+    expect(text).not.toContain('Discount (Discount)');
+    // A real reason is still printed.
+    const other = createBooking(w.ctx, { guestId: guest(w), roomId: w.rooms.third, channelId: w.channel('direct'), checkIn: '2026-12-01', checkOut: '2026-12-02', paymentModel: 'pay_at_property' });
+    checkIn(w.ctx, other);
+    addDiscount(w.ctx, { bookingId: other, amountMinor: 50_000, reason: 'Friend of the owner' });
+    expect(renderReceiptText(JSON.parse(issueReceipt(w.ctx, other).payload_json))).toContain('Discount (Friend of the owner)');
   });
 });

@@ -69,7 +69,7 @@ export default function ReceiptScreen() {
       footer={
         <>
           <Row>
-            <Btn testID="share-pdf" label={t('booking.share_pdf')} onPress={() => void shareHtmlAsPdf(html(), `${file}.pdf`)} style={{ flex: 1 }} />
+            <Btn testID="share-pdf" label={t(Platform.OS === 'web' ? 'booking.open_receipt' : 'booking.share_pdf')} onPress={() => void shareHtmlAsPdf(html(), `${file}.pdf`, t('common.print_save'))} style={{ flex: 1 }} />
             <Btn testID="share-whatsapp" kind="secondary" label={t('booking.share_whatsapp')} onPress={() => void whatsapp()} style={{ flex: 1 }} />
           </Row>
           <Row>

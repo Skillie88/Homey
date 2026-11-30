@@ -1,9 +1,10 @@
-import { BASE_CURRENCY, accountName, acct, buckets, commissionOwed, listChannels, moneyBalances, platformOpenItems, taxesOwed, type Ctx } from '@homey/core';
+import { BASE_CURRENCY, accountName, acct, buckets, commissionOwed, listChannels, moneyBalances, platformOpenItems, taxesOwed, type Ctx, channelName } from '@homey/core';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { useApp, useCan, useQuery } from '@/lib/app';
 import { Btn, Card, Divider, Empty, Line, Row, Screen, Section, Txt, money } from '@/ui';
+import { NoAccess } from '@/ui/NoAccess';
 
 /** What we owe on a liability account in LKR (positive = we owe, negative = they owe us). */
 function owed(ctx: Ctx, key: string): number {
@@ -38,7 +39,7 @@ export default function MoneyScreen() {
     };
   });
 
-  if (!canCosts) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
+  if (!canCosts) return <NoAccess title={t('common.tab_money')} text={t('money.not_allowed')} />;
 
   const dues: Array<[string, number]> = [
     [t('money.unpaid_bills'), data.bills],
@@ -81,7 +82,7 @@ export default function MoneyScreen() {
             <Line key={label} label={label} value={money(value)} />
           ))}
           {data.commissions.map((c) =>
-            c.owed.map((o) => <Line key={`${c.id}-${o.currency}`} label={t('money.commission_owed', { channel: c.name })} value={money(o.amount, o.currency)} />),
+            c.owed.map((o) => <Line key={`${c.id}-${o.currency}`} label={t('money.commission_owed', { channel: channelName(c.name, lang) })} value={money(o.amount, o.currency)} />),
           )}
         </Card>
       </Section>

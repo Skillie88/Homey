@@ -780,7 +780,7 @@ export function setInputTax(ctx: Ctx, on: boolean): void {
 
 // ------------------------------------------------------------ fx rates
 
-export function setRate(ctx: Ctx, currency: string, rateE6: number, date?: string, source: 'manual' | 'online' = 'manual'): void {
+export function setRate(ctx: Ctx, currency: string, rateE6: number, date?: string, source: 'manual' | 'online' | 'example' = 'manual'): void {
   if (currency === BASE_CURRENCY) return;
   if (!isCurrency(currency)) throw new DomainError('invalid_currency');
   if (!(rateE6 > 0)) throw new DomainError('invalid_rate');

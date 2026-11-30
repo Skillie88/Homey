@@ -1,4 +1,4 @@
-import { BACKUP_REMINDER_DAYS, type SaleView, type TodayBooking, backupAgeDays, defaultExtraName, listChannels, listIcalFeeds, listSales, todayOverview } from '@homey/core';
+import { BACKUP_REMINDER_DAYS, channelName, type SaleView, type TodayBooking, backupAgeDays, defaultExtraName, listChannels, listIcalFeeds, listSales, todayOverview } from '@homey/core';
 import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -53,7 +53,7 @@ export default function TodayScreen() {
           {rows.map((b, i) => (
             <View key={b.id}>
               {i > 0 ? <Divider /> : null}
-              <ListItem testID={`booking-${b.guest_name}`} title={b.guest_name} subtitle={`${b.room_name} · ${sub(b)}`} right={due(b)} rightSub={b.channel_name} tone={b.dueBase > 0 ? 'danger' : undefined} onPress={() => open(b)} />
+              <ListItem testID={`booking-${b.guest_name}`} title={b.guest_name} subtitle={`${b.room_name} · ${sub(b)}`} right={due(b)} rightSub={channelName(b.channel_name, lang)} tone={b.dueBase > 0 ? 'danger' : undefined} onPress={() => open(b)} />
             </View>
           ))}
         </Card>
@@ -70,7 +70,7 @@ export default function TodayScreen() {
           {o.departures.map((b, i) => (
             <View key={b.id}>
               {i > 0 ? <Divider /> : null}
-              <ListItem testID={`booking-${b.guest_name}`} title={b.guest_name} subtitle={`${b.room_name} · ${t('today.leaves', { date: b.check_out })}`} right={due(b)} rightSub={b.channel_name} tone={b.dueBase > 0 ? 'danger' : undefined} onPress={() => open(b)} />
+              <ListItem testID={`booking-${b.guest_name}`} title={b.guest_name} subtitle={`${b.room_name} · ${t(b.check_out < o.date ? 'today.should_have_left' : 'today.leaves', { date: b.check_out })}`} subtitleTone={b.check_out < o.date ? 'warn' : undefined} right={due(b)} rightSub={channelName(b.channel_name, lang)} tone={b.dueBase > 0 ? 'danger' : undefined} onPress={() => open(b)} />
             </View>
           ))}
           {sales.map((s, i) => (

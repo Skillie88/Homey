@@ -141,6 +141,8 @@ export function importBackup(db: Db, bytes: Uint8Array, passphrase: string): Bac
         db.run('INSERT INTO sequences (name, next_value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_value = excluded.next_value', [s.name, s.next_value]);
       }
       db.setMeta('restored_at', header.createdAt);
+      // The file is a backup of that day: the reminder counts from it, not from the day of set-up.
+      db.setMeta('last_backup_at', header.createdAt);
     });
   } finally {
     db.trackOutbox = wasTracking;

@@ -9,6 +9,7 @@ import { Btn, Card, Chips, DateField, Empty, Field, MoneyField, Row, Screen, Txt
 import { notify } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
+import { NoAccess } from '@/ui/NoAccess';
 
 /** Accounts the app posts to by itself; not offered as a category to pick. */
 /** A cost is more than zero. */
@@ -39,7 +40,7 @@ export default function NewExpense() {
   /** Typed by the owner; until then the tax follows the amount. */
   const [taxText, setTaxText] = useState<string | null>(null);
 
-  if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
+  if (!allowed) return <NoAccess title={t('money.cost_title')} text={t('money.not_allowed')} />;
 
   const foreign = currency !== BASE_CURRENCY;
   const plain = (minor: number) => formatAmount(minor, currency).replace(/,/g, '');

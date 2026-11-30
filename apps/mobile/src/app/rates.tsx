@@ -8,6 +8,7 @@ import { Btn, Card, Divider, Empty, Field, Info, Line, Row, Screen, Section, Txt
 import { notify } from '@/ui/dialogs';
 import { NUMBER_RULES } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
+import { NoAccess } from '@/ui/NoAccess';
 
 const FOREIGN = ['USD', 'EUR'];
 const show = (rateE6: number) => rateToDecimal(rateE6).toFixed(2);
@@ -24,7 +25,7 @@ export default function RatesScreen() {
   );
   const [typed, setTyped] = useState<Record<string, string>>({});
 
-  if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
+  if (!allowed) return <NoAccess title={t('money.rates_title')} text={t('money.not_allowed')} />;
 
   const value = (cur: string) => typed[cur] ?? (current[cur] ? String(rateToDecimal(current[cur]!)) : '');
   const save = () => {
@@ -58,7 +59,7 @@ export default function RatesScreen() {
             {history.map((h, i) => (
               <View key={`${h.rate_date}-${h.currency}`}>
                 {i > 0 ? <Divider /> : null}
-                <Line label={`${h.rate_date} · ${h.currency}${h.source === 'manual' ? ` · ${t('money.rate_typed')}` : ''}`} value={`LKR ${show(h.rate_e6)}`} />
+                <Line label={`${h.rate_date} · ${h.currency}${h.source === 'manual' ? ` · ${t('money.rate_typed')}` : h.source === 'example' ? ` · ${t('money.rate_example')}` : ''}`} value={`LKR ${show(h.rate_e6)}`} />
               </View>
             ))}
           </Card>

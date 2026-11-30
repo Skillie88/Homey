@@ -31,6 +31,7 @@ import { Banner, Btn, Card, Chips, DateField, Empty, Field, Line, MoneyField, Ro
 import { notify } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
+import { NoAccess } from '@/ui/NoAccess';
 
 type Action = 'opening' | 'transfer' | 'drawing' | 'contribution' | 'count' | 'card' | 'tips' | 'service' | 'driver' | 'driver_in' | 'taxes';
 const ACTIONS: Action[] = ['opening', 'transfer', 'drawing', 'contribution', 'count', 'card', 'tips', 'service', 'driver', 'driver_in', 'taxes'];
@@ -80,7 +81,7 @@ export default function CashScreen() {
   const [memo, setMemo] = useState('');
   const [date, setDate] = useState(ctx.today());
 
-  if (!isOwner) return <Screen><Empty text={t('money.owner_only')} /></Screen>;
+  if (!isOwner) return <NoAccess title={t('money.cash_title')} text={t('money.owner_only')} />;
 
   const name = (b: MoneyBalance) => accountName({ key: b.key, name: b.name }, lang);
   const byId = (id: string | null) => balances.find((b) => b.accountId === id) ?? null;

@@ -1,14 +1,14 @@
-import { bookingProfit, monthOf } from '@homey/core';
+import { bookingProfit, monthOf, channelName } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { useCan, useQuery, useT } from '@/lib/app';
+import { useCan, useQuery, useApp } from '@/lib/app';
 import { Card, Divider, Empty, Info, Line, money, Screen, Txt } from '@/ui';
 import { MonthPicker } from '@/ui/MonthPicker';
 import { colors } from '@/ui/theme';
 
 export default function ProfitScreen() {
-  const t = useT();
+  const { t, lang } = useApp();
   const allowed = useCan('profit');
   const params = useLocalSearchParams<{ month?: string }>();
   const thisMonth = useQuery((ctx) => monthOf(ctx.today()));
@@ -32,7 +32,7 @@ export default function ProfitScreen() {
             <Card key={r.bookingId} testID={`profit-${r.guestName}`} onPress={() => router.push(`/booking/${r.bookingId}`)}>
               <Txt bold>{r.guestName}</Txt>
               <Txt variant="small">
-                {r.roomName} · {r.channelName} · {t('common.nights_count', { n: r.nights })} · {r.checkIn} → {r.checkOut}
+                {r.roomName} · {channelName(r.channelName, lang)} · {t('common.nights_count', { n: r.nights })} · {r.checkIn} → {r.checkOut}
               </Txt>
               <Line label={t('dash.p_revenue')} value={money(r.revenue)} />
               {r.commission !== 0 ? <Line label={`− ${t('dash.p_commission')}`} value={money(r.commission)} /> : null}
