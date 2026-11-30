@@ -230,7 +230,7 @@ describe('local database from schema version 3', () => {
 
     w.db.migrate();
     expect(w.db.getMeta('schema_version')).toBe(String(SCHEMA_VERSION));
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(4);
     expect(w.db.all<{ name: string }>('PRAGMA table_info(property)').map((c) => c.name)).toEqual(
       expect.arrayContaining(['elec_fixed_minor', 'elec_unit_minor', 'water_fixed_minor', 'water_unit_minor']),
     );

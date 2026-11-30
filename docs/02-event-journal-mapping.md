@@ -78,6 +78,15 @@ One entry **per night, dated the service date**:
 * pay at property: `Dr Guest receivable / Cr Rooms`
 * platform collects: `Dr Platform receivable (channel) / Cr Rooms`
 
+Each night at its own price: a booking priced by the calendar (`nightPrices`: a season of the room, a
+season of all rooms, the room's price, each by the night's own date) keeps that list (`bookings.night_rates`);
+a typed price is one price for every night. 13 → 17 December with "High" from 15 December at 15 000 and
+the room at 9 000: 9 000 + 9 000 + 15 000 + 15 000 = 48 000. The commission is a percentage of the nights'
+total and is spread over the nights by their price. Changing the stay keeps the price of every night it
+keeps; a night added is priced by its own date when the booking has a list, at its one price otherwise.
+An app without the column (before schema 5) posts `rate_minor`, the list's rounded average, for every night:
+the stay's total is the same within a cent a night, only the split per night differs.
+
 Posted at check-in for the whole stay; shortening or extending the stay voids / adds nights. Entry IDs
 are deterministic (`booking, date, stay_rev`) so a double check-in on two devices cannot double-post.
 With taxes on: `Cr Rooms` (net) `+ Cr Taxes payable`; with service charge on: `+ Cr Service charge payable`.

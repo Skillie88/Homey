@@ -337,6 +337,37 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
     }
     expect(trialBalance(session(copy, at))).toEqual(trialBalance(ctx));
   });
+  it('a booking made by that version (no price per night) posts, changes its stay and reports as before', () => {
+    const db = released(version);
+    db.migrate();
+    const at = { now: new Date('2026-11-29T05:00:00Z') };
+    const ctx = session(db, at);
+    api.restoreSyncState(db);
+    expect(db.scalar<number>('SELECT COUNT(*) FROM bookings WHERE night_rates IS NOT NULL', [], 0)).toBe(0);
+    for (const b of listBookings(ctx)) {
+      expect(api.nightRatesOf(b), b.id).toBeNull();
+      expect(api.stayRates(b).every((r) => r === b.rate_minor), b.id).toBe(true);
+      expect(api.commissionTotal(b)).toBe(b.commission_minor ?? api.bps(b.rate_minor * api.diffDays(b.check_in, b.check_out), b.commission_bps));
+    }
+    // In the house: one night longer is one more night at the booking's one price, whatever the calendar says.
+    const stay = listBookings(ctx, { status: ['checked_in'] }).find((b) => b.check_out > '2026-11-29')!;
+    expect(stay).toBeDefined();
+    api.addSeasonalRate(ctx, { name: 'High', startDate: '2026-11-01', endDate: '2027-03-31', rateMinor: stay.rate_minor + 500_000, currency: stay.currency });
+    const out = api.addDays(stay.check_out, 1);
+    api.changeStay(ctx, stay.id, { checkOut: out, reason: 'One night more' });
+    const after = api.getBooking(ctx, stay.id);
+    expect(after).toMatchObject({ rate_minor: stay.rate_minor, night_rates: null, check_out: out });
+    const lines = getFolio(ctx, stay.id).lines.filter((l) => l.kind === 'night' && !l.voided);
+    expect(lines.length).toBe(api.diffDays(stay.check_in, out));
+    expect(lines.every((l) => l.unit_price_minor === stay.rate_minor)).toBe(true);
+    // A confirmed one checks in at its one price.
+    const waiting = listBookings(ctx, { status: ['confirmed'] })[0];
+    if (waiting) {
+      api.checkIn(ctx, waiting.id, { rateE6: waiting.currency === 'LKR' ? undefined : 300_000_000 });
+      expect(getFolio(ctx, waiting.id).lines.filter((l) => l.kind === 'night').every((l) => l.unit_price_minor === waiting.rate_minor)).toBe(true);
+    }
+    expect(verifyLedger(ctx)).toMatchObject({ ok: true, total: 0, unbalancedEntries: [], lkrMismatches: 0 });
+  });
 });
 
 describe('upgrade hazards', () => {

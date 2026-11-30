@@ -1,5 +1,5 @@
 -- GENERATED FILE. Do not edit by hand.
--- Source of truth: packages/core/src/schema.ts (TABLES), schema version 4.
+-- Source of truth: packages/core/src/schema.ts (TABLES), schema version 5.
 -- Generator:       packages/core/scripts/gen-postgres.ts
 -- Regenerate:      npm run gen:postgres -w @homey/core
 --
@@ -278,6 +278,7 @@ create table if not exists public."bookings" (
   "created_at" text not null,
   "elec_used_milli" bigint,
   "water_used_milli" bigint,
+  "night_rates" text,
   "updated_at" text not null,
   "updated_by_device" text not null,
   "server_seq" bigint not null default nextval('public.homey_server_seq')
@@ -592,7 +593,7 @@ insert into private.sync_tables (table_name, kind, cols, ord) values
   ('seasonal_rates', 'M', array['id', 'property_id', 'room_id', 'name', 'start_date', 'end_date', 'rate_minor', 'currency', 'archived', 'updated_at', 'updated_by_device'], 10),
   ('channels', 'M', array['id', 'property_id', 'key', 'name', 'kind', 'default_commission_bps', 'default_payment_model', 'payout_delay_days', 'ical_url', 'sort', 'archived', 'updated_at', 'updated_by_device'], 11),
   ('guests', 'M', array['id', 'property_id', 'name', 'country', 'phone', 'email', 'notes', 'language', 'passport_enc', 'passport_photo_uri', 'consent_at', 'sensitive_purge_after', 'archived', 'created_at', 'updated_at', 'updated_by_device'], 12),
-  ('bookings', 'M', array['id', 'property_id', 'guest_id', 'room_id', 'channel_id', 'booking_ref', 'check_in', 'check_out', 'rate_minor', 'currency', 'fx_rate_e6', 'adults', 'children', 'commission_bps', 'commission_minor', 'payment_model', 'expected_payout_date', 'status', 'stay_rev', 'notes', 'created_at', 'elec_used_milli', 'water_used_milli', 'updated_at', 'updated_by_device'], 13),
+  ('bookings', 'M', array['id', 'property_id', 'guest_id', 'room_id', 'channel_id', 'booking_ref', 'check_in', 'check_out', 'rate_minor', 'currency', 'fx_rate_e6', 'adults', 'children', 'commission_bps', 'commission_minor', 'payment_model', 'expected_payout_date', 'status', 'stay_rev', 'notes', 'created_at', 'elec_used_milli', 'water_used_milli', 'night_rates', 'updated_at', 'updated_by_device'], 13),
   ('folio_lines', 'A', array['id', 'property_id', 'booking_id', 'kind', 'service_date', 'extra_item_id', 'description', 'qty_milli', 'unit_price_minor', 'amount_minor', 'sc_minor', 'tax_minor', 'gross_minor', 'currency', 'entry_id', 'user_id', 'created_at'], 14),
   ('payments', 'A', array['id', 'property_id', 'booking_id', 'kind', 'pay_date', 'method', 'account_id', 'amount_minor', 'currency', 'fx_rate_e6', 'base_minor', 'entry_id', 'ref_table', 'ref_id', 'user_id', 'created_at'], 15),
   ('voids', 'A', array['id', 'property_id', 'target_table', 'target_id', 'reason', 'reversal_entry_id', 'user_id', 'created_at'], 16),
