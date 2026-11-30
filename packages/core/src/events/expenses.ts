@@ -1,11 +1,11 @@
 import { type PayMethod, acct, ensureAccount, moneyAccount } from '../accounts';
 import { type Ctx, DomainError, type Row, audit, stamp } from '../db';
-import { type MonthStr, daysInMonth, monthOf } from '../dates';
+import { type MonthStr, addDays, daysInMonth, monthOf } from '../dates';
 import { stableId } from '../ids';
 import { bucket, cr, dr, post, relieve, reverse, reversalDate } from '../ledger';
 import { BASE_CURRENCY, RATE_ONE, assertMinor, isCurrency, toBase } from '../money';
 import { moneyOutBase } from './payments';
-import { requireRate, taxSetup } from './setup';
+import { getProperty, requireRate, taxSetup } from './setup';
 import { fxLines } from './settle';
 
 export interface SupplierRow {
@@ -448,9 +448,13 @@ export function ensureRecurringDrafts(ctx: Ctx, month?: MonthStr): number {
   });
 }
 
-/** The day a draft is booked on when confirmed: its own day, or the first open day when its month is closed. */
+/**
+ * The day a draft is booked on when confirmed: its own day, or the first open day (the day after the
+ * closing date) when that day is closed, so the cost stays as near its own day, and month, as it can.
+ */
 export function draftDate(ctx: Ctx, expenseDate: string): string {
-  return reversalDate(ctx, expenseDate);
+  const lock = getProperty(ctx).locked_through;
+  return lock && expenseDate <= lock ? addDays(lock, 1) : expenseDate;
 }
 
 /** Turn a draft into a posted expense, optionally correcting amount or date (default: `draftDate`). */

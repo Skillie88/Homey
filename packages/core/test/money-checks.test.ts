@@ -132,9 +132,10 @@ describe('a monthly cost dated in a closed month', () => {
     ensureRecurringDrafts(w.ctx);
     updateProperty(w.ctx, { locked_through: '2026-11-20' });
     const draft = listExpenses(w.ctx, { status: 'draft' }).find((e) => e.recurring_id === id)!;
-    expect(draftDate(w.ctx, draft.expense_date)).toBe('2026-11-30');
+    expect(draftDate(w.ctx, draft.expense_date)).toBe('2026-11-21');
+    expect(draftDate(w.ctx, '2026-11-25')).toBe('2026-11-25');
     confirmDraft(w.ctx, draft.id, { paid: null });
-    expect(listExpenses(w.ctx).find((e) => e.id === draft.id)).toMatchObject({ status: 'posted', expense_date: '2026-11-30' });
+    expect(listExpenses(w.ctx).find((e) => e.id === draft.id)).toMatchObject({ status: 'posted', expense_date: '2026-11-21' });
     expect(balance(w.ctx, 'exp_rent')).toBe(3_000_000);
     expectBalanced(w.ctx);
   });
