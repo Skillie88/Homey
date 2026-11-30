@@ -381,10 +381,30 @@ export function addRecurringExpense(ctx: Ctx, input: { name: string; accountId: 
   return id;
 }
 
+/**
+ * Change a monthly cost. A draft of it that is still waiting to be confirmed follows the change
+ * (amount, category, name, day within its month); a stopped cost takes its waiting drafts away.
+ * Confirmed costs stay as they were.
+ */
 export function updateRecurringExpense(ctx: Ctx, id: string, patch: Partial<Pick<RecurringRow, 'name' | 'account_id' | 'amount_minor' | 'day_of_month' | 'active'>>): void {
   ctx.db.tx(() => {
+    if (patch.day_of_month !== undefined) patch = { ...patch, day_of_month: Math.min(28, Math.max(1, patch.day_of_month)) };
     ctx.db.update('recurring_expenses', id, { ...patch, ...stamp(ctx) });
     audit(ctx, 'update', 'recurring_expense', id, patch);
+    const waiting = ctx.db.all<{ id: string; period: string | null }>("SELECT id, period FROM expenses WHERE recurring_id = ? AND status = 'draft'", [id]);
+    for (const d of waiting) {
+      if (patch.active === 0) {
+        ctx.db.update('expenses', d.id, { status: 'void', ...stamp(ctx) });
+        audit(ctx, 'discard_draft', 'expense', d.id);
+        continue;
+      }
+      const follow: Row = {};
+      if (patch.amount_minor !== undefined) follow.amount_minor = patch.amount_minor;
+      if (patch.account_id !== undefined) follow.account_id = patch.account_id;
+      if (patch.name !== undefined) follow.memo = patch.name;
+      if (patch.day_of_month !== undefined && d.period) follow.expense_date = `${d.period}-${String(Math.min(patch.day_of_month, daysInMonth(d.period as MonthStr))).padStart(2, '0')}`;
+      if (Object.keys(follow).length > 0) ctx.db.update('expenses', d.id, { ...follow, ...stamp(ctx) });
+    }
   });
 }
 

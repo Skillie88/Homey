@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acct, countCash, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
+import { acct, addRecurringExpense, confirmDraft, countCash, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
 import { balance, balanceIn, expectBalanced, world } from './helpers';
 
 const drawer = (w: ReturnType<typeof world>, currency = 'LKR') => moneyBalances(w.ctx).find((b) => b.key === `cash_${currency.toLowerCase()}`)!;
@@ -101,6 +101,26 @@ describe('a foreign bill can be paid in rupees; a drawer never goes below zero u
     // The bank may be overdrawn; only cash drawers are asked about.
     expect(drawerShortfall(w.ctx, acct(w.ctx, 'bank'), 100)).toBeNull();
     expect(drawerShortfall(w.ctx, drawer(w).accountId, 100)).toEqual({ currency: 'LKR', balanceMinor: 0 });
+    expectBalanced(w.ctx);
+  });
+});
+
+describe('monthly costs: the waiting draft follows a change', () => {
+  it('amount, day and category change the draft not yet confirmed; stopping takes it away; a confirmed one stays', () => {
+    const w = world('2026-11-10');
+    const id = addRecurringExpense(w.ctx, { name: 'Licences', accountId: acct(w.ctx, 'exp_licences'), amountMinor: 400_000, dayOfMonth: 15 });
+    ensureRecurringDrafts(w.ctx);
+    const draft = () => listExpenses(w.ctx).find((e) => e.recurring_id === id && e.period === '2026-11')!;
+    updateRecurringExpense(w.ctx, id, { amount_minor: 450_000, day_of_month: 20, account_id: acct(w.ctx, 'exp_other'), name: 'Licences and fees' });
+    expect(draft()).toMatchObject({ status: 'draft', amount_minor: 450_000, expense_date: '2026-11-20', account_id: acct(w.ctx, 'exp_other'), memo: 'Licences and fees' });
+    confirmDraft(w.ctx, draft().id, { paid: null });
+    updateRecurringExpense(w.ctx, id, { amount_minor: 500_000 });
+    expect(draft()).toMatchObject({ status: 'posted', amount_minor: 450_000 });
+
+    const other = addRecurringExpense(w.ctx, { name: 'Internet', accountId: acct(w.ctx, 'exp_internet'), amountMinor: 300_000, dayOfMonth: 1 });
+    ensureRecurringDrafts(w.ctx);
+    updateRecurringExpense(w.ctx, other, { active: 0 });
+    expect(listExpenses(w.ctx, { status: 'draft' })).toEqual([]);
     expectBalanced(w.ctx);
   });
 });
