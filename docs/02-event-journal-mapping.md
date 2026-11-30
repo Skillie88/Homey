@@ -193,6 +193,8 @@ they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more �
 
 ### 11. Owner money — `ownerDrawing`, `ownerContribution`
 `Dr Owner drawings / Cr Cash | Bank` · `owner_drawing` — **not an expense**, not in profit.
+Dollars or euros taken out leave at what they are worth in the drawer (its average rate), so no exchange gain or
+loss arises; the screen asks for no rate, except when no rate of that day is known (fewer in the drawer than taken).
 `Dr Cash | Bank / Cr Owner capital` · `owner_capital`.
 
 ### 12. Refund, discount, no-show, cancellation

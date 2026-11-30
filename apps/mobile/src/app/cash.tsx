@@ -103,6 +103,10 @@ export default function CashScreen() {
   const drawers = balances.filter((b) => b.key.startsWith('cash_'));
   const accountChoices = (list: MoneyBalance[]) => list.map((b) => ({ value: b.accountId, label: `${name(b)} · ${money(b.amount, b.currency)}` }));
   const foreign = currency !== BASE_CURRENCY;
+  // Money put in needs the day's rate. Dollars taken out leave at what they are worth in the drawer
+  // (the core's rule: not a cost, no exchange gain or loss), so a rate field there would be ignored;
+  // it is only asked when no rate of that day is known (the drawer has fewer dollars than taken).
+  const askRate = foreign && (action === 'contribution' || (action === 'drawing' && !getRate(ctx, currency, date)));
   // Starting cash: a foreign amount needs the rate of that day; the screen asks for it only then.
   const startForeign = FOREIGN.filter((c) => valueOf(startCash[c], moneyRule(c), 0) > 0);
   const startRatesE6 = ratesOnScreen(startRates);
@@ -152,7 +156,7 @@ export default function CashScreen() {
     const typed: Array<[string, NumberRule]> =
       action === 'opening'
         ? [...DRAWER_CURRENCIES.map((c): [string, NumberRule] => [startCash[c] ?? '', moneyRule(c)]), [startCash.bank ?? '', moneyRule()], ...startForeign.map((c): [string, NumberRule] => [startRates[c] ?? '', RATE_FIELD])]
-        : [[amount, action === 'count' ? countRule(amountCurrency) : moneyRule(amountCurrency)], [received, moneyRule(to?.currency)], [fee, moneyRule()], [foreign && (action === 'drawing' || action === 'contribution') ? rate : '', NUMBER_RULES.rate]];
+        : [[amount, action === 'count' ? countRule(amountCurrency) : moneyRule(amountCurrency)], [received, moneyRule(to?.currency)], [fee, moneyRule()], [askRate ? rate : '', NUMBER_RULES.rate]];
     if (!check(...typed)) return;
     if (action === 'opening') {
       if (startMissing) return void notify(t('errors.missing_rate', { currency: startMissing }));
@@ -197,8 +201,8 @@ export default function CashScreen() {
       return;
     }
     if (action === 'drawing' || action === 'contribution') {
-      if (foreign && !valueOf(rate, NUMBER_RULES.rate)) return void notify(t('errors.missing_rate', { currency }));
-      const input = { amountMinor, currency, method, rateE6: foreign ? rateFromDecimal(rate) : undefined, date, memo: memo.trim() || undefined };
+      if (askRate && !valueOf(rate, NUMBER_RULES.rate)) return void notify(t('errors.missing_rate', { currency }));
+      const input = { amountMinor, currency, method, rateE6: askRate ? rateFromDecimal(rate) : undefined, date, memo: memo.trim() || undefined };
       if (action === 'drawing' && !(await drawerAllows(ctx, t, { method, currency }, amountMinor))) return;
       if (run(() => (action === 'drawing' ? ownerDrawing(ctx, input) : ownerContribution(ctx, input)))) finish();
       return;
@@ -294,7 +298,7 @@ export default function CashScreen() {
               <Txt variant="small">{t(action === 'drawing' ? 'money.drawing_hint' : 'money.contribution_hint')}</Txt>
               <MoneyField testID="cash-amount" label={t('common.amount')} currency={currency} value={amount} onChangeText={setAmount} placeholder="0" />
               <Chips testID="cash-currency" label={t('common.currency')} value={currency} onChange={pickCurrency} options={['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} />
-              {foreign ? <Field testID="cash-rate" label={t('common.rate_for', { currency })} number={NUMBER_RULES.rate} value={rate} onChangeText={setRate} /> : null}
+              {askRate ? <Field testID="cash-rate" label={t('common.rate_for', { currency })} number={NUMBER_RULES.rate} value={rate} onChangeText={setRate} /> : null}
               {methodChips}
               <Field label={`${t('money.memo')} (${t('common.optional')})`} value={memo} onChangeText={setMemo} />
             </>
