@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { fill, type Dict } from '@/i18n';
+import { standing } from '@/lib/billing';
 import { type PublicCloudConfig, useCloudSession } from '@/lib/supabase-browser';
 
 interface Props {
@@ -87,6 +88,12 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
     try {
       const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ ...body, lang }) });
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string; reason?: string };
+      if (res.status === 409 && data.error === 'already_subscribed') {
+        // A subscription of this guesthouse can still be paid or fixed: no second Checkout.
+        setBusy(false);
+        setMessage({ tone: '', text: t.already_started });
+        return void load();
+      }
       if (!res.ok || !data.url) {
         // The name of what went wrong is shown too, so the owner can pass it on to support.
         const code = [res.status, data.error, data.reason].filter(Boolean).join(' ');
@@ -162,6 +169,8 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
       {properties?.map((p) => {
         const owner = p.role === 'owner';
         const live = p.status === 'active' || p.status === 'trialing' || p.status === 'past_due';
+        // Start Cloud only when nothing of this guesthouse can still be paid or fixed (billing.ts, standing).
+        const canStart = standing(p.status) === null || standing(p.status) === 'ended';
         return (
           <div className="card stack" key={p.id}>
             <h2>{p.name}</h2>
@@ -180,7 +189,7 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
               <dd>{p.role}</dd>
             </dl>
             {!owner ? <p className="muted small">{t.owner_only}</p> : null}
-            {owner && !live ? (
+            {owner && canStart ? (
               <div className="actions">
                 <button type="button" className={`btn ${highlight === 'yearly' ? 'secondary' : ''}`} disabled={busy} onClick={() => void go('/api/stripe/checkout', { propertyId: p.id, interval: 'monthly' })}>
                   {pricing.start_monthly}

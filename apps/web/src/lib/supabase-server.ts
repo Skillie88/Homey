@@ -75,16 +75,33 @@ export async function getSubscriptionByStripeId(env: CloudEnv, subscriptionId: s
   return rows?.[0] ?? null;
 }
 
-/** The `subscriptions` table as the webhook sees it (secret key). */
+/**
+ * The `subscriptions` table as the webhook sees it (secret key). A write lands only while the row is
+ * still the one that was read: insert skips an existing row, replace filters on the `updated_at` it
+ * read, and PostgREST answers with the rows it changed (none: somebody else wrote first).
+ */
 export function subscriptionStore(env: CloudEnv): BillingStore {
+  const stamped = (row: SubscriptionRow) => JSON.stringify({ ...row, updated_at: new Date().toISOString() });
   return {
+    byProperty: (propertyId) => getSubscription(env, propertyId),
     byStripeId: (subscriptionId) => getSubscriptionByStripeId(env, subscriptionId),
-    upsert: async (row) => {
-      await service(env, 'subscriptions?on_conflict=property_id', {
+    insert: async (row) => {
+      const written = await service<SubscriptionRow[]>(env, 'subscriptions?on_conflict=property_id', {
         method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({ ...row, updated_at: new Date().toISOString() }),
+        headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+        body: stamped(row),
       });
+      return (written?.length ?? 0) > 0;
+    },
+    replace: async (current, row) => {
+      if (!current.updated_at) return false;
+      const where = `property_id=eq.${encodeURIComponent(current.property_id)}&updated_at=eq.${encodeURIComponent(current.updated_at)}`;
+      const written = await service<SubscriptionRow[]>(env, `subscriptions?${where}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: stamped(row),
+      });
+      return (written?.length ?? 0) > 0;
     },
   };
 }

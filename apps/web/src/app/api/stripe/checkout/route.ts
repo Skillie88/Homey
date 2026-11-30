@@ -1,12 +1,15 @@
 import { isLang, site } from '@/config';
 import { baseUrl, fail, isUuid, json, readJson, sameOrigin } from '@/lib/http';
-import { priceFor, stripe } from '@/lib/stripe';
-import { bearer, cloudEnv, getSubscription, memberRole, userFromToken } from '@/lib/supabase-server';
+import { checkoutBlocker } from '@/lib/billing';
+import { ourPrices, priceFor, stripe } from '@/lib/stripe';
+import { bearer, cloudEnv, getSubscription, memberRole, subscriptionStore, userFromToken } from '@/lib/supabase-server';
 
 /**
  * POST /api/stripe/checkout  { propertyId, interval: "monthly" | "yearly", lang? }
  * Authorization: Bearer <Supabase access token>. Only the owner of the property can subscribe.
  * Returns { url } of a Stripe-hosted Checkout page. Card details never touch this site.
+ * 409 already_subscribed while a subscription of the guesthouse can still be paid or fixed
+ * (billing.ts, checkoutBlocker): the owner uses "Manage payment" instead of paying twice.
  */
 export async function POST(request: Request) {
   const env = cloudEnv();
@@ -31,7 +34,8 @@ export async function POST(request: Request) {
     if ((await memberRole(env, propertyId, user.id)) !== 'owner') return fail(403, 'owner_only');
 
     const existing = await getSubscription(env, propertyId);
-    if (existing && (existing.status === 'active' || existing.status === 'trialing')) return fail(409, 'already_subscribed');
+    const blocked = await checkoutBlocker({ stripe: client, store: subscriptionStore(env), prices: ourPrices() }, { propertyId, row: existing, email: user.email });
+    if (blocked) return fail(409, blocked, 'Cloud is already started for this guesthouse.');
 
     const back = `${baseUrl(request)}/${lang}/account`;
     const session = await client.checkout.sessions.create({

@@ -173,6 +173,7 @@
     "plan_cloud": "On",
     "status_none": "Not started",
     "manage": "Manage payment",
+    "already_started": "Cloud is already started for this guesthouse: use Manage payment.",
     "owner_only": "Only the owner can change payment or delete data.",
     "checkout_success": "Thank you. Cloud is being switched on; this can take a minute.",
     "checkout_cancelled": "The payment was cancelled. Nothing was charged.",
