@@ -194,6 +194,8 @@ export function updateProperty(
     if (patch.service_charge_bps !== undefined && (patch.service_charge_bps < 0 || patch.service_charge_bps > 5000)) {
       throw new DomainError('invalid_rate');
     }
+    // Closing a month that has not ended yet would refuse today's own sales and stays.
+    if (patch.locked_through && patch.locked_through !== before.locked_through && patch.locked_through > ctx.today()) throw new DomainError('lock_in_future');
     ctx.db.update('property', ctx.propertyId, { ...patch, ...stamp(ctx) });
     audit(ctx, 'update', 'property', ctx.propertyId, { before: pick(before, Object.keys(patch)), after: patch });
   });

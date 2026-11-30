@@ -10,6 +10,7 @@
   "missing_rate": "Enter today's exchange rate for {{currency}} first.",
   "reason_required": "Give a reason.",
   "period_locked": "This month is closed. Entries up to {{date}} cannot be changed.",
+  "lock_in_future": "The closing date cannot be after today.",
   "already_void": "This was already cancelled.",
   "already_reversed": "This was already reversed.",
   "already_credited": "These charges were already credited.",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acct, addRecurringExpense, confirmDraft, countCash, draftDate, updateProperty, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
+import { acct, addRecurringExpense, confirmDraft, countCash, draftDate, getProperty, updateProperty, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
 import { balance, balanceIn, expectBalanced, world } from './helpers';
 
 const drawer = (w: ReturnType<typeof world>, currency = 'LKR') => moneyBalances(w.ctx).find((b) => b.key === `cash_${currency.toLowerCase()}`)!;
@@ -137,5 +137,15 @@ describe('a monthly cost dated in a closed month', () => {
     expect(listExpenses(w.ctx).find((e) => e.id === draft.id)).toMatchObject({ status: 'posted', expense_date: '2026-11-30' });
     expect(balance(w.ctx, 'exp_rent')).toBe(3_000_000);
     expectBalanced(w.ctx);
+  });
+});
+
+describe('closing date', () => {
+  it('cannot be after today; today and earlier are fine', () => {
+    const w = world('2026-12-03');
+    expect(() => updateProperty(w.ctx, { locked_through: '2026-12-31' })).toThrow(/lock_in_future/);
+    updateProperty(w.ctx, { locked_through: '2026-11-30' });
+    updateProperty(w.ctx, { locked_through: '2026-12-03' });
+    expect(getProperty(w.ctx).locked_through).toBe('2026-12-03');
   });
 });

@@ -68,7 +68,7 @@ their own words.
 
 | # | Screen | Phase | Notes |
 |---|---|---|---|
-| S1 | Property, rooms, seasonal rates | 1 | |
+| S1 | Property, rooms, seasonal rates | 1 | **Close past months**: nothing can be changed up to and including that date; a date after today is refused (“The closing date cannot be after today.”). |
 | S2 | Products and prices (`/settings/extras`, one product `/settings/product`) | 1 | List of every product and group (products indented under their group, stock left shown as now / at last refill), **Add a product** (no limit) and **Add a group**, hidden ones under **Hidden** with **Show again**. A product opens to change name, price, estimated cost, picture, group, revenue category, **Keep stock of this** (on by default for food, drinks and unknown products, off for services and rides; when on: **How many do you have now?**, or **Takes from stock: …** an existing stock item), **Hide this product**. A group: name, picture, its products, **Add a product to this group**, **Hide this group**. |
 | S3 | Channels | 1 | Default commission, payment model, payout delay; iCal URL (2) |
 | S4 | Fixed monthly costs | 1 | Recurring drafts. Changing a cost (amount, category, name, day) changes its draft still waiting under **To confirm**; stopping it takes that draft away. Confirmed costs stay. A draft dated in a closed month is confirmed on the first open day (“This month is closed, so it is booked on ….”) or discarded. |
