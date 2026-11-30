@@ -7,7 +7,7 @@ import { type BookingView, getBooking, settlementRates, voidLineEntries } from '
 import { issueStock, restoreStock } from './inventory';
 import { type ExtraItemRow, requireRate } from './setup';
 import type { Tender } from './payments';
-import { type Source, type Target, allocateSettlement, depositBuckets, receivableBuckets } from './settle';
+import { type Source, type Target, allocateSettlement, depositBuckets, receivableBuckets, splitOverpayment } from './settle';
 
 export type FolioKind = 'night' | 'extra' | 'ride' | 'discount' | 'fee';
 
@@ -496,6 +496,8 @@ export interface CheckoutPreview {
   remaining: number;
   /** LKR paid above the bill, booked as tip income by the checkout (`overpaidAsTip`). */
   tip: number;
+  /** LKR paid above the bill by less than the smallest unit of the foreign money paid in: rounding, not a tip. */
+  rounding: number;
   /** The discount as it will stand on the bill, service charge and tax included (negative). */
   discount: { currency: string; gross: number } | null;
 }
@@ -537,7 +539,7 @@ export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMi
   if (owed.some((o) => rate(o.currency) <= 0) || tenders.some((t) => rate(t.currency) <= 0)) {
     // A rate is missing: the screen asks for it before the payment can be taken.
     const due = dueInBase(view, rates);
-    return { due, paid, remaining: due - paid, tip: 0, discount };
+    return { due, paid, remaining: due - paid, tip: 0, rounding: 0, discount };
   }
 
   // 1. Deposits and credits first, as `applyCredits` does at the start of `takePayment`.
@@ -550,12 +552,12 @@ export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMi
   }
   const valued = (list: Target[]) => list.reduce((s, o) => s + toBase(o.txn, o.currency, rate(o.currency)), 0);
   const due = valued(open) - unused;
-  if (tenderSources.length === 0) return { due, paid: 0, remaining: due, tip: 0, discount };
+  if (tenderSources.length === 0) return { due, paid: 0, remaining: due, tip: 0, rounding: 0, discount };
 
   // 2. The tenders against what is still open, as `takePayment` allocates them.
   const second = allocateSettlement(tenderSources, open, rates);
   const applied = second.used.reduce((s, u) => s + u.value, 0);
   const over = paid - applied;
   const left = open.map((o, i) => ({ currency: o.currency, txn: o.txn - second.cleared[i].txn, base: 0 })).filter((o) => o.txn > 0);
-  return { due, paid, remaining: valued(left) - unused - over, tip: over, discount };
+  return { due, paid, remaining: valued(left) - unused - over, ...splitOverpayment(over, tenders, rates), discount };
 }

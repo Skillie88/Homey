@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type ExtraItemRow, cancelSale, correctSale, correctionTenders, defaultExtraName, getRate, getSale, issueSaleReceipt, listAllExtraItems, priceBasket, rateToDecimal } from '@homey/core';
+import { BASE_CURRENCY, type ExtraItemRow, cancelSale, correctSale, correctionTenders, defaultExtraName, getRate, getSale, issueSaleReceipt, listAllExtraItems, previewSale, rateToDecimal } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, Pressable, View } from 'react-native';
@@ -7,7 +7,7 @@ import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Divider, Field, Info, Line, Screen, Section, Txt, money } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 import { ProductMenu } from '@/ui/ProductMenu';
-import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, missingRateOf, paidOf, realTenders } from '@/ui/Tenders';
+import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, missingRateOf, realTenders } from '@/ui/Tenders';
 import { colors, icon, space } from '@/ui/theme';
 
 const qtyText = (milli: number) => (milli % 1000 === 0 ? String(milli / 1000) : (milli / 1000).toFixed(2));
@@ -37,7 +37,6 @@ export default function SaleDetailScreen() {
   const lines = basketOf(qty, ids);
   const kept = lines.filter((l) => l.qtyMilli > 0);
   const key = JSON.stringify(kept);
-  const newTotal = useQuery((c) => (kept.length ? priceBasket(c, kept.map((l) => ({ ...l, unitPriceMinor: sale.lines.find((x) => x.extraItemId === l.extraItemId)?.unitPriceMinor })), sale.date).totalBase : 0), [key, sale]);
   const ratesE6 = useMemo(() => {
     const out: Record<string, number> = { LKR: 1_000_000 };
     for (const c of FOREIGN) {
@@ -46,11 +45,18 @@ export default function SaleDetailScreen() {
     }
     return out;
   }, [rates]);
-  const paid = paidOf(tenders, ratesE6);
-  const short = newTotal - paid;
-  const tip = paid > newTotal ? paid - newTotal : 0;
   const missingRate = missingRateOf(tenders, ratesE6);
   const foreignUsed = FOREIGN.filter((c) => tenders.some((x) => x.currency === c));
+  const saleRates = Object.fromEntries(foreignUsed.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]]));
+  // The core says what "Save" will book for the sale as it should be (at the prices it was sold at).
+  const pay = useQuery(
+    (c) => previewSale(c, { lines: kept.map((l) => ({ ...l, unitPriceMinor: sale.lines.find((x) => x.extraItemId === l.extraItemId)?.unitPriceMinor })), tenders: realTenders(tenders), rates: saleRates, date: sale.date }),
+    [key, sale, JSON.stringify(tenders), JSON.stringify(saleRates)],
+  );
+  const newTotal = pay.dueBase;
+  const paid = pay.paidBase;
+  const short = pay.short;
+  const tip = pay.tip;
 
   const nameOf = (l: { key: string | null; name: string | null }) => defaultExtraName(l.key, l.name, lang) ?? l.name ?? '';
   const newRows = added.map((x) => all.find((p) => p.id === x)).filter((p): p is ExtraItemRow => !!p);
@@ -92,8 +98,7 @@ export default function SaleDetailScreen() {
   }, [picking, groupId]);
 
   const save = () => {
-    const rateMap = Object.fromEntries(foreignUsed.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]]));
-    const next = act(() => correctSale(ctx, id, { lines: kept, tenders: realTenders(tenders), rates: rateMap }));
+    const next = act(() => correctSale(ctx, id, { lines: kept, tenders: realTenders(tenders), rates: saleRates }));
     if (next) router.replace(`/sale/${next}`);
   };
 

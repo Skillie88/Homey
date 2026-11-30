@@ -4,7 +4,7 @@ import { type Bucket, type CashCategory, type LineInput, bucket, buckets, cr, dr
 import { BASE_CURRENCY, RATE_ONE, assertMinor, isCurrency, toBase } from '../money';
 import { getBooking, settlementRates } from './bookings';
 import { requireRate, setRate } from './setup';
-import { type Source, allocateSettlement, applyCredits, fxLines, receivableBuckets } from './settle';
+import { type Source, allocateSettlement, applyCredits, fxLines, receivableBuckets, splitOverpayment } from './settle';
 
 export interface Tender {
   amountMinor: number;
@@ -129,6 +129,8 @@ export interface PaymentResult {
   balances: Bucket[];
   /** LKR booked as tip income (only with `overpaidAsTip`). */
   tip: number;
+  /** LKR paid above the bill by less than the smallest unit of the foreign money paid in: booked as FX, not as a tip. */
+  rounding: number;
 }
 
 /**
@@ -163,6 +165,7 @@ export function takePayment(ctx: Ctx, input: TakePaymentInput): PaymentResult {
     let paidBase = 0;
     let fx = 0;
     let tip = 0;
+    let rounding = 0;
     if (input.tenders.length > 0) {
       const sources: Source[] = input.tenders.map((t) => ({ currency: t.currency, txn: t.amountMinor, value: toBase(t.amountMinor, t.currency, rates[t.currency]) }));
       paidBase = sources.reduce((s, x) => s + x.value, 0);
@@ -190,12 +193,15 @@ export function takePayment(ctx: Ctx, input: TakePaymentInput): PaymentResult {
         lines.push(cr(receivable, c.txn, { currency: c.currency, base: c.base, bookingId: b.id, channelId: b.channel_id }));
       }
       if (change > 0) lines.push(cr(acct(ctx, 'cash_lkr'), change, { cash: 'guest_receipt', bookingId: b.id }));
-      // Anything paid beyond the bill and not handed back is a tip, or else a credit in the guest's favour.
-      if (over - change > 0 && input.overpaidAsTip) {
-        tip = over - change;
+      // Anything paid beyond the bill and not handed back is a tip, or else a credit in the guest's favour;
+      // less than the smallest unit of the foreign money paid in is rounding (an exchange difference).
+      const extra = splitOverpayment(over - change, input.tenders, rates);
+      rounding = extra.rounding;
+      if (extra.tip > 0 && input.overpaidAsTip) {
+        tip = extra.tip;
         lines.push(tipIncomeLine(ctx, tip, { bookingId: b.id }));
-      } else if (over - change > 0) lines.push(cr(receivable, over - change, { bookingId: b.id, channelId: b.channel_id }));
-      lines.push(...fxLines(ctx, result.fx, { bookingId: b.id }));
+      } else if (extra.tip > 0) lines.push(cr(receivable, extra.tip, { bookingId: b.id, channelId: b.channel_id }));
+      lines.push(...fxLines(ctx, result.fx + rounding, { bookingId: b.id }));
 
       entryId = post(ctx, { date, eventType: 'guest_payment', sourceTable: 'bookings', sourceId: b.id, lines });
       input.tenders.forEach((t, i) => {
@@ -221,8 +227,8 @@ export function takePayment(ctx: Ctx, input: TakePaymentInput): PaymentResult {
 
     const after = receivableBuckets(ctx, b.id);
     const balances: Bucket[] = [...after.owed.map((o) => ({ currency: o.currency, txn: o.txn, base: o.base })), ...after.credits];
-    audit(ctx, 'payment', 'booking', b.id, { tenders: input.tenders, rates, change, paidBase, fx, tip });
-    return { entryId, paidBase, fx, balances, tip };
+    audit(ctx, 'payment', 'booking', b.id, { tenders: input.tenders, rates, change, paidBase, fx, tip, rounding });
+    return { entryId, paidBase, fx, balances, tip, rounding };
   });
 }
 

@@ -7,7 +7,7 @@ import {
   addDiscount,
   checkOut,
   clearCheckoutDraft,
-  fromBase,
+  fromBaseCovering,
   getFolio,
   getRate,
   getRateInfo,
@@ -138,7 +138,7 @@ export default function CheckoutScreen() {
         <Row>
           {FOREIGN.filter((c) => ratesE6[c]).map((c) => (
             <Txt key={c} testID={`due-${c}`} color={colors.muted}>
-              {t('booking.or_in', { amount: money(fromBase(Math.max(due, 0), c, ratesE6[c]), c) })}
+              {t('booking.or_in', { amount: money(fromBaseCovering(Math.max(due, 0), c, ratesE6[c]), c) })}
             </Txt>
           ))}
         </Row>

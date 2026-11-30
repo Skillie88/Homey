@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type CheckoutDraft, type PayMethod, type Tender, fromBase, toBase } from '@homey/core';
+import { BASE_CURRENCY, type CheckoutDraft, type PayMethod, type Tender, fromBaseCovering } from '@homey/core';
 
 import { useApp } from '@/lib/app';
 import { Btn, Card, Chips, Info, MoneyField, Row, Txt, amountOf, money } from '@/ui';
@@ -9,17 +9,6 @@ const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
 const METHODS: PayMethod[] = ['cash', 'card', 'bank'];
 
 export const emptyTender = (): TenderDraft => ({ amount: '', currency: BASE_CURRENCY, method: 'cash' });
-
-/** LKR value of one typed amount at the rates on screen (0 while its rate is missing). */
-export function tenderValue(minor: number, currency: string, ratesE6: Record<string, number>): number {
-  if (currency === BASE_CURRENCY) return minor;
-  return ratesE6[currency] ? toBase(minor, currency, ratesE6[currency]) : 0;
-}
-
-/** LKR value of everything typed. */
-export function paidOf(tenders: TenderDraft[], ratesE6: Record<string, number>): number {
-  return tenders.reduce((s, x) => s + tenderValue(amountOf(x.amount || '0', x.currency) ?? 0, x.currency, ratesE6), 0);
-}
 
 /** The typed amounts as tenders for the core (empty rows left out). */
 export function realTenders(tenders: TenderDraft[]): Tender[] {
@@ -45,7 +34,8 @@ export function Tenders({ tenders, onChange, ratesE6, remaining }: { tenders: Te
 
   const fillRest = (currency: string) => {
     if (remaining <= 0 || (currency !== BASE_CURRENCY && !ratesE6[currency])) return;
-    const minor = currency === BASE_CURRENCY ? remaining : fromBase(remaining, currency, ratesE6[currency]);
+    // The smallest amount that covers the rest, so it never falls short by a rounding.
+    const minor = currency === BASE_CURRENCY ? remaining : fromBaseCovering(remaining, currency, ratesE6[currency]);
     const empty = tenders.findIndex((x) => !x.amount);
     const row: TenderDraft = { amount: amountText(minor), currency, method: 'cash' };
     onChange(empty >= 0 ? tenders.map((x, j) => (j === empty ? row : x)) : [...tenders, row]);

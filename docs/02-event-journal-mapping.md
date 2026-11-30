@@ -138,6 +138,11 @@ receivable and shows as balance due. Overpayment stays as a credit (change due /
 `overpaidAsTip` is set (the checkout screen does): then what is received above what is due is a tip,
 `Cr Tips` in LKR in the same entry. A bill of 9 000 paid 9 500 → `Dr Cash 9 500 / Cr Guest receivable 9 000 / Cr Tips 500`.
 Paid in two currencies, the tip is what is left after converting each tender at the payment rate.
+**Rounding is not a tip** (`splitOverpayment`): what is paid above the bill by less than the smallest unit of
+the foreign money paid in is booked like any other exchange difference, `Cr FX loss / gain` in the same entry,
+never as a tip or a credit. LKR 29,255 paid with USD 95.92 at 305 (LKR 29,255.60) → `Cr FX loss / gain 0.60`.
+"Rest in USD" asks for the smallest amount that covers the rest (`fromBaseCovering`), so it never falls short.
+The same holds for a walk-in sale (3a).
 
 ### 8. Tip and service charge — `addTip`, `payOutTips`
 Two different tips. **Paid above the bill** (sale and checkout, see 3a and 7) is the owner's income:
