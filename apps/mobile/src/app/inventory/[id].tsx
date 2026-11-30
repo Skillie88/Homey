@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { amountOf, Banner, Btn, Card, Chips, Empty, Field, Info, ListItem, money, MoneyField, Row, Screen, Section, Stat } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
+import { drawerAllows } from '@/ui/drawer';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
 import { NoAccess } from '@/ui/NoAccess';
@@ -40,12 +41,13 @@ export default function InventoryItemScreen() {
 
   const linked = extras.find((e) => e.inventory_item_id === item.id) ?? null;
 
-  const buy = () => {
+  const buy = async () => {
     if (!check([qty, SOME], [total, moneyRule()])) return;
     const qtyMilli = valueOf(qty, SOME, 0);
     const totalCostMinor = amountOf(total || '0', BASE_CURRENCY);
     if (!(qtyMilli > 0)) return void notify(t('errors.invalid_quantity'));
     if (totalCostMinor === null || totalCostMinor < 0) return void notify(t('errors.invalid_amount'));
+    if ((how === 'cash' || how === 'bank' || how === 'card') && !(await drawerAllows(ctx, t, { method: how, currency: BASE_CURRENCY }, totalCostMinor))) return;
     const ok = run(() => purchaseStock(ctx, { itemId: item.id, qtyMilli, totalCostMinor, paid: how === 'later' ? null : how }));
     if (ok) {
       setQty('');
@@ -125,7 +127,7 @@ export default function InventoryItemScreen() {
               { value: 'opening', label: t('money.buy_opening') },
             ]}
           />
-          <Btn testID="buy-save" label={t('money.buy_save')} onPress={buy} />
+          <Btn testID="buy-save" label={t('money.buy_save')} onPress={() => void buy()} />
         </Card>
       </Section>
 

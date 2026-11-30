@@ -1,20 +1,17 @@
 import {
   type TrialBalanceRow,
   accountName,
+  accountantFigures,
   balanceSheet,
-  cashSummary,
   dashboard,
   formatAmount,
   generalLedger,
-  taxSummary,
   getProperty,
   journal,
   listAccounts,
-  minDate,
-  monthEnd,
   monthOf,
-  monthStart,
   profitAndLoss,
+  reportPeriod,
   toXlsx,
   trialBalance,
   verifyLedger,
@@ -46,10 +43,10 @@ export default function AccountantScreen() {
   const [limit, setLimit] = useState(PAGE);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
-  const from = monthStart(month);
-  const to = monthEnd(month);
-  // Balances "as of": the end of the chosen month, but never a date in the future.
-  const asOf = month === monthOf(today) ? today : to;
+  // One rule with the dashboard and every file below (`reportPeriod`): the running month through today,
+  // so nights booked ahead count from their own day on; balances are taken on the same day.
+  const { from, to } = useQuery((ctx) => reportPeriod(ctx, month), [month, today]);
+  const asOf = to;
 
   const nameOf = (a: { key: string; name: string | null }) => accountName(a, lang);
   const eventLabel = (type: string) => {
@@ -61,7 +58,7 @@ export default function AccountantScreen() {
   };
 
   const tb = useQuery((ctx) => trialBalance(ctx, asOf), [asOf]);
-  const pnl = useQuery((ctx) => profitAndLoss(ctx, from, minDate(to, asOf)), [from, to, asOf]);
+  const pnl = useQuery((ctx) => profitAndLoss(ctx, from, to), [from, to]);
   const bs = useQuery((ctx) => balanceSheet(ctx, asOf), [asOf]);
   const entries = useQuery((ctx) => (tab === 'journal' ? journal(ctx, { from, to, limit: limit + 1 }) : []), [tab, from, to, limit]);
   const accounts = useQuery((ctx) => listAccounts(ctx, { includeArchived: true }));
@@ -76,12 +73,12 @@ export default function AccountantScreen() {
       void notify(errorMessage(e, t));
     }
   };
-  const exportJournal = () => run(() => shareText(journalCsv(journal(ctxExport, { from, to, limit: 100_000 }), nameOf, eventLabel), `homesty-journal-${month}.csv`, 'text/csv'));
-  const exportTrial = () => run(() => shareText(trialBalanceCsv(tb, nameOf), `homesty-trial-balance-${asOf}.csv`, 'text/csv'));
+  const exportJournal = () => run(() => shareText(journalCsv(accountantFigures(ctxExport, month, { entries: true }).entries, nameOf, eventLabel), `homesty-journal-${month}.csv`, 'text/csv'));
+  const exportTrial = () => run(() => shareText(trialBalanceCsv(accountantFigures(ctxExport, month).trial, nameOf), `homesty-trial-balance-${asOf}.csv`, 'text/csv'));
   const exportXlsx = () =>
     run(() =>
       shareBytes(
-        toXlsx(accountantSheets({ entries: journal(ctxExport, { from, to, limit: 100_000 }), trial: tb, pnl: profitAndLoss(ctxExport, from, to), nameOf, eventLabel })),
+        toXlsx(accountantSheets({ nameOf, eventLabel, ...accountantFigures(ctxExport, month, { entries: true }) })),
         `homesty-accounts-${month}.xlsx`,
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       ),
@@ -89,16 +86,17 @@ export default function AccountantScreen() {
   const exportReport = () =>
     run(() => {
       const d = dashboard(ctxExport, month);
+      const figures = accountantFigures(ctxExport, month);
       const html = monthlyReportHtml({
         propertyName: getProperty(ctxExport).name,
         periodLabel: periodLabel(month, t),
         generatedAt: today,
         lang,
-        pnl,
-        cash: cashSummary(ctxExport, from, minDate(to, asOf)),
-        trialBalance: tb,
+        pnl: figures.pnl,
+        cash: figures.cash,
+        trialBalance: figures.trial,
         outstanding: { guests: d.outstandingGuests, platforms: d.outstandingPlatforms, unpaidBills: d.unpaidBills, heldForOthers: d.heldForOthers },
-        tax: taxSummary(ctxExport, from, minDate(to, asOf)),
+        tax: figures.tax,
         nameOf,
         t,
       });

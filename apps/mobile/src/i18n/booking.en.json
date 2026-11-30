@@ -12,6 +12,7 @@
   "arrival": "Arrival",
   "leaving": "Leaving",
   "rate": "Price per night",
+  "rate_one_price": "A price typed here is used for every night.",
   "adults": "Adults",
   "children": "Children",
   "channel": "Booked through",

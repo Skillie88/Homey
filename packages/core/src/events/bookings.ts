@@ -4,7 +4,7 @@ import { addDays, assertDate, diffDays, nightsOf } from '../dates';
 import { type BlockKind, type BookingSpan, type IcalBlockRow, LONG_STAY_NIGHTS, blockKind, explainIcalBlocks, matchBlocks } from '../ical';
 import { stableId } from '../ids';
 import { cr, dr, post, reverse } from '../ledger';
-import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, formatMoney, isCurrency } from '../money';
+import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, formatMoney, fromBase, isCurrency, toBase } from '../money';
 import { chargeCredits, loadPricing, priceCharge } from '../pricing';
 import { type PaymentModel, getRate, rateFor, requireRate, setRate } from './setup';
 import { applyCredits, depositBuckets, fxLines } from './settle';
@@ -164,8 +164,13 @@ export interface BookingInput {
   bookingRef?: string | null;
   checkIn: string;
   checkOut: string;
-  /** Rate per night. Defaults to the seasonal / base rate of the room. */
+  /**
+   * One price for every night (a price the owner typed). Left out: each night is priced by its own
+   * date (`nightPrices`: season of the room, season of all rooms, the room's price).
+   */
   rateMinor?: number;
+  /** The price of each night, one per night (the prices the booking form showed). Wins over `rateMinor`. */
+  nightRates?: number[];
   currency?: string;
   adults?: number;
   children?: number;
@@ -202,6 +207,8 @@ export interface BookingRow {
   /** Electricity and water this stay used, in thousandths of a unit (see `setStayUsage`). Null = not entered. */
   elec_used_milli: number | null;
   water_used_milli: number | null;
+  /** JSON list of the price of each night; null = `rate_minor` for every night. Read with `nightRatesOf`. Schema 5. */
+  night_rates: string | null;
 }
 
 export interface BookingView extends BookingRow {
@@ -259,12 +266,10 @@ export function createBooking(ctx: Ctx, input: BookingInput): string {
       [input.channelId],
     );
     if (!channel) throw new DomainError('channel_not_found');
-    const base = rateFor(ctx, input.roomId, input.checkIn);
-    const currency = input.currency ?? base.currency;
+    const calendar = input.nightRates || input.rateMinor !== undefined ? null : nightPrices(ctx, input.roomId, input.checkIn, input.checkOut);
+    const currency = input.currency ?? calendar?.currency ?? rateFor(ctx, input.roomId, input.checkIn).currency;
     if (!isCurrency(currency)) throw new DomainError('invalid_currency');
-    const rateMinor = input.rateMinor ?? base.rateMinor;
-    assertMinor(rateMinor, 'rate');
-    if (rateMinor < 0) throw new DomainError('invalid_amount');
+    const priced = stayPricing(input.nightRates ?? calendar?.rates ?? null, input.rateMinor ?? 0, diffDays(input.checkIn, input.checkOut));
     const paymentModel = input.paymentModel ?? channel.default_payment_model;
     if (paymentModel === 'platform_collects' && channel.kind !== 'ota') throw new DomainError('platform_needs_ota');
     ctx.db.insert('bookings', {
@@ -276,7 +281,8 @@ export function createBooking(ctx: Ctx, input: BookingInput): string {
       booking_ref: input.bookingRef?.trim() || null,
       check_in: input.checkIn,
       check_out: input.checkOut,
-      rate_minor: rateMinor,
+      rate_minor: priced.rate_minor,
+      night_rates: priced.night_rates,
       currency,
       fx_rate_e6: currency === BASE_CURRENCY ? RATE_ONE : (getRate(ctx, currency) ?? 0),
       adults: input.adults ?? 2,
@@ -385,10 +391,78 @@ export function updateBooking(ctx: Ctx, id: string, patch: BookingPatch): void {
   });
 }
 
-/** Total commission for the stay in the booking currency. */
-export function commissionTotal(b: Pick<BookingRow, 'commission_bps' | 'commission_minor' | 'rate_minor' | 'check_in' | 'check_out'>): number {
+/** Total commission for the stay in the booking currency: a percentage of what its nights cost. */
+export function commissionTotal(b: Pick<BookingRow, 'commission_bps' | 'commission_minor' | 'rate_minor' | 'check_in' | 'check_out'> & { night_rates?: string | null }): number {
   if (b.commission_minor != null) return b.commission_minor;
-  return bps(b.rate_minor * diffDays(b.check_in, b.check_out), b.commission_bps);
+  return bps(sum(stayRates(b)), b.commission_bps);
+}
+
+// ------------------------------------------------------- price per night
+
+type Priced = Pick<BookingRow, 'rate_minor' | 'check_in' | 'check_out'> & { night_rates?: string | null };
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+/** The one price an app without `night_rates` posts for every night: the rounded average, so the stay's total stays right within a cent a night. */
+const averageRate = (rates: number[]) => (rates.length === 0 ? 0 : Math.round(sum(rates) / rates.length));
+
+/**
+ * The price of one night in `currency` by its own date (`rateFor`). A season priced in another
+ * currency is converted at the latest rates; without them, null (the caller keeps its own price).
+ */
+function priceOn(ctx: Ctx, roomId: string, date: string, currency: string): number | null {
+  const r = rateFor(ctx, roomId, date);
+  if (r.currency === currency) return r.rateMinor;
+  const from = getRate(ctx, r.currency);
+  const to = getRate(ctx, currency);
+  return from && to ? fromBase(toBase(r.rateMinor, r.currency, from), currency, to) : null;
+}
+
+/**
+ * The price of each night of a stay, each by its own date: a season of the room, else a season of
+ * all rooms, else the room's own price. In the currency of the first night ("New bookings on those
+ * dates use it": a season that starts or ends during the stay prices only its own nights).
+ */
+export function nightPrices(ctx: Ctx, roomId: string, checkIn: string, checkOut: string): { currency: string; rates: number[] } {
+  const first = rateFor(ctx, roomId, checkIn);
+  return { currency: first.currency, rates: nightsOf(checkIn, checkOut).map((d) => priceOn(ctx, roomId, d, first.currency) ?? first.rateMinor) };
+}
+
+/**
+ * A booking's own price per night, read strictly: a JSON list of whole minor units ≥ 0, one per night,
+ * whose rounded average is `rate_minor`. Anything else is null (one price for every night), never an
+ * error: an app without the column that changed the price or the dates leaves a list that no longer fits.
+ */
+export function nightRatesOf(b: Priced): number[] | null {
+  if (!b.night_rates) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(b.night_rates);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(v) || v.length !== diffDays(b.check_in, b.check_out)) return null;
+  if (!v.every((x) => Number.isSafeInteger(x) && (x as number) >= 0)) return null;
+  const rates = v as number[];
+  return averageRate(rates) === b.rate_minor ? rates : null;
+}
+
+/** The price of every night of the stay, in order. */
+export function stayRates(b: Priced): number[] {
+  return nightRatesOf(b) ?? nightsOf(b.check_in, b.check_out).map(() => b.rate_minor);
+}
+
+/**
+ * The columns for a stay's prices. Priced night by night (`rates`, also when they happen to be equal,
+ * so a night added later is priced by its own date too): the list and its rounded average. One price
+ * (typed by the owner, or a booking from before schema 5): that price, no list.
+ */
+function stayPricing(rates: number[] | null, oneRate: number, nights: number): { rate_minor: number; night_rates: string | null } {
+  const list = rates ?? Array.from({ length: nights }, () => oneRate);
+  if (list.length !== nights) throw new DomainError('invalid_amount', 'One price per night');
+  for (const r of list) {
+    assertMinor(r, 'rate');
+    if (r < 0) throw new DomainError('invalid_amount');
+  }
+  return rates ? { rate_minor: averageRate(list), night_rates: JSON.stringify(list) } : { rate_minor: oneRate, night_rates: null };
 }
 
 function receivableFor(ctx: Ctx, b: BookingRow): string {
@@ -407,18 +481,20 @@ function receivableFor(ctx: Ctx, b: BookingRow): string {
  */
 function postNights(ctx: Ctx, b: BookingRow): void {
   const nights = nightsOf(b.check_in, b.check_out);
+  const rates = stayRates(b);
   const pricing = loadPricing(ctx);
   const receivable = receivableFor(ctx, b);
+  // The commission follows what each night costs (equal shares when all nights cost the same).
   const commission = allocate(
     commissionTotal(b),
-    nights.map(() => 1),
+    sum(rates) > 0 ? rates : nights.map(() => 1),
   );
   const dims = { currency: b.currency, rateE6: b.fx_rate_e6, bookingId: b.id, channelId: b.channel_id };
 
   nights.forEach((date, i) => {
     const lineId = stableId(b.id, 'night', date, b.stay_rev);
     if (ctx.db.get('SELECT id FROM folio_lines WHERE id = ?', [lineId])) return;
-    const priced = priceCharge(pricing, b.rate_minor, 'rooms');
+    const priced = priceCharge(pricing, rates[i], 'rooms');
     const entryId = stableId(b.id, 'night-entry', date, b.stay_rev);
     if (priced.gross !== 0) {
       post(ctx, {
@@ -439,7 +515,7 @@ function postNights(ctx: Ctx, b: BookingRow): void {
       extra_item_id: null,
       description: null,
       qty_milli: 1000,
-      unit_price_minor: b.rate_minor,
+      unit_price_minor: rates[i],
       amount_minor: priced.listed,
       sc_minor: priced.serviceCharge,
       tax_minor: priced.taxTotal,
@@ -466,6 +542,12 @@ function postNights(ctx: Ctx, b: BookingRow): void {
 /** What the nights of a stay will cost the guest, service charge and tax added when on: what check-in posts. */
 export function stayGross(ctx: Ctx, rateMinor: number, nights: number): number {
   return priceCharge(loadPricing(ctx), rateMinor, 'rooms').gross * Math.max(nights, 0);
+}
+
+/** The same for nights with their own prices (`nightPrices`, `stayRates`): each night as check-in posts it. */
+export function stayGrossOf(ctx: Ctx, rates: number[]): number {
+  const pricing = loadPricing(ctx);
+  return sum(rates.map((r) => priceCharge(pricing, r, 'rooms').gross));
 }
 
 /** Reverse every live entry that belongs to a folio line and mark the line void. */
@@ -557,6 +639,7 @@ export function checkIn(ctx: Ctx, bookingId: string, opts: { rateE6?: number } =
 export interface StayChange {
   checkIn?: string;
   checkOut?: string;
+  /** A price the owner typed: from now on one price for every night. Left out: the prices stay as they are. */
   rateMinor?: number;
   roomId?: string;
   commissionBps?: number;
@@ -567,6 +650,9 @@ export interface StayChange {
 /**
  * Change dates, rate or commission. Before check-in this is a plain edit. After check-in the posted
  * nights are reversed and the new stay is posted under a new revision; nothing is edited in place.
+ * A booking with a price per night (`night_rates`) keeps the price of every night it keeps, and a night
+ * added is priced by its own date; a booking with one price keeps it for added nights too. A typed
+ * `rateMinor` makes it one price for every night.
  */
 export function changeStay(ctx: Ctx, bookingId: string, change: StayChange): void {
   ctx.db.tx(() => {
@@ -583,10 +669,19 @@ export function changeStay(ctx: Ctx, bookingId: string, change: StayChange): voi
     };
     validateStay(next.check_in, next.check_out);
     assertMinor(next.rate_minor, 'rate');
+    const before = nightRatesOf(b);
+    if (change.rateMinor === undefined && before) {
+      const kept = new Map(nightsOf(b.check_in, b.check_out).map((d, i) => [d, before[i]]));
+      const rates = nightsOf(next.check_in, next.check_out).map((d) => kept.get(d) ?? priceOn(ctx, next.room_id, d, b.currency) ?? b.rate_minor);
+      Object.assign(next, stayPricing(rates, b.rate_minor, rates.length));
+    } else {
+      next.night_rates = null;
+    }
     const patch = {
       check_in: next.check_in,
       check_out: next.check_out,
       rate_minor: next.rate_minor,
+      night_rates: next.night_rates,
       room_id: next.room_id,
       commission_bps: next.commission_bps,
       commission_minor: next.commission_minor,
@@ -606,7 +701,7 @@ export function changeStay(ctx: Ctx, bookingId: string, change: StayChange): voi
       ctx.db.update('bookings', bookingId, { ...patch, stay_rev: next.stay_rev, ...stamp(ctx) });
       postNights(ctx, next);
     }
-    audit(ctx, 'change_stay', 'booking', bookingId, { before: { check_in: b.check_in, check_out: b.check_out, rate_minor: b.rate_minor }, after: patch });
+    audit(ctx, 'change_stay', 'booking', bookingId, { before: { check_in: b.check_in, check_out: b.check_out, rate_minor: b.rate_minor, night_rates: b.night_rates }, after: patch });
   });
 }
 

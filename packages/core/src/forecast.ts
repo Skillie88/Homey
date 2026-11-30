@@ -1,7 +1,7 @@
 import { acct } from './accounts';
 import type { Ctx } from './db';
 import { type MonthStr, addDays, addMonths, diffDays, maxDate, minDate, monthEnd, monthOf, monthStart } from './dates';
-import { commissionTotal } from './events/bookings';
+import { commissionTotal, stayRates } from './events/bookings';
 import { BASE_CURRENCY, mulDiv, toBase } from './money';
 import { extrasPerformance, profitAndLoss } from './reports';
 
@@ -144,8 +144,8 @@ interface BookedStay {
 /** Nights on the books between two dates, valued in LKR at the booking's own rate (or the latest one). */
 function bookedBetween(ctx: Ctx, from: string, to: string): BookedStay[] {
   if (to < from) return [];
-  const rows = ctx.db.all<{ guest_id: string; check_in: string; check_out: string; rate_minor: number; currency: string; fx_rate_e6: number; commission_bps: number; commission_minor: number | null; latest: number | null }>(
-    `SELECT b.guest_id, b.check_in, b.check_out, b.rate_minor, b.currency, b.fx_rate_e6, b.commission_bps, b.commission_minor,
+  const rows = ctx.db.all<{ guest_id: string; check_in: string; check_out: string; rate_minor: number; night_rates: string | null; currency: string; fx_rate_e6: number; commission_bps: number; commission_minor: number | null; latest: number | null }>(
+    `SELECT b.guest_id, b.check_in, b.check_out, b.rate_minor, b.night_rates, b.currency, b.fx_rate_e6, b.commission_bps, b.commission_minor,
             (SELECT rate_e6 FROM fx_rates r WHERE r.property_id = b.property_id AND r.currency = b.currency ORDER BY r.rate_date DESC LIMIT 1) AS latest
        FROM bookings b WHERE b.property_id = ? AND b.status IN ('confirmed', 'checked_in') AND b.check_in <= ? AND b.check_out > ?`,
     [ctx.propertyId, to, from],
@@ -159,7 +159,12 @@ function bookedBetween(ctx: Ctx, from: string, to: string): BookedStay[] {
     if (nights <= 0 || stay <= 0) continue;
     const rate = b.fx_rate_e6 > 0 ? b.fx_rate_e6 : (b.latest ?? 0);
     const lkr = (minor: number) => (b.currency === BASE_CURRENCY ? minor : rate > 0 ? toBase(minor, b.currency, rate) : 0);
-    out.push({ guestId: b.guest_id, nights, rooms: lkr(b.rate_minor * nights), commission: lkr(mulDiv(commissionTotal(b), nights, stay)) });
+    // Each night at its own price (a season during the stay), the commission by what these nights cost.
+    const rates = stayRates(b);
+    const start = diffDays(b.check_in, first);
+    const these = rates.slice(start, start + nights).reduce((s, r) => s + r, 0);
+    const all = rates.reduce((s, r) => s + r, 0);
+    out.push({ guestId: b.guest_id, nights, rooms: lkr(these), commission: lkr(all > 0 ? mulDiv(commissionTotal(b), these, all) : mulDiv(commissionTotal(b), nights, stay)) });
   }
   return out;
 }

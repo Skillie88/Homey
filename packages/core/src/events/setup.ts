@@ -194,6 +194,8 @@ export function updateProperty(
     if (patch.service_charge_bps !== undefined && (patch.service_charge_bps < 0 || patch.service_charge_bps > 5000)) {
       throw new DomainError('invalid_rate');
     }
+    // Closing a month that has not ended yet would refuse today's own sales and stays.
+    if (patch.locked_through && patch.locked_through !== before.locked_through && patch.locked_through > ctx.today()) throw new DomainError('lock_in_future');
     ctx.db.update('property', ctx.propertyId, { ...patch, ...stamp(ctx) });
     audit(ctx, 'update', 'property', ctx.propertyId, { before: pick(before, Object.keys(patch)), after: patch });
   });
@@ -867,29 +869,58 @@ export interface OpeningCash {
   currency: string;
   amountMinor: number;
   rateE6?: number;
+  /** `bank`: the bank account's balance on that day (rupees only). Default: the cash drawer of `currency`. */
+  method?: 'cash' | 'bank';
 }
 
-/** Opening cash per currency: Dr cash drawer / Cr owner capital. */
+/**
+ * The money the owner had before using the app, per currency, in the cash drawers and the bank:
+ * Dr cash drawer / bank, Cr owner capital, dated `date` (the first day in the books). A foreign
+ * amount is valued at the rate given, else the rate of that day. All zero is an answer too, "I had
+ * none": nothing is booked, and it is remembered (audit `opening_cash`), so the screens stop asking.
+ */
 export function setOpeningCash(ctx: Ctx, items: OpeningCash[], date?: string): string | null {
+  for (const i of items) {
+    assertMinor(i.amountMinor, 'amount');
+    if (i.amountMinor < 0) throw new DomainError('invalid_amount');
+    if (i.method === 'bank' && i.currency !== BASE_CURRENCY && i.amountMinor > 0) throw new DomainError('invalid_currency');
+  }
   const lines = items.filter((i) => i.amountMinor > 0);
-  if (lines.length === 0) return null;
+  const day = date ?? ctx.today();
   return ctx.db.tx(() => {
+    if (lines.length === 0) {
+      audit(ctx, 'opening_cash', 'journal_entry', null, items);
+      return null;
+    }
     let total = 0;
     const debit = lines.map((i) => {
-      const rate = requireRate(ctx, i.currency, i.rateE6);
-      if (i.currency !== BASE_CURRENCY && i.rateE6) setRate(ctx, i.currency, i.rateE6, date);
+      const rate = requireRate(ctx, i.currency, i.rateE6, day);
+      if (i.currency !== BASE_CURRENCY && i.rateE6) setRate(ctx, i.currency, i.rateE6, day);
       const base = toBase(i.amountMinor, i.currency, rate);
       total += base;
-      return dr(acct(ctx, cashAccountKey(i.currency)), i.amountMinor, { currency: i.currency, rateE6: rate, base, cash: 'opening' });
+      const account = i.method === 'bank' ? acct(ctx, 'bank') : acct(ctx, cashAccountKey(i.currency));
+      return dr(account, i.amountMinor, { currency: i.currency, rateE6: rate, base, cash: 'opening' });
     });
     const id = post(ctx, {
-      date: date ?? ctx.today(),
+      date: day,
       eventType: 'opening_balance',
       lines: [...debit, cr(acct(ctx, 'owner_capital'), total)],
     });
     audit(ctx, 'opening_cash', 'journal_entry', id, items);
     return id;
   });
+}
+
+/** True once the owner said what money he started with, also when it was none. */
+export function openingCashGiven(ctx: Ctx): boolean {
+  return (
+    ctx.db.scalar<number>(
+      `SELECT (SELECT COUNT(*) FROM journal_entries WHERE property_id = ? AND event_type = 'opening_balance')
+            + (SELECT COUNT(*) FROM audit_log WHERE property_id = ? AND action = 'opening_cash')`,
+      [ctx.propertyId, ctx.propertyId],
+      0,
+    ) > 0
+  );
 }
 
 // ------------------------------------------------------------------- users

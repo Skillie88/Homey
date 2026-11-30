@@ -26,7 +26,9 @@ import {
   receiveDeposit,
   refund,
   setStayUsage,
-  stayGross,
+  nightRatesOf,
+  stayGrossOf,
+  stayRates,
   unitsFromText,
   unitsToText,
   updateGuest,
@@ -40,6 +42,8 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, promptText } from '@/ui/dialogs';
+import { drawerAllows } from '@/ui/drawer';
+import { mixedPrices, nightPriceText } from '@/ui/nightPrices';
 import { NUMBER_RULES, moneyRule } from '@/ui/numbers';
 import { RateFields } from '@/ui/RateFields';
 import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
@@ -64,7 +68,12 @@ export default function FolioScreen() {
   const stays = useQuery((c) => guestStayCount(c, folio.booking.guest_id), [folio.booking.guest_id]);
   const b = folio.booking;
   const nights = diffDays(b.check_in, b.check_out);
-  const plannedNights = useQuery((c) => stayGross(c, b.rate_minor, nights), [b.rate_minor, nights]);
+  // Each night at its own price (a season during the stay), as check-in will post them.
+  const rates = stayRates(b);
+  const plannedNights = useQuery((c) => stayGrossOf(c, rates), [rates.join(',')]);
+  /** Priced night by night: the stay form leaves the price empty, and a typed one replaces them all. */
+  const perNight = nightRatesOf(b) !== null;
+  const mixed = mixedPrices(rates);
 
   const [panel, setPanel] = useState<Panel>(null);
   const [amount, setAmount] = useState('');
@@ -81,7 +90,8 @@ export default function FolioScreen() {
   const moneyRate = currency !== BASE_CURRENCY ? ratesOnScreen(moneyRates)[currency] : undefined;
   const [newIn, setNewIn] = useState(b.check_in);
   const [newOut, setNewOut] = useState(b.check_out);
-  const [newRate, setNewRate] = useState(String(b.rate_minor / 100));
+  const [newRate, setNewRate] = useState(mixed ? '' : String(b.rate_minor / 100));
+  const [rateTyped, setRateTyped] = useState(false);
   const [elecUsed, setElecUsed] = useState('');
   const [waterUsed, setWaterUsed] = useState('');
 
@@ -171,11 +181,12 @@ export default function FolioScreen() {
     act(() => cancelBooking(ctx, id, { reason, noShow, feeMinor, keepDeposit }));
   };
 
-  const submitMoney = () => {
+  const submitMoney = async () => {
     if (!check([amount, { ...moneyRule(currency, 'positive'), required: true }], [currency !== BASE_CURRENCY ? moneyRates[currency] : '', RATE_FIELD])) return;
     const minor = amountOf(amount, currency);
     if (!minor) return;
     const m = currency === BASE_CURRENCY ? method : 'cash';
+    if (panel !== 'deposit' && !(await drawerAllows(ctx, t, { method: m, currency }, minor))) return;
     const ok = act(() => {
       if (panel === 'deposit') receiveDeposit(ctx, { bookingId: id, amountMinor: minor, currency, method: m, rateE6: moneyRate });
       else {
@@ -191,9 +202,11 @@ export default function FolioScreen() {
   };
 
   const submitStay = async () => {
-    if (!check([newRate, { ...moneyRule(b.currency), required: true }])) return;
-    const rateMinor = amountOf(newRate, b.currency);
-    if (rateMinor == null) return;
+    // A booking priced night by night keeps its prices (added nights by their own date) unless a price is typed.
+    const keepPrices = perNight && !(rateTyped && newRate.trim());
+    if (!check([newRate, { ...moneyRule(b.currency), required: !keepPrices }])) return;
+    const rateMinor = keepPrices ? undefined : amountOf(newRate, b.currency);
+    if (rateMinor === null) return;
     const reason = b.status === 'confirmed' ? 'edit' : await promptText(t('booking.change_reason'), { required: true });
     if (!reason) return;
     if (act(() => (changeStay(ctx, id, { checkIn: newIn, checkOut: newOut, rateMinor, reason }), true))) setPanel(null);
@@ -278,7 +291,7 @@ export default function FolioScreen() {
             <ListItem
               left="🛏"
               title={t('booking.nights_line', { n: nightLines.length })}
-              subtitle={`${money(nightLines[0].unit_price_minor, nightLines[0].currency)} ${t('common.per_night')}`}
+              subtitle={nightPriceText(nightLines.map((l) => l.unit_price_minor), nightLines[0].currency, t('common.per_night'))}
               right={nightLines[0].platformPaid ? null : money(nightLines.reduce((s, l) => s + l.gross_minor, 0), nightLines[0].currency)}
               rightSub={nightLines[0].platformPaid ? t('booking.paid_by_platform', { channel: channelName(b.channel_name, lang) }) : null}
             />
@@ -294,7 +307,7 @@ export default function FolioScreen() {
             />
           ) : null}
           {nightLines.length > 0 || creditedNights.length > 0 ? null : b.status === 'confirmed' ? (
-            <ListItem left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={`${money(b.rate_minor, b.currency)} ${t('common.per_night')}`} right={money(plannedNights, b.currency)} tone="ok" />
+            <ListItem testID="planned-nights" left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={nightPriceText(rates, b.currency, t('common.per_night'))} right={money(plannedNights, b.currency)} tone="ok" />
           ) : null}
           {otherLines.map((l) => (
             <View key={l.id}>
@@ -365,7 +378,7 @@ export default function FolioScreen() {
           )}
           <Row>
             <Btn kind="ghost" label={t('common.cancel')} onPress={() => setPanel(null)} style={{ flex: 1 }} />
-            <Btn testID="money-save" label={t('common.save')} onPress={submitMoney} style={{ flex: 1 }} />
+            <Btn testID="money-save" label={t('common.save')} onPress={() => void submitMoney()} style={{ flex: 1 }} />
           </Row>
         </Card>
       ) : null}
@@ -377,7 +390,18 @@ export default function FolioScreen() {
             <DateField label={t('booking.arrival')} value={newIn} onChange={setNewIn} />
             <DateField testID="stay-out" label={t('booking.leaving')} value={newOut} onChange={setNewOut} />
           </Row>
-          <MoneyField testID="stay-rate" label={t('booking.rate')} currency={b.currency} value={newRate} onChangeText={setNewRate} />
+          <MoneyField
+            testID="stay-rate"
+            label={t('booking.rate')}
+            currency={b.currency}
+            value={newRate}
+            onChangeText={(v) => {
+              setNewRate(v);
+              setRateTyped(true);
+            }}
+          />
+          {perNight && mixed ? <Txt variant="small">{nightPriceText(rates, b.currency, t('common.per_night'))}</Txt> : null}
+          {perNight ? <Txt variant="small">{t('booking.rate_one_price')}</Txt> : null}
           <Row>
             <Btn kind="ghost" label={t('common.cancel')} onPress={() => setPanel(null)} style={{ flex: 1 }} />
             <Btn testID="stay-save" label={t('common.save')} onPress={() => void submitStay()} style={{ flex: 1 }} />

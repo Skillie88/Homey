@@ -20,7 +20,7 @@ export interface TableDef {
   unique?: string[][];
 }
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const t = (name: string, kind: TableKind, cols: Record<string, ColType>, extra: Partial<TableDef> = {}): TableDef => ({
   name,
@@ -184,6 +184,14 @@ export const TABLES: TableDef[] = [
       elec_used_milli: 'int?',
       /** Water this stay used, in thousandths of a unit (m³). Null = not entered. Schema 4. */
       water_used_milli: 'int?',
+      /**
+       * The price of each night, in the booking currency, fixed when booked: a JSON array of whole
+       * minor units, one per night, when the nights have different prices (a season starts or ends
+       * during the stay). Null = `rate_minor` for every night (also a price the owner typed). Read
+       * strictly by `nightRatesOf`; `rate_minor` then holds their rounded average, which is what an
+       * app without this column posts for every night. Schema 5.
+       */
+      night_rates: 'text?',
     },
     { indexes: [['room_id', 'check_in'], ['status'], ['guest_id']] },
   ),
@@ -391,6 +399,7 @@ export const MIGRATIONS: Array<{ version: number; addColumns: Array<[table: stri
       ['bookings', 'water_used_milli'],
     ],
   },
+  { version: 5, addColumns: [['bookings', 'night_rates']] },
 ];
 
 export const TABLE_BY_NAME: Record<string, TableDef> = Object.fromEntries(TABLES.map((d) => [d.name, d]));

@@ -62,7 +62,11 @@ Three accounts were added to your list because the events need them: **Cancellat
 ## Mappings
 
 ### 0. Opening balances (setup)
-`Dr Cash drawer (per currency) / Cr Owner capital` · cash category `opening`.
+`Dr Cash drawer (per currency) + Dr Bank (rupees) / Cr Owner capital` · cash category `opening` ·
+`setOpeningCash`, dated on the first day in the books. A dollar or euro amount is valued at the rate typed
+on the screen (saved as that day's rate) or else the stored rate of that day, never a later one. All zero is
+an answer too ("I had none"): nothing is booked, the audit row `opening_cash` remembers it
+(`openingCashGiven`), so the screen and the cash count stop asking.
 
 ### 1. Deposit received before arrival — `receiveDeposit`
 `Dr Cash | Bank | Card clearing  /  Cr Guest deposits` (dimension: booking) · `deposit_received`.
@@ -73,6 +77,15 @@ One entry **per night, dated the service date**:
 
 * pay at property: `Dr Guest receivable / Cr Rooms`
 * platform collects: `Dr Platform receivable (channel) / Cr Rooms`
+
+Each night at its own price: a booking priced by the calendar (`nightPrices`: a season of the room, a
+season of all rooms, the room's price, each by the night's own date) keeps that list (`bookings.night_rates`);
+a typed price is one price for every night. 13 → 17 December with "High" from 15 December at 15 000 and
+the room at 9 000: 9 000 + 9 000 + 15 000 + 15 000 = 48 000. The commission is a percentage of the nights'
+total and is spread over the nights by their price. Changing the stay keeps the price of every night it
+keeps; a night added is priced by its own date when the booking has a list, at its one price otherwise.
+An app without the column (before schema 5) posts `rate_minor`, the list's rounded average, for every night:
+the stay's total is the same within a cent a night, only the split per night differs.
 
 Posted at check-in for the whole stay; shortening or extending the stay voids / adds nights. Entry IDs
 are deterministic (`booking, date, stay_rev`) so a double check-in on two devices cannot double-post.
@@ -115,6 +128,11 @@ LKR 1 000 → `Dr Cash 1 000 / Cr Drinks 850 / Cr Tips 150` + `Dr Food & drink c
   `Dr Cash (commission handed over) | Dr Driver/partner payable (driver still owes it) / Cr Rides & tours commission`.
 * **Mode B – we collect**: `Dr Guest receivable (full fare) / Cr Driver/partner payable (fare − commission) + Cr Rides & tours commission`.
   Paying the driver: `Dr Driver/partner payable / Cr Cash` · `pass_through_out`.
+* One account holds both directions, so `driverBalances` tells them apart by the entries: commission a driver
+  still owes us (mode A "owed", less what was handed over) and fares we hold for drivers (the rest). "Driver gave
+  me my commission" (`collectPartnerCommission`, `Dr Cash / Cr Driver/partner payable`) takes at most the
+  commission still owed (`exceeds_balance` otherwise: more would become money "to give to drivers"); "Pay a
+  driver" at most the fares held. Money shows both figures, never netted.
 
 ### 5. Platform commission — posted with each night
 Commission = `commission_minor` or `commission_bps × room total`, spread per night (remainder on the last night).
@@ -157,6 +175,9 @@ Service charge (optional %): added to each charge as `Cr Service charge payable 
 * paid now: `Dr <expense account> / Cr Cash | Bank` · `expense_payment`
 * paid later: `Dr <expense account> / Cr Supplier payables` (cost on the bill date); then
   `Dr Supplier payables / Cr Cash | Bank` · `supplier_payment`, `cash_ref_account_id` = the expense account.
+  A dollar or euro bill paid in rupees (`payExpense` with `payCurrency` LKR, cash or bank): the rupees are the
+  bill at the rate on screen; the payable is relieved at its carrying value and the difference is FX
+  (`Dr Supplier payables EUR 30 (9 900) + Dr FX 300 / Cr Cash LKR 10 200` at 340 for a bill booked at 330).
 * with tax on purchases on and a tax in the amount (`taxMinor`, also on `confirmDraft`): the debit is split,
   `Dr <expense account> amount − tax + Dr Tax to reclaim tax / Cr Cash | Bank | Supplier payables amount`.
   The tax line is in LKR at the cost's rate (a claim on the tax authority), the cost line carries the rest.
@@ -181,6 +202,8 @@ they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more �
 
 ### 11. Owner money — `ownerDrawing`, `ownerContribution`
 `Dr Owner drawings / Cr Cash | Bank` · `owner_drawing` — **not an expense**, not in profit.
+Dollars or euros taken out leave at what they are worth in the drawer (its average rate), so no exchange gain or
+loss arises; the screen asks for no rate, except when no rate of that day is known (fewer in the drawer than taken).
 `Dr Cash | Bank / Cr Owner capital` · `owner_capital`.
 
 ### 12. Refund, discount, no-show, cancellation
@@ -213,7 +236,11 @@ they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more �
 * Bank deposit / change between drawers — `transferMoney`: `Dr Bank / Cr Cash` · `transfer`. From a
   foreign drawer the carrying value is relieved at average rate; difference → FX.
 * Card settlement — `settleCard`: `Dr Bank + Dr Bank & card fees / Cr Card clearing` · `card_settlement`.
-* Cash count — `countCash`: difference `Dr/Cr Cash over/short / Cash drawer` · `cash_count`.
+* Cash count — `countCash`: difference `Dr/Cr Cash over/short / Cash drawer` · `cash_count`. The amount
+  counted must be typed ("0" for an empty drawer; an empty field is refused). A large difference is asked
+  once before it is booked (`previewCount`): at least LKR 5,000 (a whole top note is never loose change),
+  or more than a tenth of what the books expect from LKR 1,000 on (so a first count of a drawer the books
+  think is empty asks too): "LKR … is missing. Save it as a shortage?".
 * Tax payment — `payTaxes`: `Dr Taxes payable / Cr Bank` · `tax_payment`. When Tax to reclaim has a balance it
   is taken off in the same entry, as far as Taxes payable still has room after the payment:
   `Dr Taxes payable (paid + taken off) / Cr Tax to reclaim (taken off) / Cr Bank (paid)`.

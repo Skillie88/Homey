@@ -28,10 +28,18 @@ function hashPin(pin: string, saltHex: string): string {
   return hex(scrypt(utf8ToBytes(pin), utf8ToBytes(saltHex), { N: 2 ** 12, r: 8, p: 1, dkLen: 32 }));
 }
 
+/**
+ * The browser has no PIN (docs/03): kept in localStorage it would protect nothing, as anyone at the
+ * computer can remove it. A PIN set there by an earlier version is ignored, so it does not pretend.
+ */
+export const pinPossible = !web;
+
 export async function hasPin(): Promise<boolean> {
+  if (!pinPossible) return false;
   return !!(await getSecret(PIN_KEY));
 }
 export async function setPin(pin: string, random: (n: number) => Uint8Array): Promise<void> {
+  if (!pinPossible) throw new Error('No PIN in the browser');
   const salt = hex(random(16));
   await setSecret(PIN_KEY, `${salt}:${hashPin(pin, salt)}`);
 }

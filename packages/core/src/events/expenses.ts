@@ -1,11 +1,11 @@
 import { type PayMethod, acct, ensureAccount, moneyAccount } from '../accounts';
 import { type Ctx, DomainError, type Row, audit, stamp } from '../db';
-import { type MonthStr, daysInMonth, monthOf } from '../dates';
+import { type MonthStr, addDays, daysInMonth, monthOf } from '../dates';
 import { stableId } from '../ids';
 import { bucket, cr, dr, post, relieve, reverse, reversalDate } from '../ledger';
-import { BASE_CURRENCY, assertMinor, isCurrency, toBase } from '../money';
+import { BASE_CURRENCY, RATE_ONE, assertMinor, isCurrency, toBase } from '../money';
 import { moneyOutBase } from './payments';
-import { requireRate, taxSetup } from './setup';
+import { getProperty, requireRate, taxSetup } from './setup';
 import { fxLines } from './settle';
 
 export interface SupplierRow {
@@ -209,8 +209,13 @@ export function expenseOpen(ctx: Ctx, expenseId: string, currency: string): { tx
   return { txn: -b.txn, base: -b.base };
 }
 
-/** Event 9: pay a bill recorded earlier. Dr supplier payables / Cr cash. Shows as "paid" on the payment date. */
-export function payExpense(ctx: Ctx, expenseId: string, input: { method: PayMethod; amountMinor?: number; date?: string; rateE6?: number }): string {
+/**
+ * Event 9: pay a bill recorded earlier. Dr supplier payables / Cr cash. Shows as "paid" on the payment date.
+ * A dollar or euro bill can be paid from its own drawer, or in rupees (`payCurrency` LKR, cash or bank):
+ * the rupees are the bill at `rateE6` (else the rate of the payment day), and the difference with the
+ * bill's carrying value is FX gain or loss, as for any foreign money paid out.
+ */
+export function payExpense(ctx: Ctx, expenseId: string, input: { method: PayMethod; amountMinor?: number; date?: string; rateE6?: number; payCurrency?: string }): string {
   return ctx.db.tx(() => {
     const e = ctx.db.get<ExpenseRow>('SELECT * FROM expenses WHERE id = ?', [expenseId]);
     if (!e) throw new DomainError('expense_not_found');
@@ -219,12 +224,16 @@ export function payExpense(ctx: Ctx, expenseId: string, input: { method: PayMeth
     const amount = input.amountMinor ?? open.txn;
     assertMinor(amount, 'amount');
     if (!(amount > 0) || amount > open.txn) throw new DomainError('exceeds_balance', 'Amount is larger than what is owed');
-    if (input.method !== 'cash' && e.currency !== BASE_CURRENCY) throw new DomainError('card_bank_lkr_only');
+    const payCurrency = input.payCurrency ?? e.currency;
+    if (payCurrency !== e.currency && payCurrency !== BASE_CURRENCY) throw new DomainError('invalid_currency');
+    if (input.method !== 'cash' && payCurrency !== BASE_CURRENCY) throw new DomainError('card_bank_lkr_only');
     const date = input.date ?? ctx.today();
     const rateE6 = requireRate(ctx, e.currency, input.rateE6, date);
     const released = Math.abs(relieve({ currency: e.currency, txn: open.txn, base: open.base }, amount));
-    const money = moneyAccount(ctx, input.method, e.currency);
-    const out = moneyOutBase(ctx, money, e.currency, amount, rateE6);
+    const money = moneyAccount(ctx, input.method, payCurrency);
+    // Paid in its own currency: that money leaves at its carrying value. In rupees: the bill at the rate.
+    const paid = payCurrency === e.currency ? amount : toBase(amount, e.currency, rateE6);
+    const out = payCurrency === e.currency ? moneyOutBase(ctx, money, e.currency, amount, rateE6) : paid;
     const entryId = post(ctx, {
       date,
       eventType: 'expense_payment',
@@ -232,7 +241,7 @@ export function payExpense(ctx: Ctx, expenseId: string, input: { method: PayMeth
       sourceId: expenseId,
       lines: [
         dr(acct(ctx, 'supplier_payable'), amount, { currency: e.currency, base: released, supplierId: e.supplier_id }),
-        cr(money, amount, { currency: e.currency, base: out, cash: 'supplier_payment', cashRef: e.account_id, supplierId: e.supplier_id }),
+        cr(money, paid, { currency: payCurrency, base: out, cash: 'supplier_payment', cashRef: e.account_id, supplierId: e.supplier_id }),
         ...fxLines(ctx, released - out),
       ],
     });
@@ -244,9 +253,9 @@ export function payExpense(ctx: Ctx, expenseId: string, input: { method: PayMeth
       pay_date: date,
       method: input.method,
       account_id: money,
-      amount_minor: -amount,
-      currency: e.currency,
-      fx_rate_e6: rateE6,
+      amount_minor: -paid,
+      currency: payCurrency,
+      fx_rate_e6: payCurrency === BASE_CURRENCY ? RATE_ONE : rateE6,
       base_minor: -out,
       entry_id: entryId,
       ref_table: 'expenses',
@@ -254,7 +263,7 @@ export function payExpense(ctx: Ctx, expenseId: string, input: { method: PayMeth
       user_id: ctx.userId,
       created_at: ctx.now(),
     });
-    audit(ctx, 'pay', 'expense', expenseId, { amount, method: input.method, date });
+    audit(ctx, 'pay', 'expense', expenseId, { amount, method: input.method, date, ...(payCurrency === e.currency ? {} : { payCurrency, paid, rateE6 }) });
     return entryId;
   });
 }
@@ -372,10 +381,30 @@ export function addRecurringExpense(ctx: Ctx, input: { name: string; accountId: 
   return id;
 }
 
+/**
+ * Change a monthly cost. A draft of it that is still waiting to be confirmed follows the change
+ * (amount, category, name, day within its month); a stopped cost takes its waiting drafts away.
+ * Confirmed costs stay as they were.
+ */
 export function updateRecurringExpense(ctx: Ctx, id: string, patch: Partial<Pick<RecurringRow, 'name' | 'account_id' | 'amount_minor' | 'day_of_month' | 'active'>>): void {
   ctx.db.tx(() => {
+    if (patch.day_of_month !== undefined) patch = { ...patch, day_of_month: Math.min(28, Math.max(1, patch.day_of_month)) };
     ctx.db.update('recurring_expenses', id, { ...patch, ...stamp(ctx) });
     audit(ctx, 'update', 'recurring_expense', id, patch);
+    const waiting = ctx.db.all<{ id: string; period: string | null }>("SELECT id, period FROM expenses WHERE recurring_id = ? AND status = 'draft'", [id]);
+    for (const d of waiting) {
+      if (patch.active === 0) {
+        ctx.db.update('expenses', d.id, { status: 'void', ...stamp(ctx) });
+        audit(ctx, 'discard_draft', 'expense', d.id);
+        continue;
+      }
+      const follow: Row = {};
+      if (patch.amount_minor !== undefined) follow.amount_minor = patch.amount_minor;
+      if (patch.account_id !== undefined) follow.account_id = patch.account_id;
+      if (patch.name !== undefined) follow.memo = patch.name;
+      if (patch.day_of_month !== undefined && d.period) follow.expense_date = `${d.period}-${String(Math.min(patch.day_of_month, daysInMonth(d.period as MonthStr))).padStart(2, '0')}`;
+      if (Object.keys(follow).length > 0) ctx.db.update('expenses', d.id, { ...follow, ...stamp(ctx) });
+    }
   });
 }
 
@@ -419,7 +448,16 @@ export function ensureRecurringDrafts(ctx: Ctx, month?: MonthStr): number {
   });
 }
 
-/** Turn a draft into a posted expense, optionally correcting amount or date. */
+/**
+ * The day a draft is booked on when confirmed: its own day, or the first open day (the day after the
+ * closing date) when that day is closed, so the cost stays as near its own day, and month, as it can.
+ */
+export function draftDate(ctx: Ctx, expenseDate: string): string {
+  const lock = getProperty(ctx).locked_through;
+  return lock && expenseDate <= lock ? addDays(lock, 1) : expenseDate;
+}
+
+/** Turn a draft into a posted expense, optionally correcting amount or date (default: `draftDate`). */
 export function confirmDraft(ctx: Ctx, expenseId: string, input: { amountMinor?: number; date?: string; paid: PayMethod | null; rateE6?: number; taxMinor?: number | null }): void {
   ctx.db.tx(() => {
     const e = ctx.db.get<ExpenseRow>('SELECT * FROM expenses WHERE id = ?', [expenseId]);
@@ -427,7 +465,7 @@ export function confirmDraft(ctx: Ctx, expenseId: string, input: { amountMinor?:
     if (e.status !== 'draft') throw new DomainError('invalid_status');
     const amountMinor = input.amountMinor ?? e.amount_minor;
     validate({ accountId: e.account_id, amountMinor, currency: e.currency, paid: input.paid });
-    const date = input.date ?? e.expense_date;
+    const date = input.date ?? draftDate(ctx, e.expense_date);
     const rateE6 = requireRate(ctx, e.currency, input.rateE6, date);
     const taxMinor = checkTax(ctx, input.taxMinor, amountMinor);
     const entryId = postExpense(ctx, expenseId, { accountId: e.account_id, amountMinor, paid: input.paid, date, currency: e.currency, rateE6, supplierId: e.supplier_id, memo: e.memo, taxMinor });

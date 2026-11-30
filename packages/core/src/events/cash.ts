@@ -1,9 +1,9 @@
 import { type PayMethod, acct, moneyAccount, platformReceivableKey } from '../accounts';
 import { type Ctx, DomainError, audit } from '../db';
 import { type LineInput, bucket, buckets, cr, dr, post, relieve } from '../ledger';
-import { BASE_CURRENCY, assertMinor, toBase } from '../money';
+import { BASE_CURRENCY, RATE_ONE, assertMinor, toBase } from '../money';
 import { moneyOutBase } from './payments';
-import { requireRate, setRate } from './setup';
+import { getRate, requireRate, setRate } from './setup';
 import { fxLines } from './settle';
 
 export interface MoneyBalance {
@@ -107,6 +107,43 @@ export function settleCard(ctx: Ctx, input: { grossMinor: number; feeMinor?: num
     audit(ctx, 'card_settlement', 'journal_entry', entryId, input);
     return entryId;
   });
+}
+
+/**
+ * A cash drawer may not go below zero silently: when `amountMinor` leaving `accountId` is more than
+ * the drawer holds, this says what it holds, so the screen can ask first. Null for the bank and card
+ * clearing (an overdraft or a missing starting balance is not a counting slip) and when there is enough.
+ */
+export function drawerShortfall(ctx: Ctx, accountId: string, amountMinor: number, asOf?: string): { currency: string; balanceMinor: number } | null {
+  const a = ctx.db.get<{ key: string; currency: string | null }>('SELECT key, currency FROM accounts WHERE id = ?', [accountId]);
+  if (!a || !a.key.startsWith('cash_')) return null;
+  const currency = a.currency ?? BASE_CURRENCY;
+  const balance = bucket(ctx, { account: accountId, asOf }, currency).txn;
+  return amountMinor > balance ? { currency, balanceMinor: balance } : null;
+}
+
+/** A count difference worth at least this many LKR minor units is asked about: a whole 5,000 note is never loose change. */
+export const COUNT_ASK_NOTE = 500_000;
+/** Below this (LKR 1,000) a difference is loose change, however small the drawer. */
+export const COUNT_ASK_FLOOR = 100_000;
+
+/**
+ * What a count would book, before it is saved. `ask`: the difference is so large that it is more
+ * likely a typing slip or a missing starting cash than a miscount, so the screen asks once:
+ * at least a 5,000 note, or more than a tenth of what the books expect (from LKR 1,000; a first
+ * count of a drawer the books think is empty always asks).
+ */
+export function previewCount(ctx: Ctx, input: { accountId: string; countedMinor: number; date?: string }): { expectedMinor: number; diffMinor: number; ask: boolean } {
+  assertMinor(input.countedMinor, 'counted amount');
+  const currency = accountCurrency(ctx, input.accountId);
+  const expected = bucket(ctx, { account: input.accountId }, currency).txn;
+  const diff = input.countedMinor - expected;
+  if (diff === 0) return { expectedMinor: expected, diffMinor: 0, ask: false };
+  const rate = currency === BASE_CURRENCY ? RATE_ONE : getRate(ctx, currency, input.date ?? ctx.today());
+  // Without a rate the value in rupees is unknown: the share of the drawer decides alone.
+  const baseDiff = rate ? toBase(Math.abs(diff), currency, rate) : null;
+  const share = Math.abs(diff) * 10 > Math.abs(expected) && (baseDiff === null || baseDiff >= COUNT_ASK_FLOOR);
+  return { expectedMinor: expected, diffMinor: diff, ask: (baseDiff !== null && baseDiff >= COUNT_ASK_NOTE) || share };
 }
 
 /** Count a drawer. A difference goes to Cash over/short and is visible, never silently absorbed. */
