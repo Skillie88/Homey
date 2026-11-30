@@ -291,7 +291,34 @@ function discountPricing(ctx: Ctx, b: BookingView, input: { amountMinor: number;
   return { currency, rateE6, priced };
 }
 
-/** Event 12: Dr discounts given (contra-revenue) / Cr guest receivable. */
+/**
+ * The largest discount the bill can take, in `currency` and before service charge and tax, like the
+ * amount the owner types: what the charges it is taken off cost before service charge and tax (the
+ * nights for a room discount; platform-collected nights are not the guest's), less the discounts
+ * already given. Payments do not count: a paid bill can still be discounted, the guest then has credit.
+ * A discount up to this (100 % included) never turns into credit beyond what was charged, nor into
+ * negative tax or service charge.
+ */
+export function discountLimit(ctx: Ctx, bookingId: string, opts: { currency?: string; appliesTo?: ChargeKind } = {}): number {
+  const b = getBooking(ctx, bookingId);
+  const currency = opts.currency ?? b.currency;
+  const kinds = (opts.appliesTo ?? 'rooms') === 'rooms' ? ['night'] : ['extra'];
+  const platformNights = b.payment_model === 'platform_collects';
+  const rows = ctx.db.all<{ kind: FolioKind; amount_minor: number }>(
+    `SELECT f.kind, f.amount_minor FROM folio_lines f
+      WHERE f.booking_id = ? AND f.currency = ?
+        AND NOT EXISTS (SELECT 1 FROM voids v WHERE v.target_table = 'folio_lines' AND v.target_id = f.id)`,
+    [bookingId, currency],
+  );
+  let room = 0;
+  for (const r of rows) {
+    if (r.kind === 'discount') room += r.amount_minor;
+    else if (kinds.includes(r.kind) && !(r.kind === 'night' && platformNights)) room += r.amount_minor;
+  }
+  return Math.max(0, room);
+}
+
+/** Event 12: Dr discounts given (contra-revenue) / Cr guest receivable. Never more than the bill (`discountLimit`). */
 export function addDiscount(ctx: Ctx, input: { bookingId: string; amountMinor: number; currency?: string; reason: string; appliesTo?: ChargeKind; date?: string }): string {
   assertMinor(input.amountMinor, 'discount');
   if (!(input.amountMinor > 0)) throw new DomainError('invalid_amount');
@@ -299,6 +326,7 @@ export function addDiscount(ctx: Ctx, input: { bookingId: string; amountMinor: n
   return ctx.db.tx(() => {
     const b = openBooking(ctx, input.bookingId);
     const { currency, rateE6, priced } = discountPricing(ctx, b, input);
+    if (input.amountMinor > discountLimit(ctx, b.id, { currency, appliesTo: input.appliesTo })) throw new DomainError('discount_too_large');
     const date = input.date ?? ctx.today();
     const dims = { currency, rateE6, bookingId: b.id, channelId: b.channel_id };
     const lineId = ctx.newId();
@@ -488,6 +516,12 @@ export interface CheckoutPreview {
   rounding: number;
   /** The discount as it will stand on the bill, service charge and tax included (negative). */
   discount: { currency: string; gross: number } | null;
+  /** The largest discount the bill can take (`discountLimit`), before service charge and tax. */
+  discountLimit: number;
+  /** The discount typed is more than the bill: "Confirm" is refused (`discount_too_large`). */
+  discountTooLarge: boolean;
+  /** LKR left in the guest's favour after the discount, deposits and tenders (credit to give back or keep); 0 when none. */
+  credit: number;
 }
 
 /**
@@ -504,7 +538,10 @@ export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMi
   const balances = folio.balances.map((x) => ({ ...x }));
 
   let discount: CheckoutPreview['discount'] = null;
+  const limit = discountLimit(ctx, bookingId);
+  const limits = { discountLimit: limit, discountTooLarge: (input.discountMinor ?? 0) > limit };
   if ((input.discountMinor ?? 0) > 0) {
+    // Worked out even when it is too large, so the screen shows what it would do (credit, never hidden).
     const d = discountPricing(ctx, b, { amountMinor: input.discountMinor! });
     const base = toBase(d.priced.gross, d.currency, d.rateE6);
     const bucket = balances.find((x) => x.currency === d.currency);
@@ -527,7 +564,7 @@ export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMi
   if (owed.some((o) => rate(o.currency) <= 0) || tenders.some((t) => rate(t.currency) <= 0)) {
     // A rate is missing: the screen asks for it before the payment can be taken.
     const due = dueInBase(view, rates);
-    return { due, paid, remaining: due - paid, tip: 0, rounding: 0, discount };
+    return { due, paid, remaining: due - paid, tip: 0, rounding: 0, discount, ...limits, credit: Math.max(0, paid - due) };
   }
 
   // 1. Deposits and credits first, as `applyCredits` does at the start of `takePayment`.
@@ -540,12 +577,13 @@ export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMi
   }
   const valued = (list: Target[]) => list.reduce((s, o) => s + toBase(o.txn, o.currency, rate(o.currency)), 0);
   const due = valued(open) - unused;
-  if (tenderSources.length === 0) return { due, paid: 0, remaining: due, tip: 0, rounding: 0, discount };
+  if (tenderSources.length === 0) return { due, paid: 0, remaining: due, tip: 0, rounding: 0, discount, ...limits, credit: open.length === 0 ? unused : 0 };
 
   // 2. The tenders against what is still open, as `takePayment` allocates them.
   const second = allocateSettlement(tenderSources, open, rates);
   const applied = second.used.reduce((s, u) => s + u.value, 0);
   const over = paid - applied;
   const left = open.map((o, i) => ({ currency: o.currency, txn: o.txn - second.cleared[i].txn, base: 0 })).filter((o) => o.txn > 0);
-  return { due, paid, remaining: valued(left) - unused - over, ...splitOverpayment(over, tenders, rates), discount };
+  // Paid above the bill is a tip (the checkout books it so); credit the guest already had stays credit.
+  return { due, paid, remaining: valued(left) - unused - over, ...splitOverpayment(over, tenders, rates), discount, ...limits, credit: left.length === 0 ? unused : 0 };
 }

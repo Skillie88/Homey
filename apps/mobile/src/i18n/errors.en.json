@@ -23,6 +23,7 @@
   "change_exceeds_overpayment": "The change is more than the guest overpaid.",
   "refund_exceeds": "You cannot give back more than you are holding in this currency.",
   "exceeds_balance": "This is more than what is owed.",
+  "discount_too_large": "The discount is more than the bill.",
   "deposit_too_small": "The deposit is smaller than this amount.",
   "deposit_used_by_fee": "The fee is already paid from the deposit. {{amount}} of it is left.",
   "cancel_after_checkin": "The guest is already checked in. Shorten the stay instead.",

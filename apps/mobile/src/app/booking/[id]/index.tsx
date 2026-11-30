@@ -15,6 +15,7 @@ import {
   checkOut,
   defaultExtraName,
   diffDays,
+  discountLimit,
   getFolio,
   getRate,
   guestStayCount,
@@ -153,7 +154,13 @@ export default function FolioScreen() {
   };
 
   const discount = async () => {
-    const typed = await promptText(t('booking.discount_amount'), { number: moneyRule(b.currency, 'positive'), message: b.currency });
+    // Never more than the bill (the nights before service charge and tax, less earlier discounts): said at the field.
+    const limit = discountLimit(ctx, id, { currency: b.currency });
+    const typed = await promptText(t('booking.discount_amount'), {
+      number: moneyRule(b.currency, 'positive'),
+      check: (v) => ((amountOf(v, b.currency) ?? 0) > limit ? t('errors.discount_too_large') : null),
+      message: b.currency,
+    });
     const minor = typed ? amountOf(typed, b.currency) : null;
     if (!minor) return;
     const reason = await promptText(t('booking.discount_reason'), { required: true });

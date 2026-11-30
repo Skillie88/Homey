@@ -23,7 +23,7 @@ import { View } from 'react-native';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
-import { confirm } from '@/ui/dialogs';
+import { confirm, notify } from '@/ui/dialogs';
 import { RateFields } from '@/ui/RateFields';
 import { FOREIGN, type TenderDraft, Tenders, TipCard, emptyTender, paymentFields, ratesOnScreen, realTenders } from '@/ui/Tenders';
 import { moneyRule, valueOf } from '@/ui/numbers';
@@ -72,13 +72,16 @@ export default function CheckoutScreen() {
   // The core works out what "Confirm" will post (discount with its service charge and tax, deposits
   // first, then the tenders); the screen only shows it.
   const preview = useQuery((c) => previewCheckout(c, id, { discountMinor, tenders: realTenders(tenders), rates: typedRates }), [id, discountMinor, JSON.stringify(tenders), JSON.stringify(typedRates)]);
-  const { due, paid, remaining } = preview;
+  const { due, paid, remaining, credit } = preview;
   // Paid above what is due: a tip, the owner's income (not a credit, no change handed back).
   const tipOver = preview.tip;
+  // A discount is never more than the bill (the core refuses it); the field says so.
+  const discountError = preview.discountTooLarge ? t('errors.discount_too_large') : undefined;
   const missingRate = [...folio.balances.map((x) => x.currency), ...tenders.filter((x) => x.amount).map((x) => x.currency)].find((c) => c !== BASE_CURRENCY && !ratesE6[c]);
 
   const submit = async () => {
     if (!check(...paymentFields(tenders, rates), [discount, moneyRule(b.currency)], [tip, moneyRule(tipCurrency)])) return;
+    if (discountError) return void notify(discountError);
     const real = realTenders(tenders);
     if (remaining > 0 && !(await confirm(t('booking.confirm_short', { amount: money(remaining) }), { danger: true, confirmLabel: t('booking.confirm_payment') }))) return;
     const tipMinor = amountOf(tip || '0', tipCurrency) ?? 0;
@@ -111,30 +114,33 @@ export default function CheckoutScreen() {
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
             <Txt bold testID="remaining-label" style={{ flex: 1 }}>
-              {remaining > 0 ? t('booking.remaining') : tipOver > 0 ? t('booking.tip_label') : t('common.settled')}
+              {remaining > 0 ? t('booking.remaining') : tipOver > 0 ? t('booking.tip_label') : credit > 0 ? t('common.credit') : t('common.settled')}
             </Txt>
-            <Txt bold testID="remaining-amount" color={remaining > 0 ? colors.danger : colors.ok} style={{ flexShrink: 0, textAlign: 'right' }}>
-              {remaining > 0 ? money(remaining) : tipOver > 0 ? money(tipOver) : '✓'}
+            <Txt bold testID="remaining-amount" color={remaining > 0 || credit > 0 ? colors.danger : colors.ok} style={{ flexShrink: 0, textAlign: 'right' }}>
+              {remaining > 0 ? money(remaining) : tipOver > 0 ? money(tipOver) : credit > 0 ? money(credit) : '✓'}
             </Txt>
           </View>
-          <Btn testID="confirm-payment" label={b.status === 'checked_in' ? t('booking.checkout_pay') : t('booking.confirm_payment')} disabled={!!missingRate} onPress={() => void submit()} />
+          <Btn testID="confirm-payment" label={b.status === 'checked_in' ? t('booking.checkout_pay') : t('booking.confirm_payment')} disabled={!!missingRate || !!discountError} onPress={() => void submit()} />
         </>
       }>
       <Stack.Screen options={{ title: `${t('booking.checkout_title')} · ${b.guest_name}` }} />
 
+      {/* What the core works out is shown as it is: below zero it is credit for the guest, never "settled". */}
       <Card testID="due-card">
-        <Txt variant="label">{t('booking.due_now')}</Txt>
-        <Txt variant="huge" testID="due-lkr">
-          {money(Math.max(due, 0))}
+        <Txt variant="label">{due < 0 ? t('common.credit') : t('booking.due_now')}</Txt>
+        <Txt variant="huge" testID="due-lkr" color={due < 0 ? colors.danger : undefined}>
+          {money(Math.abs(due))}
         </Txt>
-        <Row>
-          {FOREIGN.filter((c) => ratesE6[c]).map((c) => (
-            <Txt key={c} testID={`due-${c}`} color={colors.muted}>
-              {t('booking.or_in', { amount: money(fromBaseCovering(Math.max(due, 0), c, ratesE6[c]), c) })}
-            </Txt>
-          ))}
-        </Row>
-        {due <= 0 && paid === 0 ? <Banner tone="ok" text={t('booking.nothing_due')} /> : null}
+        {due > 0 ? (
+          <Row>
+            {FOREIGN.filter((c) => ratesE6[c]).map((c) => (
+              <Txt key={c} testID={`due-${c}`} color={colors.muted}>
+                {t('booking.or_in', { amount: money(fromBaseCovering(due, c, ratesE6[c]), c) })}
+              </Txt>
+            ))}
+          </Row>
+        ) : null}
+        {due === 0 && paid === 0 ? <Banner tone="ok" text={t('booking.nothing_due')} /> : null}
       </Card>
 
       <Section title={t('booking.rates_today')}>
@@ -147,7 +153,7 @@ export default function CheckoutScreen() {
       </Section>
 
       <Section title={`${t('booking.add_discount')} (${t('common.optional')})`}>
-        <MoneyField testID="discount-amount" label={t('booking.discount_amount')} currency={b.currency} value={discount} onChangeText={setDiscount} placeholder="0" />
+        <MoneyField testID="discount-amount" label={t('booking.discount_amount')} currency={b.currency} value={discount} onChangeText={setDiscount} placeholder="0" error={discountError} />
         {discountMinor > 0 ? <Field label={t('booking.discount_reason')} value={discountReason} onChangeText={setDiscountReason} /> : null}
       </Section>
 
@@ -159,10 +165,11 @@ export default function CheckoutScreen() {
       <Chips<Lang> testID="receipt-language" label={t('booking.receipt_language')} value={receiptLanguage} options={LANGS.map((l) => ({ value: l, label: LANG_LABEL[l] }))} onChange={setReceiptLanguage} />
 
       <Card>
-        <Line label={t('booking.due_now')} value={money(Math.max(due, 0))} />
+        <Line label={due < 0 ? t('common.credit') : t('booking.due_now')} value={money(Math.abs(due))} />
         <Line label={t('booking.payments')} value={money(paid)} />
         {remaining > 0 ? <Line bold tone="danger" label={t('booking.remaining')} value={money(remaining)} /> : null}
         {tipOver > 0 ? <Line bold tone="ok" label={t('booking.tip_label')} value={money(tipOver)} /> : null}
+        {remaining <= 0 && credit > 0 ? <Line bold tone="danger" label={t('common.credit')} value={money(credit)} /> : null}
       </Card>
     </Screen>
   );

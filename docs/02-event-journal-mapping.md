@@ -211,6 +211,12 @@ loss arises; the screen asks for no rate, except when no rate of that day is kno
   1 000 off with 10 % service and 18 % tax on top → `Dr Discounts given 1 000 + Dr Service charge payable 100 + Dr Taxes payable 180 / Cr Guest receivable 1 280`.
   The checkout screen shows `previewCheckout` (discount, deposits and credits first, then the tenders, the same
   pricing and allocation as the posting), so "To pay now" is what is booked and no difference turns into a tip.
+  A discount is never more than the bill (`discountLimit`, tests: `discount-limit.test.ts`): what the nights it is
+  taken off cost before service charge and tax (platform-collected nights are not the guest's), less discounts
+  already given; payments do not count. 100 % is possible; more is refused (`discount_too_large`, “The discount
+  is more than the bill.” at the field, on the checkout and on the bill's own discount button), so a discount
+  never books credit beyond what was charged or negative tax. The checkout never hides the core's figure: below
+  zero it shows “Credit for guest LKR …” (also for a deposit above the bill), never “The bill is settled”.
 * Refund of a credit balance: `Dr Guest receivable / Cr Cash` · `refund`. Refund of an unused deposit: `Dr Guest deposits / Cr Cash` · `refund`.
 * Cancellation: unposted nights simply never post; a kept deposit: `Dr Guest deposits / Cr Cancellation & no-show fees`.
 * No-show fee: `Dr Guest receivable | Platform receivable / Cr Cancellation & no-show fees` (deposit applied first).

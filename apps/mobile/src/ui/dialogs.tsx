@@ -20,6 +20,8 @@ interface Dialog {
   danger?: boolean;
   /** A number by this rule: OK is refused with the reason under the input until it can be taken. */
   number?: FieldRule;
+  /** One more check of the typed text after the number rule (a discount above the bill): its sentence, or null when fine. */
+  check?: (text: string) => string | null;
   secure?: boolean;
   /** A reason that must not stay empty: OK says "Type a reason." and the dialog stays open. */
   required?: boolean;
@@ -41,7 +43,7 @@ export function confirm(message: string, opts: { title?: string; confirmLabel?: 
 /** Ask for a line of text (a reason, a passphrase). Resolves null when cancelled or left empty. */
 export function promptText(
   title: string,
-  opts: { message?: string; placeholder?: string; initial?: string; confirmLabel?: string; danger?: boolean; number?: FieldRule; secure?: boolean; required?: boolean } = {},
+  opts: { message?: string; placeholder?: string; initial?: string; confirmLabel?: string; danger?: boolean; number?: FieldRule; check?: (text: string) => string | null; secure?: boolean; required?: boolean } = {},
 ): Promise<string | null> {
   return new Promise((resolve) => open({ kind: 'prompt', title, ...opts, resolve: (v) => resolve(typeof v === 'string' && v.trim() ? v.trim() : null) }));
 }
@@ -85,7 +87,7 @@ export function DialogHost() {
               value={text}
               onChangeText={(v) => {
                 setText(v);
-                if (error && current.number) setError(numberError(t, v, current.number));
+                if (error && current.number) setError(numberError(t, v, current.number) ?? current.check?.(v) ?? null);
                 else if (error && current.required && v.trim()) setError(null);
               }}
               placeholder={current.placeholder}
@@ -108,7 +110,7 @@ export function DialogHost() {
               label={current.confirmLabel ?? t('common.ok')}
               onPress={() => {
                 const problem =
-                  current.kind === 'prompt' && current.required && !text.trim() ? t('common.type_reason') : current.kind === 'prompt' && current.number ? numberError(t, text, current.number) : null;
+                  current.kind === 'prompt' && current.required && !text.trim() ? t('common.type_reason') : current.kind === 'prompt' && current.number ? (numberError(t, text, current.number) ?? current.check?.(text) ?? null) : null;
                 if (problem) setError(problem);
                 else close(current.kind === 'prompt' ? text : true);
               }}
