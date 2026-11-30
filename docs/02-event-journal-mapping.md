@@ -213,7 +213,11 @@ they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more �
 * Bank deposit / change between drawers — `transferMoney`: `Dr Bank / Cr Cash` · `transfer`. From a
   foreign drawer the carrying value is relieved at average rate; difference → FX.
 * Card settlement — `settleCard`: `Dr Bank + Dr Bank & card fees / Cr Card clearing` · `card_settlement`.
-* Cash count — `countCash`: difference `Dr/Cr Cash over/short / Cash drawer` · `cash_count`.
+* Cash count — `countCash`: difference `Dr/Cr Cash over/short / Cash drawer` · `cash_count`. The amount
+  counted must be typed ("0" for an empty drawer; an empty field is refused). A large difference is asked
+  once before it is booked (`previewCount`): at least LKR 5,000 (a whole top note is never loose change),
+  or more than a tenth of what the books expect from LKR 1,000 on (so a first count of a drawer the books
+  think is empty asks too): "LKR … is missing. Save it as a shortage?".
 * Tax payment — `payTaxes`: `Dr Taxes payable / Cr Bank` · `tax_payment`. When Tax to reclaim has a balance it
   is taken off in the same entry, as far as Taxes payable still has room after the payment:
   `Dr Taxes payable (paid + taken off) / Cr Tax to reclaim (taken off) / Cr Bank (paid)`.

@@ -16,6 +16,7 @@ import {
   payOutTips,
   payPartner,
   payTaxes,
+  previewCount,
   rateFromDecimal,
   rateToDecimal,
   setOpeningCash,
@@ -28,7 +29,7 @@ import { useState } from 'react';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Empty, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
-import { notify } from '@/ui/dialogs';
+import { confirm, notify } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
 
@@ -36,6 +37,9 @@ type Action = 'opening' | 'transfer' | 'drawing' | 'contribution' | 'count' | 'c
 const ACTIONS: Action[] = ['opening', 'transfer', 'drawing', 'contribution', 'count', 'card', 'tips', 'service', 'driver', 'driver_in', 'taxes'];
 const DRAWER_CURRENCIES = ['LKR', 'USD', 'EUR'];
 const LIABILITY: Partial<Record<Action, string>> = { tips: 'tips_payable', service: 'service_charge_payable', driver: 'partner_payable', driver_in: 'partner_payable', taxes: 'taxes_payable' };
+
+/** What was counted must be typed: "0" when the drawer is empty, never nothing. */
+const countRule = (currency?: string) => ({ ...moneyRule(currency), required: true });
 
 function owed(ctx: Ctx, key: string): number {
   const sum = buckets(ctx, { account: acct(ctx, key) }).reduce((s, b) => s + b.base, 0);
@@ -127,13 +131,13 @@ export default function CashScreen() {
     void notify(message);
   };
 
-  const save = () => {
+  const save = async () => {
     if (!action) return;
     const amountCurrency = action === 'transfer' || action === 'count' ? (from?.currency ?? BASE_CURRENCY) : action === 'drawing' || action === 'contribution' ? currency : BASE_CURRENCY;
     const typed: Array<[string, ReturnType<typeof moneyRule>]> =
       action === 'opening'
         ? DRAWER_CURRENCIES.map((c) => [startCash[c] ?? '', moneyRule(c)])
-        : [[amount, moneyRule(amountCurrency)], [received, moneyRule(to?.currency)], [fee, moneyRule()], [foreign && (action === 'drawing' || action === 'contribution') ? rate : '', NUMBER_RULES.rate]];
+        : [[amount, action === 'count' ? countRule(amountCurrency) : moneyRule(amountCurrency)], [received, moneyRule(to?.currency)], [fee, moneyRule()], [foreign && (action === 'drawing' || action === 'contribution') ? rate : '', NUMBER_RULES.rate]];
     if (!check(...typed)) return;
     if (action === 'opening') {
       const items = DRAWER_CURRENCIES.map((c) => ({ currency: c, amountMinor: amountOf(startCash[c] || '0', c) }));
@@ -151,8 +155,14 @@ export default function CashScreen() {
     }
     if (action === 'count') {
       if (!from) return void notify(t('errors.not_money_account'));
-      const countedMinor = amountOf(amount || '0', from.currency);
-      if (countedMinor === null || countedMinor < 0) return void notify(t('errors.invalid_amount'));
+      // An empty field is refused at the field (`countRule`): read as zero it would book the whole drawer as missing.
+      const countedMinor = valueOf(amount, countRule(from.currency));
+      if (countedMinor === null) return void notify(t('errors.invalid_amount'));
+      const preview = previewCount(ctx, { accountId: from.accountId, countedMinor, date });
+      if (preview.ask) {
+        const diffText = money(Math.abs(preview.diffMinor), from.currency);
+        if (!(await confirm(t(preview.diffMinor < 0 ? 'money.count_ask_short' : 'money.count_ask_over', { amount: diffText })))) return;
+      }
       const result = run(() => countCash(ctx, { accountId: from.accountId, countedMinor, date }));
       if (!result) return;
       const diff = money(Math.abs(result.diffMinor), from.currency);
@@ -197,7 +207,7 @@ export default function CashScreen() {
   );
 
   return (
-    <Screen footer={action ? <Btn testID="cash-save" label={t('money.do_it')} onPress={save} /> : undefined}>
+    <Screen footer={action ? <Btn testID="cash-save" label={t('money.do_it')} onPress={() => void save()} /> : undefined}>
       <Stack.Screen options={{ title: t('money.cash_title') }} />
       {!action ? (
         <Section title={t('money.choose_action')}>
@@ -243,7 +253,7 @@ export default function CashScreen() {
                   <Line label={t('money.expected')} value={money(from.amount, from.currency)} bold />
                 </Card>
               ) : null}
-              <MoneyField testID="cash-amount" label={t('money.counted')} currency={from?.currency ?? BASE_CURRENCY} value={amount} onChangeText={setAmount} placeholder="0" />
+              <MoneyField testID="cash-amount" label={t('money.counted')} currency={from?.currency ?? BASE_CURRENCY} number={countRule(from?.currency)} value={amount} onChangeText={setAmount} />
             </>
           ) : null}
 

@@ -82,6 +82,8 @@
   "count_ok": "The drawer is correct.",
   "count_short": "Missing: {{amount}}. Saved as cash shortage.",
   "count_over": "Extra: {{amount}}. Saved as cash surplus.",
+  "count_ask_short": "{{amount}} is missing. Save it as a shortage?",
+  "count_ask_over": "{{amount}} more than the app expects. Save it as a surplus?",
   "card_gross": "Card payments paid out",
   "card_fee": "Fee the bank kept",
   "card_waiting": "Card payments on the way: {{amount}}",
