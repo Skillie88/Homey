@@ -419,6 +419,23 @@ export function collectPartnerCommission(ctx: Ctx, input: { amountMinor: number;
  * Void a payment entered by mistake (all tenders of that checkout entry). Reversing entry, original kept.
  * A payment printed on a receipt needs a credit note for that receipt first.
  */
+/**
+ * True when this payment (or another tender of the same checkout) is printed on a receipt that has no
+ * credit note: it can only be taken off after one (`voidPayment` refuses with `use_credit_note`). The
+ * bill asks this first, before any question about the drawer or the reason.
+ */
+export function paymentOnReceipt(ctx: Ctx, paymentId: string): boolean {
+  const p = ctx.db.get<{ entry_id: string; booking_id: string | null }>('SELECT entry_id, booking_id FROM payments WHERE id = ?', [paymentId]);
+  if (!p?.booking_id) return false;
+  const group = ctx.db.all<{ id: string }>('SELECT id FROM payments WHERE entry_id = ?', [p.entry_id]);
+  const receipts = ctx.db.all<{ id: string; payload_json: string }>("SELECT id, payload_json FROM receipts WHERE booking_id = ? AND kind = 'receipt'", [p.booking_id]);
+  return receipts.some((r) => {
+    const ids = (JSON.parse(r.payload_json) as { paymentIds?: string[] }).paymentIds ?? [];
+    const credited = ctx.db.get('SELECT id FROM receipts WHERE original_receipt_id = ?', [r.id]);
+    return !credited && group.some((g) => ids.includes(g.id));
+  });
+}
+
 export function voidPayment(ctx: Ctx, paymentId: string, reason: string): void {
   if (!reason.trim()) throw new DomainError('reason_required');
   ctx.db.tx(() => {
@@ -426,14 +443,7 @@ export function voidPayment(ctx: Ctx, paymentId: string, reason: string): void {
     if (!p) throw new DomainError('payment_not_found');
     const group = ctx.db.all<{ id: string }>('SELECT id FROM payments WHERE entry_id = ?', [p.entry_id]);
     if (ctx.db.get("SELECT id FROM voids WHERE target_table = 'payments' AND target_id = ?", [paymentId])) throw new DomainError('already_void');
-    if (p.booking_id) {
-      const receipts = ctx.db.all<{ id: string; payload_json: string }>("SELECT id, payload_json FROM receipts WHERE booking_id = ? AND kind = 'receipt'", [p.booking_id]);
-      for (const r of receipts) {
-        const ids = (JSON.parse(r.payload_json) as { paymentIds?: string[] }).paymentIds ?? [];
-        const credited = ctx.db.get('SELECT id FROM receipts WHERE original_receipt_id = ?', [r.id]);
-        if (!credited && group.some((g) => ids.includes(g.id))) throw new DomainError('use_credit_note');
-      }
-    }
+    if (paymentOnReceipt(ctx, paymentId)) throw new DomainError('use_credit_note');
     const reversal = reverse(ctx, p.entry_id, { memo: reason });
     for (const g of group) {
       ctx.db.insert('voids', {

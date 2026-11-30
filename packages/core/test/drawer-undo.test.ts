@@ -73,3 +73,23 @@ describe('money going back out of a drawer is asked about first', () => {
     expectBalanced(w.ctx);
   });
 });
+
+describe('a payment on a receipt given is said first', () => {
+  it('paymentOnReceipt is what voidPayment refuses; after a credit note for the receipt it can be taken off', async () => {
+    const { checkOut, issueReceipt, issueCreditNote, paymentOnReceipt, DomainError } = await import('../src');
+    const w = world('2026-11-30');
+    const id = createBooking(w.ctx, { guestId: guest(w), roomId: w.rooms.lkr, channelId: w.channel('direct'), checkIn: '2026-11-30', checkOut: '2026-12-01', rateMinor: 900_000 });
+    checkIn(w.ctx, id);
+    const paid = takePayment(w.ctx, { bookingId: id, tenders: [{ amountMinor: 900_000, currency: 'LKR', method: 'cash' }] });
+    const payment = w.db.get<{ id: string }>('SELECT id FROM payments WHERE entry_id = ?', [paid.entryId])!.id;
+    expect(paymentOnReceipt(w.ctx, payment)).toBe(false);
+    checkOut(w.ctx, id);
+    const receipt = issueReceipt(w.ctx, id);
+    expect(paymentOnReceipt(w.ctx, payment)).toBe(true);
+    expect(() => voidPayment(w.ctx, payment, 'x')).toThrow(DomainError);
+    issueCreditNote(w.ctx, receipt.id, { reason: 'Wrong guest' });
+    expect(paymentOnReceipt(w.ctx, payment)).toBe(false);
+    voidPayment(w.ctx, payment, 'Typed twice');
+    expectBalanced(w.ctx);
+  });
+});

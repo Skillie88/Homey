@@ -26,6 +26,7 @@ import {
   loadPricing,
   moneyOutOnUndo,
   nightsToPutBack,
+  paymentOnReceipt,
   putNightBack,
   formatReceiptNumber,
   rateFromDecimal,
@@ -48,7 +49,7 @@ import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
-import { confirm, promptText } from '@/ui/dialogs';
+import { confirm, notify, promptText } from '@/ui/dialogs';
 import { drawerAllows, drawersAllow } from '@/ui/drawer';
 import { addedText, mixedPrices, nightPriceText } from '@/ui/nightPrices';
 import { NUMBER_RULES, moneyRule } from '@/ui/numbers';
@@ -177,7 +178,10 @@ export default function FolioScreen() {
   };
 
   const removePayment = async (paymentId: string) => {
-    if (!canPay || !(await confirm(t('booking.void_payment'), { danger: true }))) return;
+    if (!canPay) return;
+    // On a receipt given: only a credit note can take it off. Said first, before any other question.
+    if (paymentOnReceipt(ctx, paymentId)) return void notify(t('errors.use_credit_note'));
+    if (!(await confirm(t('booking.void_payment'), { danger: true }))) return;
     // The money goes back out of the drawer it was put in.
     if (!(await drawersAllow(ctx, t, moneyOutOnUndo(ctx, { payment: paymentId })))) return;
     const reason = await promptText(t('booking.void_reason'), { danger: true, required: true });
