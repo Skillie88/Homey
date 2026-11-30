@@ -309,7 +309,8 @@ export interface BlockOffer {
   nights: number;
   rateMinor: number;
   currency: string;
-  /** Nights × the room's rate: the income the booking would bring. */
+  /** What the booking would cost the guest, priced like a new booking: each night at its own price (a season),
+   *  service charge and tax added as the booking form shows its total. */
   totalMinor: number;
   kind: BlockKind;
   /** May be added without a question: a reservation (`stay`) of at most LONG_STAY_NIGHTS nights. */
@@ -328,9 +329,10 @@ function loadBlock(ctx: Ctx, blockId: string) {
 export function blockOffer(ctx: Ctx, blockId: string): BlockOffer {
   const block = loadBlock(ctx, blockId);
   const nights = diffDays(block.start_date, block.end_date);
-  const rate = rateFor(ctx, block.room_id, block.start_date);
+  // The same prices `createBooking` gives a booking made from it (`nightPrices`), and the same total as the form.
+  const prices = nightPrices(ctx, block.room_id, block.start_date, block.end_date);
   const kind = blockKind(block.summary, block.channel_key);
-  return { nights, rateMinor: rate.rateMinor, currency: rate.currency, totalMinor: rate.rateMinor * nights, kind, plain: kind === 'stay' && nights <= LONG_STAY_NIGHTS };
+  return { nights, rateMinor: prices.rates[0] ?? 0, currency: prices.currency, totalMinor: stayGrossOf(ctx, prices.rates), kind, plain: kind === 'stay' && nights <= LONG_STAY_NIGHTS };
 }
 
 /**
