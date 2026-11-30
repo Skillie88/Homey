@@ -28,7 +28,7 @@ import { getSession, runSync, webAccount } from '@/lib/cloudSession';
 import { connectProperty, joinFromAccount } from '@/lib/join';
 import { syncRates } from '@/lib/rates';
 import { openDatabase, random } from '@/platform/database';
-import { demoLanguage, demoRequest, deviceLanguage, goToSignIn, isDemo } from '@/platform/demo';
+import { demoLanguage, demoRequest, deviceLanguage, goToSignIn, isDemo, pageLanguage } from '@/platform/demo';
 import { hasPin } from '@/platform/security';
 import { versionCode } from '@/platform/update';
 import { notify } from '@/ui/dialogs';
@@ -119,7 +119,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       setStatus('ready');
     } catch (e) {
-      setError(errorMessage(e, (key, vars) => tr(dbRef.current ? getUiLanguage(dbRef.current) : (deviceLanguage() ?? 'en'), key, vars)));
+      // The language chosen in the app when the records could be read; else the address's (?lang=), the device's, English.
+      const chosen = dbRef.current?.getMeta('ui_language');
+      const language: Lang = chosen === 'si' || chosen === 'ta' || chosen === 'en' ? chosen : (pageLanguage() ?? deviceLanguage() ?? 'en');
+      setLangState(language);
+      setError(errorMessage(e, (key, vars) => tr(language, key, vars)));
       setErrorCode(e instanceof DomainError ? e.code : null);
       setStatus('error');
     }
