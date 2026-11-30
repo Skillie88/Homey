@@ -872,6 +872,20 @@ ol.timeline li > span:last-child {
     margin: 0;
   }
 }
+/* The app card lists what the app does (a dozen lines): on a wide screen it gets more room and two columns. */
+@media (min-width: 980px) {
+  .plans,
+  .why-fee {
+    max-width: 1000px;
+  }
+  .plans {
+    grid-template-columns: 1.7fr auto 1fr;
+  }
+  .plan.app ul.checks {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 18px;
+  }
+}
 .faq {
   display: grid;
   gap: 10px;

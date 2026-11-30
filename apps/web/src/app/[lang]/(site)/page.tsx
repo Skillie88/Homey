@@ -180,7 +180,7 @@ export default async function Home({ params }: { params: LangParams }) {
           <h2 data-reveal>{p.title}</h2>
           {/* The free app is the product; Cloud is an optional extra on top of it ("+"), paid for what our servers do. */}
           <div className="plans">
-            <div className="plan" data-reveal data-testid="plan-app">
+            <div className="plan app" data-reveal data-testid="plan-app">
               <h3>{p.app_name}</h3>
               <p className="price">{p.app_price}</p>
               <p className="plan-line">{p.app_line}</p>

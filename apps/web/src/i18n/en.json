@@ -116,10 +116,18 @@
     "app_price": "Free",
     "app_line": "Everything for your books. Free for as long as you like.",
     "app_items": [
-      "All bookkeeping features, offline",
-      "Platform bookings in your calendar",
-      "Your own backup file",
-      "On your phone"
+      "Bookings and a calendar for your rooms",
+      "Bills with extras in two taps",
+      "Payments in rupees, dollars and euros",
+      "Receipts on paper or by WhatsApp",
+      "Sales to visitors who are not staying",
+      "Costs, stock and cash",
+      "Booking.com, Airbnb and Agoda: calendars, commission, payouts",
+      "Profit per guest, room and extra",
+      "Forecast for the coming months",
+      "Reports for your accountant",
+      "Works without internet",
+      "English, Sinhala and Tamil"
     ],
     "cloud_name": "Cloud",
     "optional": "Optional",
