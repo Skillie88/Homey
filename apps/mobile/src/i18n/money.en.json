@@ -92,6 +92,7 @@
   "card_fee": "Fee the bank kept",
   "card_waiting": "Card payments on the way: {{amount}}",
   "owed_now": "To give now: {{amount}}",
+  "owed_to_you": "Drivers still owe you: {{amount}}",
   "do_it": "Save",
   "done": "Saved",
   "choose_action": "Choose what happened",

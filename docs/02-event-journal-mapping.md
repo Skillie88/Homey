@@ -119,6 +119,11 @@ LKR 1 000 → `Dr Cash 1 000 / Cr Drinks 850 / Cr Tips 150` + `Dr Food & drink c
   `Dr Cash (commission handed over) | Dr Driver/partner payable (driver still owes it) / Cr Rides & tours commission`.
 * **Mode B – we collect**: `Dr Guest receivable (full fare) / Cr Driver/partner payable (fare − commission) + Cr Rides & tours commission`.
   Paying the driver: `Dr Driver/partner payable / Cr Cash` · `pass_through_out`.
+* One account holds both directions, so `driverBalances` tells them apart by the entries: commission a driver
+  still owes us (mode A "owed", less what was handed over) and fares we hold for drivers (the rest). "Driver gave
+  me my commission" (`collectPartnerCommission`, `Dr Cash / Cr Driver/partner payable`) takes at most the
+  commission still owed (`exceeds_balance` otherwise: more would become money "to give to drivers"); "Pay a
+  driver" at most the fares held. Money shows both figures, never netted.
 
 ### 5. Platform commission — posted with each night
 Commission = `commission_minor` or `commission_bps × room total`, spread per night (remainder on the last night).

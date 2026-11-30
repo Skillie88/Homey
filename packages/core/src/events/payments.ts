@@ -316,7 +316,7 @@ interface PayoutInput {
  * `offsetKey`: an asset that is taken off what is owed in the same entry (tax on purchases against the
  * tax charged), as far as the liability still has room after the payment.
  */
-function payLiability(ctx: Ctx, key: string, cash: CashCategory, eventType: string, input: PayoutInput, offsetKey?: string): string {
+function payLiability(ctx: Ctx, key: string, cash: CashCategory, eventType: string, input: PayoutInput, offsetKey?: string, owedOf?: () => number): string {
   assertMinor(input.amountMinor, 'amount');
   if (!(input.amountMinor > 0)) throw new DomainError('invalid_amount');
   return ctx.db.tx(() => {
@@ -326,7 +326,7 @@ function payLiability(ctx: Ctx, key: string, cash: CashCategory, eventType: stri
     const rateE6 = requireRate(ctx, currency, input.rateE6, date);
     const value = toBase(input.amountMinor, currency, rateE6);
     const liability = acct(ctx, key);
-    const owed = -buckets(ctx, { account: liability }).reduce((s, b) => s + b.base, 0);
+    const owed = owedOf ? owedOf() : -buckets(ctx, { account: liability }).reduce((s, b) => s + b.base, 0);
     if (value > owed) throw new DomainError('exceeds_balance', 'Amount is larger than what is owed');
     const account = moneyAccount(ctx, method, currency);
     const out = moneyOutBase(ctx, account, currency, input.amountMinor, rateE6);
@@ -357,8 +357,29 @@ export const payOutTips = (ctx: Ctx, input: PayoutInput) => payLiability(ctx, 't
 export const payOutServiceCharge = (ctx: Ctx, input: PayoutInput) =>
   payLiability(ctx, 'service_charge_payable', 'service_charge_payout', 'service_charge_payout', input);
 
-/** Event 4, mode B: hand the driver their share. */
-export const payPartner = (ctx: Ctx, input: PayoutInput) => payLiability(ctx, 'partner_payable', 'pass_through_out', 'partner_payout', input);
+/** Entries on the driver account that are commission a driver owes us (event 4, mode A "still owed") and its collection. */
+const OWED_TO_US = ['ride_pass_through', 'ride_pass_through_reversal', 'partner_commission_received', 'partner_commission_received_reversal'];
+
+/**
+ * The one driver account (`partner_payable`) holds both directions: fares we collected for drivers
+ * (event 4, mode B, a credit) and commission a driver still owes us (mode A "owed", a debit). Netted,
+ * one hides the other, so they are told apart by the entries: `owedToUs` is commission recorded as owed
+ * and not yet handed over, `weOwe` the rest (fares not yet given to the driver). Both LKR, never below 0.
+ */
+export function driverBalances(ctx: Ctx): { owedToUs: number; weOwe: number } {
+  const partner = acct(ctx, 'partner_payable');
+  const net = buckets(ctx, { account: partner }).reduce((s, b) => s + b.base, 0);
+  const ours = ctx.db.scalar<number>(
+    `SELECT COALESCE(SUM(l.base_minor), 0) FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+      WHERE l.account_id = ? AND e.event_type IN (${OWED_TO_US.map(() => '?').join(', ')})`,
+    [partner, ...OWED_TO_US],
+    0,
+  );
+  return { owedToUs: Math.max(0, ours), weOwe: Math.max(0, ours - net) };
+}
+
+/** Event 4, mode B: hand the driver their share (at most the fares we hold for drivers). */
+export const payPartner = (ctx: Ctx, input: PayoutInput) => payLiability(ctx, 'partner_payable', 'pass_through_out', 'partner_payout', input, undefined, () => driverBalances(ctx).weOwe);
 
 /**
  * Pay collected taxes to the authority. Tax on purchases booked to "tax to reclaim" is taken off in the
@@ -373,11 +394,16 @@ export function taxesOwed(ctx: Ctx): number {
   return owed === 0 ? 0 : owed;
 }
 
-/** Event 4, mode A: the driver hands over commission that was recorded as owed. */
+/**
+ * Event 4, mode A: the driver hands over commission that was recorded as owed. Only what is still owed
+ * can be handed over: more would turn into money "to give to drivers" (`exceeds_balance`). Commission
+ * received in cash on the day of the ride is entered with the ride itself.
+ */
 export function collectPartnerCommission(ctx: Ctx, input: { amountMinor: number; method?: PayMethod; date?: string }): string {
   assertMinor(input.amountMinor, 'amount');
   if (!(input.amountMinor > 0)) throw new DomainError('invalid_amount');
   return ctx.db.tx(() => {
+    if (input.amountMinor > driverBalances(ctx).owedToUs) throw new DomainError('exceeds_balance', 'No driver owes this much commission');
     const account = moneyAccount(ctx, input.method ?? 'cash', BASE_CURRENCY);
     const entryId = post(ctx, {
       date: input.date ?? ctx.today(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acct, addRecurringExpense, confirmDraft, countCash, draftDate, getProperty, updateProperty, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
+import { acct, addRecurringExpense, addRide, collectPartnerCommission, driverBalances, payPartner, confirmDraft, countCash, draftDate, getProperty, updateProperty, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
 import { balance, balanceIn, expectBalanced, world } from './helpers';
 
 const drawer = (w: ReturnType<typeof world>, currency = 'LKR') => moneyBalances(w.ctx).find((b) => b.key === `cash_${currency.toLowerCase()}`)!;
@@ -147,5 +147,26 @@ describe('closing date', () => {
     updateProperty(w.ctx, { locked_through: '2026-11-30' });
     updateProperty(w.ctx, { locked_through: '2026-12-03' });
     expect(getProperty(w.ctx).locked_through).toBe('2026-12-03');
+  });
+});
+
+describe('drivers: commission owed to us and fares we hold are told apart', () => {
+  it('a driver can hand over only commission still owed; a fare held can be paid in full', () => {
+    const none = world('2026-11-01');
+    ownerContribution(none.ctx, { amountMinor: 1_000_000, currency: 'LKR' });
+    expect(() => collectPartnerCommission(none.ctx, { amountMinor: 50_000 })).toThrow(/owes/);
+    expect(driverBalances(none.ctx)).toEqual({ owedToUs: 0, weOwe: 0 });
+
+    const w = world('2026-11-01');
+    addRide(w.ctx, { fareMinor: 300_000, commissionMinor: 50_000, mode: 'pass_through', commissionVia: 'owed' });
+    addRide(w.ctx, { fareMinor: 500_000, commissionMinor: 100_000, mode: 'we_collect', paidNow: { method: 'cash' } });
+    expect(driverBalances(w.ctx)).toEqual({ owedToUs: 50_000, weOwe: 400_000 });
+    // Netted the account says 3,500 to give; the driver who drove is owed the full 4,000.
+    payPartner(w.ctx, { amountMinor: 400_000, method: 'cash' });
+    expect(() => collectPartnerCommission(w.ctx, { amountMinor: 60_000 })).toThrow(/owes/);
+    collectPartnerCommission(w.ctx, { amountMinor: 50_000 });
+    expect(driverBalances(w.ctx)).toEqual({ owedToUs: 0, weOwe: 0 });
+    expect(balance(w.ctx, 'partner_payable')).toBe(0);
+    expectBalanced(w.ctx);
   });
 });

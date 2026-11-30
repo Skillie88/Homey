@@ -10,6 +10,7 @@ import {
   buckets,
   collectPartnerCommission,
   countCash,
+  driverBalances,
   getRate,
   moneyBalances,
   openingCashGiven,
@@ -63,8 +64,9 @@ export default function CashScreen() {
   const dues = useQuery((c) => ({
     tips: owed(c, 'tips_payable'),
     service: owed(c, 'service_charge_payable'),
-    driver: owed(c, 'partner_payable'),
-    driver_in: -owed(c, 'partner_payable'),
+    // One driver account holds both directions; each action uses its own side.
+    driver: driverBalances(c).weOwe,
+    driver_in: driverBalances(c).owedToUs,
     taxes: taxesOwed(c),
   }));
 
@@ -300,7 +302,7 @@ export default function CashScreen() {
 
           {LIABILITY[action] ? (
             <>
-              <Txt variant="small">{t('money.owed_now', { amount: money(Math.max(0, dues[action as 'tips' | 'service' | 'driver' | 'driver_in' | 'taxes'])) })}</Txt>
+              <Txt variant="small" testID="cash-owed">{t(action === 'driver_in' ? 'money.owed_to_you' : 'money.owed_now', { amount: money(Math.max(0, dues[action as 'tips' | 'service' | 'driver' | 'driver_in' | 'taxes'])) })}</Txt>
               <MoneyField testID="cash-amount" label={t('common.amount')} value={amount} onChangeText={setAmount} placeholder="0" />
               {methodChips}
             </>
