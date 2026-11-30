@@ -32,6 +32,8 @@ export default function NewExpense() {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<string>(BASE_CURRENCY);
   const [rate, setRate] = useState('');
+  /** Typed by the owner; until then the rate is the one of the cost's date and follows the date. */
+  const [rateTyped, setRateTyped] = useState(false);
   const [paid, setPaid] = useState<Paid>('cash');
   const [supplier, setSupplier] = useState('');
   const [date, setDate] = useState(ctx.today());
@@ -46,13 +48,21 @@ export default function NewExpense() {
   const plain = (minor: number) => formatAmount(minor, currency).replace(/,/g, '');
   const suggestedTax = taxRate === null ? 0 : taxInside(amountOf(amount, currency) ?? 0, taxRate);
   const tax = taxText ?? (suggestedTax > 0 ? plain(suggestedTax) : '');
+  // A cost is valued at the rate of its own date (the core's rule for dated entries), not today's.
+  const rateOn = (c: string, day: string) => {
+    const known = getRate(ctx, c, day);
+    return known ? String(rateToDecimal(known)) : '';
+  };
   const pickCurrency = (c: string) => {
     setCurrency(c);
     if (c !== BASE_CURRENCY) {
-      const known = getRate(ctx, c);
-      setRate(known ? String(rateToDecimal(known)) : '');
+      if (!rateTyped) setRate(rateOn(c, date));
       if (paid === 'bank' || paid === 'card') setPaid('cash');
     }
+  };
+  const pickDate = (d: string) => {
+    setDate(d);
+    if (foreign && !rateTyped) setRate(rateOn(currency, d));
   };
 
   const takePhoto = async () => {
@@ -109,10 +119,10 @@ export default function NewExpense() {
         <MoneyField testID="cost-tax" label={`${t('money.cost_tax')} (${t('common.optional')})`} hint={t('money.cost_tax_hint')} currency={currency} value={tax} onChangeText={setTaxText} placeholder="0" />
       ) : null}
       <Chips testID="cost-currency" label={t('common.currency')} value={currency} onChange={pickCurrency} options={['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} />
-      {foreign ? <Field testID="cost-rate" label={t('money.rate_used', { currency })} number={NUMBER_RULES.rate} value={rate} onChangeText={setRate} /> : null}
+      {foreign ? <Field testID="cost-rate" label={t('money.rate_used', { currency })} number={NUMBER_RULES.rate} value={rate} onChangeText={(v) => (setRate(v), setRateTyped(true))} /> : null}
       <Chips<Paid> testID="cost-paid" label={t('money.when_paid')} value={paid} onChange={setPaid} options={methods} />
       <Row>
-        <DateField testID="cost-date" label={t('common.date')} value={date} onChange={setDate} />
+        <DateField testID="cost-date" label={t('common.date')} value={date} onChange={pickDate} />
       </Row>
       <Field testID="cost-supplier" label={`${t('money.supplier')} (${t('common.optional')})`} value={supplier} onChangeText={setSupplier} />
       <Field testID="cost-memo" label={`${t('money.memo')} (${t('common.optional')})`} value={memo} onChangeText={setMemo} />

@@ -46,7 +46,7 @@ their own words.
 | # | Screen | Phase | Role | Notes |
 |---|---|---|---|---|
 | M1 | **Money** home | 1 | O M | Drawer balance per currency, bank, card clearing; unpaid bills; platform payouts expected |
-| M2 | Expense quick entry | 1 | O M | Category grid, amount, currency, paid now / later, supplier, photo |
+| M2 | Expense quick entry | 1 | O M | Category grid, amount, currency, paid now / later, supplier, photo. A dollar or euro cost shows the rate of its own date and follows a changed date, until the owner types a rate. |
 | M3 | Expenses list (drafts · unpaid · all) | 1 | O M | Confirm monthly drafts, pay bill, void with reason. A dollar or euro bill is paid from its own drawer, or in rupees (**Cash LKR** or **Bank**) at today's rate, shown and editable, with “Paid in rupees: LKR …” |
 | M4 | Cash actions | 1 | O | **Cash you started with** (only until it is given; per currency and **Money in the bank**, dated on the first day in the books; empty or 0 is “none” and is saved too; a dollar or euro amount shows the rate field of that day), bank deposit / transfer, owner took money, owner put money in, cash count (says to enter the starting cash first while there is none), card settlement, pay out tips / service charge, pay driver |
 | M4a | A drawer never goes below zero unasked | 1 | O M S | Every payment, withdrawal or move out of a cash drawer that holds less asks once: “The EUR cash drawer has only EUR 0. Go ahead anyway?” (costs, monthly costs, pay bill, buy stock, refund, owner took money, move money, tips, service charge, driver, taxes). Bank and card are not asked about. |
