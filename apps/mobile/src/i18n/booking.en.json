@@ -108,6 +108,8 @@
   "credit_left": "The guest has {{amount}} credit.",
   "credit_keep": "Keep it as credit",
   "credited_on": "On credit note {{number}}",
+  "put_night_back": "Put the night of {{date}} back",
+  "put_night_price": "Price of the night of {{date}}",
   "correcting": "Receipt {{number}} is corrected. Add what was right, then make a new receipt.",
   "issue_receipt": "Make receipt",
   "refund": "Give money back",

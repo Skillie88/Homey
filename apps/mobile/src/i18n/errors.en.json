@@ -16,6 +16,7 @@
   "already_credited": "These charges were already credited.",
   "choose_lines": "Choose what was wrong on the receipt.",
   "use_credit_note": "This is on a receipt already given. Make a credit note instead.",
+  "night_on_bill": "That night is already on the bill.",
   "use_change_stay": "To change the nights, change the dates of the stay.",
   "use_add_ride": "Use \"Ride or tour\" for this item.",
   "payment_required": "Without a booking the sale must be paid now.",

@@ -479,19 +479,23 @@ function receivableFor(ctx: Ctx, b: BookingRow): string {
  * Event 2 + 5. One entry per night dated the service date, plus that night's share of the commission.
  * Ids derive from (booking, date, stay_rev), so posting the same stay twice is a no-op.
  */
-function postNights(ctx: Ctx, b: BookingRow): void {
+function postNights(ctx: Ctx, b: BookingRow, opts: { skip?: Set<string>; commission?: number[] } = {}): void {
   const nights = nightsOf(b.check_in, b.check_out);
   const rates = stayRates(b);
   const pricing = loadPricing(ctx);
   const receivable = receivableFor(ctx, b);
   // The commission follows what each night costs (equal shares when all nights cost the same).
-  const commission = allocate(
-    commissionTotal(b),
-    sum(rates) > 0 ? rates : nights.map(() => 1),
-  );
+  const commission =
+    opts.commission ??
+    allocate(
+      commissionTotal(b),
+      sum(rates) > 0 ? rates : nights.map(() => 1),
+    );
   const dims = { currency: b.currency, rateE6: b.fx_rate_e6, bookingId: b.id, channelId: b.channel_id };
 
   nights.forEach((date, i) => {
+    // A night that stays on the bill as it is (on a receipt already given) is not posted again.
+    if (opts.skip?.has(date)) return;
     const lineId = stableId(b.id, 'night', date, b.stay_rev);
     if (ctx.db.get('SELECT id FROM folio_lines WHERE id = ?', [lineId])) return;
     const priced = priceCharge(pricing, rates[i], 'rooms');
@@ -588,9 +592,9 @@ export function receiptedLineIds(ctx: Ctx, bookingId: string): Set<string> {
   return ids;
 }
 
-function liveNightLines(ctx: Ctx, bookingId: string): Array<{ id: string }> {
-  return ctx.db.all<{ id: string }>(
-    `SELECT f.id FROM folio_lines f
+function liveNightLines(ctx: Ctx, bookingId: string): Array<{ id: string; service_date: string; unit_price_minor: number }> {
+  return ctx.db.all<{ id: string; service_date: string; unit_price_minor: number }>(
+    `SELECT f.id, f.service_date, f.unit_price_minor FROM folio_lines f
       WHERE f.booking_id = ? AND f.kind = 'night'
         AND NOT EXISTS (SELECT 1 FROM voids v WHERE v.target_table = 'folio_lines' AND v.target_id = f.id)`,
     [bookingId],
@@ -692,16 +696,69 @@ export function changeStay(ctx: Ctx, bookingId: string, change: StayChange): voi
       const reason = change.reason?.trim() || 'Stay changed';
       const nights = liveNightLines(ctx, bookingId);
       // After the guest has left, a night on a receipt already given is corrected by a credit note
-      // first, never just taken off. (In house the stay is still open: shortening or extending it is
-      // the normal way to change it.)
+      // first, never just taken off or repriced: it stays as it is, and only the rest of the stay
+      // changes (nights credited put back, nights added or taken off that are on no receipt). In house
+      // the stay is still open: shortening or extending it is the normal way to change it.
       const given = b.status === 'checked_out' ? receiptedLineIds(ctx, bookingId) : new Set<string>();
-      if (nights.some((l) => given.has(l.id))) throw new DomainError('use_credit_note', 'These nights are on an issued receipt; issue a credit note first');
-      for (const l of nights) voidLineEntries(ctx, l.id, reason);
+      const kept = nights.filter((l) => given.has(l.id));
+      const newDates = nightsOf(next.check_in, next.check_out);
+      const newRates = stayRates(next);
+      for (const l of kept) {
+        const i = newDates.indexOf(l.service_date);
+        if (i < 0 || newRates[i] !== l.unit_price_minor) throw new DomainError('use_credit_note', 'These nights are on an issued receipt; issue a credit note first');
+      }
+      for (const l of nights) if (!given.has(l.id)) voidLineEntries(ctx, l.id, reason);
       next.stay_rev = b.stay_rev + 1;
       ctx.db.update('bookings', bookingId, { ...patch, stay_rev: next.stay_rev, ...stamp(ctx) });
-      postNights(ctx, next);
+      postNights(ctx, next, { skip: new Set(kept.map((l) => l.service_date)) });
     }
     audit(ctx, 'change_stay', 'booking', bookingId, { before: { check_in: b.check_in, check_out: b.check_out, rate_minor: b.rate_minor, night_rates: b.night_rates }, after: patch });
+  });
+}
+
+/**
+ * Nights of the stay that are not on the bill any more (taken off by a credit note), each with the price
+ * it would be put back at: its own price on the booking (a season price, for a stay priced night by
+ * night), else the booking's one price.
+ */
+export function nightsToPutBack(ctx: Ctx, bookingId: string): Array<{ date: string; rateMinor: number; currency: string }> {
+  const b = getBooking(ctx, bookingId);
+  if (b.status !== 'checked_in' && b.status !== 'checked_out') return [];
+  const onBill = new Set(liveNightLines(ctx, bookingId).map((l) => l.service_date));
+  const rates = stayRates(b);
+  return nightsOf(b.check_in, b.check_out)
+    .map((date, i) => ({ date, rateMinor: rates[i], currency: b.currency }))
+    .filter((n) => !onBill.has(n.date));
+}
+
+/**
+ * Put one night back on the bill after a credit note took it off, at its own price (`nightsToPutBack`)
+ * or at `rateMinor` typed for that night (the booking keeps that price for that date). Only that night is
+ * posted, with its share of the commission; the nights still on a receipt given are not touched. A new
+ * receipt then shows the bill as it stands.
+ */
+export function putNightBack(ctx: Ctx, bookingId: string, date: string, opts: { rateMinor?: number; reason?: string } = {}): string {
+  return ctx.db.tx(() => {
+    const b = getBooking(ctx, bookingId);
+    if (b.status !== 'checked_in' && b.status !== 'checked_out') throw new DomainError('invalid_status');
+    const dates = nightsOf(b.check_in, b.check_out);
+    const i = dates.indexOf(date);
+    if (i < 0) throw new DomainError('invalid_dates', 'That night is not part of the stay');
+    if (liveNightLines(ctx, bookingId).some((l) => l.service_date === date)) throw new DomainError('night_on_bill');
+    const before = stayRates(b);
+    const price = opts.rateMinor ?? before[i];
+    assertMinor(price, 'rate');
+    if (price < 0) throw new DomainError('invalid_amount');
+    const rates = before.map((r, j) => (j === i ? price : r));
+    const columns = nightRatesOf(b) || price !== b.rate_minor ? stayPricing(rates, b.rate_minor, rates.length) : { rate_minor: b.rate_minor, night_rates: b.night_rates };
+    const next: BookingRow = { ...b, ...columns, stay_rev: b.stay_rev + 1 };
+    ctx.db.update('bookings', bookingId, { rate_minor: next.rate_minor, night_rates: next.night_rates, stay_rev: next.stay_rev, ...stamp(ctx) });
+    // A fixed commission keeps the share this night had; a percentage follows the night's price.
+    const commission = b.commission_minor != null ? allocate(b.commission_minor, sum(before) > 0 ? before : before.map(() => 1)) : undefined;
+    postNights(ctx, next, { skip: new Set(dates.filter((d) => d !== date)), commission });
+    const lineId = stableId(b.id, 'night', date, next.stay_rev);
+    audit(ctx, 'put_night_back', 'booking', bookingId, { date, rateMinor: price, before: before[i], reason: opts.reason ?? null });
+    return lineId;
   });
 }
 

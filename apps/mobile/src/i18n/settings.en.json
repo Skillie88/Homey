@@ -196,6 +196,7 @@
   "au_set_sensitive": "Saved passport details",
   "au_purge_sensitive": "Deleted passport details",
   "au_change_stay": "Changed stay",
+  "au_put_night_back": "Put a night back",
   "au_check_in": "Checked in",
   "au_check_out": "Checked out",
   "au_cancel": "Cancelled",

@@ -22,6 +22,8 @@ import {
   issueReceipt,
   listReceipts,
   moneyOutOnUndo,
+  nightsToPutBack,
+  putNightBack,
   formatReceiptNumber,
   rateFromDecimal,
   rateToDecimal,
@@ -125,6 +127,21 @@ export default function FolioScreen() {
   // also after the guest has left, so the owner is never stuck.
   const correction = useQuery((c) => bookingCorrection(c, id), [id]);
   const correctingLeft = !!correction && b.status === 'checked_out';
+  // Nights a credit note took off: each can be put back on its own, at its own price or one typed for it.
+  const missingNights = useQuery((c) => nightsToPutBack(c, id), [id]);
+
+  const putBack = async (n: { date: string; rateMinor: number; currency: string }) => {
+    const typed = await promptText(t('booking.put_night_price', { date: n.date }), {
+      number: { ...moneyRule(n.currency), required: true },
+      initial: String(n.rateMinor / 100),
+      message: n.currency,
+      confirmLabel: t('booking.put_night_back', { date: n.date }),
+    });
+    if (typed === null) return;
+    const rateMinor = amountOf(typed, n.currency);
+    if (rateMinor === null) return;
+    act(() => putNightBack(ctx, id, n.date, { rateMinor }));
+  };
 
   const doCheckIn = async () => {
     // A stay that does not start today (or last night) is most likely the wrong booking: ask once.
@@ -318,6 +335,11 @@ export default function FolioScreen() {
               tone="muted"
             />
           ) : null}
+          {canPay
+            ? missingNights.map((n) => (
+                <Btn key={n.date} small kind="secondary" testID={`put-back-${n.date}`} label={t('booking.put_night_back', { date: n.date })} onPress={() => void putBack(n)} />
+              ))
+            : null}
           {nightLines.length > 0 || creditedNights.length > 0 ? null : b.status === 'confirmed' ? (
             <ListItem testID="planned-nights" left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={nightPriceText(rates, b.currency, t('common.per_night'))} right={money(plannedNights, b.currency)} tone="ok" />
           ) : null}

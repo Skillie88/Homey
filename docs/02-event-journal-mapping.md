@@ -235,8 +235,15 @@ loss arises; the screen asks for no rate, except when no rate of that day is kno
   receivable 1 500`: credit 1 500 for the guest, earned 9 000. A line on a receipt already given is never just
   voided (`use_credit_note`), also not by changing the dates of a stay that has left. While the stay's newest
   document is a credit note (`bookingCorrection`, also for whole-receipt credit notes of earlier versions) the
-  bill of a stay that has left offers to add extras, change the stay (puts credited nights back) and make a new
-  receipt, next to giving the credit back.
+  bill of a stay that has left offers to add extras, change the stay and make a new receipt, next to giving the
+  credit back. Each credited night has its own **Put the night of … back** (`putNightBack`, tests:
+  `put-night-back.test.ts`): asked at its own price (the booking's price for that date, a season price for a
+  stay priced night by night), which the owner may change; only that night is posted again, with its share of
+  the commission (a percentage follows the new price, a fixed commission keeps the night's share), and the
+  booking keeps that price for that date. Changing the stay after leaving leaves the nights still on a receipt
+  given exactly as they are and changes only the rest (credited nights back, nights added or taken off that
+  are on no receipt); moving or repricing a night that is on a receipt given is still refused
+  (`use_credit_note`). The new receipt shows the bill as it stands and replaces the corrected one.
 
 ### Other cash events
 * Bank deposit / change between drawers — `transferMoney`: `Dr Bank / Cr Cash` · `transfer`. From a
