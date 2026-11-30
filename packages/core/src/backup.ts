@@ -18,8 +18,28 @@ import { SCHEMA_VERSION, TABLES } from './schema';
 const MAGIC = 'HOMEYBK1';
 const DEFAULT_LOG_N = 15;
 
-/** Local settings that travel with a backup. Sync state and the outbox deliberately do not. */
-const META_KEYS = ['property_id', 'user_id', 'device_id', 'ui_language', 'notice_ack_at'];
+/**
+ * Local settings that travel with a backup: the identity of the property, user and device, and what the
+ * owner chose and would miss on a new phone (the app language, the notice read, the currency they price in,
+ * the "Finish setting up" list, the calendar offer answered, the website published). Sync state, the
+ * outbox, the cloud sign-in and this phone's own reminders (backup age, update "Later", the version note,
+ * a half-typed checkout) deliberately do not.
+ *
+ * Reading: every key in the file is written back as it is. An older app restoring a newer backup of the
+ * same schema therefore keeps a setting it does not know in its local settings, unread and harmless, and
+ * restores everything else; a newer schema is refused as a whole (`backup_newer_than_app`).
+ */
+export const BACKUP_META_KEYS = [
+  'property_id',
+  'user_id',
+  'device_id',
+  'ui_language',
+  'notice_ack_at',
+  'preferred_currency',
+  'setup_todo',
+  'calendar_offer_seen',
+  'site_published',
+];
 
 export interface BackupHeader {
   format: 'homey-backup';
@@ -62,7 +82,7 @@ export function exportBackup(db: Db, opts: ExportOptions): Uint8Array {
     dump.tables[def.name] = rows;
     rowCount += rows.length;
   }
-  for (const key of META_KEYS) dump.meta[key] = db.getMeta(key);
+  for (const key of BACKUP_META_KEYS) dump.meta[key] = db.getMeta(key);
   dump.sequences = db.all<{ name: string; next_value: number }>('SELECT name, next_value FROM sequences ORDER BY name');
 
   const logN = opts.logN ?? DEFAULT_LOG_N;

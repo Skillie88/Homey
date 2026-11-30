@@ -83,7 +83,12 @@ sequence is impossible offline, and a per-device series is what auditors accept 
 * Passport number / photo: separately encrypted column, explicit consent text, auto-delete after the
   configured retention period (default 90 days after checkout), never included in exports or LLM calls.
 * Backup file: JSON → gzip → AES-256-GCM, key from passphrase via scrypt (N=2^15). Authenticated, so a
-  corrupted or tampered file fails loudly instead of restoring garbage.
+  corrupted or tampered file fails loudly instead of restoring garbage. Besides every table it carries the
+  local settings an owner would miss (`BACKUP_META_KEYS`: identity, app language, notice read, the currency
+  they price in, the “Finish setting up” list, the calendar offer answered, the website published), not
+  this phone's own state (sync, cloud sign-in, reminders, a half-typed checkout). A restore writes back every
+  key in the file, so an older app keeps a setting from a newer app of the same schema unread and restores
+  the rest; a newer schema is refused whole.
 * No hard deletes on financial tables – SQLite triggers abort `UPDATE`/`DELETE`.
 
 ## 5. Distribution
