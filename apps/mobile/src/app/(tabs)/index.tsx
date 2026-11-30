@@ -13,6 +13,8 @@ export default function TodayScreen() {
   const t = useT();
   const { lang } = useApp();
   const canBook = useCan('bookings');
+  // Staff sell to walk-ins too (docs/03 B3a): only a new booking needs owner or manager.
+  const canSell = useCan('extras');
   const o = useQuery((ctx) => todayOverview(ctx));
   // Walk-in sales of the day are listed with the guests who leave today.
   const sales = useQuery((ctx) => listSales(ctx));
@@ -97,10 +99,10 @@ export default function TodayScreen() {
   return (
     <Screen
       footer={
-        canBook ? (
+        canBook || canSell ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Btn testID="new-booking" label={`+ ${t('today.new_booking')}`} onPress={() => router.push('/booking/new')} style={{ flex: 2 }} />
-            <Btn testID="quick-sale" kind="secondary" label={t('today.quick_sale')} onPress={() => router.push('/sale')} style={{ flex: 1 }} />
+            {canBook ? <Btn testID="new-booking" label={`+ ${t('today.new_booking')}`} onPress={() => router.push('/booking/new')} style={{ flex: 2 }} /> : null}
+            {canSell ? <Btn testID="quick-sale" kind="secondary" label={t('today.quick_sale')} onPress={() => router.push('/sale')} style={{ flex: 1 }} /> : null}
           </View>
         ) : null
       }>
