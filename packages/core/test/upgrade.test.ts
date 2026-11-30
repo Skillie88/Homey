@@ -58,7 +58,7 @@ import { nodeDriver, nodeRandom, openNodeDb } from '../src/drivers/node';
 import { FIXTURE_NOW, FIXTURE_PASSPHRASE, type Facts, asStored, columnsOf, computeFacts, hashRows, rowsOf } from './fixtures/facts';
 
 /** Every released version with a fixture. Add each new release (see make-fixture.ts). */
-const RELEASED = ['v0.1.1'] as const;
+const RELEASED = ['v0.1.1', 'v0.1.2'] as const;
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 /** Tables of the app that are not in TABLES (local only, never synced). */
@@ -92,7 +92,7 @@ const omit = (x: unknown, keys: string[]): Record<string, unknown> => Object.fro
  * The books and every figure except the cost of extras (see expectSameExtrasCost), old against new;
  * `now` is what the current code computes. New fields may be added, no old field may change.
  */
-function expectSameFigures(old: Facts, now: Facts): void {
+function expectSameFigures(old: Facts, now: Facts, opts: { restored?: boolean } = {}): void {
   const same = [
     'ledger',
     'trialBalance',
@@ -114,6 +114,15 @@ function expectSameFigures(old: Facts, now: Facts): void {
     'sequences',
   ] as const;
   for (const k of same) expect.soft(now[k], k).toMatchObject(old[k] as object);
+  // A version that already had electricity and water, the estimated cost per sale and the walk-in sales
+  // (schema 4, v0.1.2) computed every one of these figures itself: nothing may differ, nothing is left out.
+  if ('sales' in old) {
+    expectSameSales(old, now, opts.restored === true);
+    for (const k of ['taxSummary', 'taxesOwed', 'utilityContracts', 'utilityShares', 'dashboard', 'profitBy', 'bookingProfit', 'extrasPerformance'] as const) {
+      expect.soft(now[k], k).toEqual(old[k]);
+    }
+    return;
+  }
   expect.soft(omit(now.dashboard, ['extras']), 'dashboard').toMatchObject(omit(old.dashboard, ['extras']));
   const pb = now.profitBy as Record<string, { rows: unknown[]; total: Record<string, unknown> }>;
   const opb = old.profitBy as Record<string, { rows: unknown[]; total: Record<string, unknown> }>;
@@ -129,6 +138,32 @@ function expectSameFigures(old: Facts, now: Facts): void {
 }
 
 /**
+ * Walk-in sales made by v0.1.2, old against new. Two intended differences, both in what is shown and
+ * neither in the books: a changed sale shows the time of the sale it replaced (CHANGED_SALE_KEEPS_TIME,
+ * "a changed sale keeps its time"), and every sale has a `rounding` field, which is 0 for these: what
+ * was booked as a tip stays a tip (the rounding rule of 30 November 2026 only applies to new payments).
+ * After a restore the lines of one basket come back in another order (they share one instant and are
+ * listed by row number, which a restore renumbers), so then the lines are compared by id.
+ */
+const CHANGED_SALE_KEEPS_TIME: Record<string, Record<string, string>> = { 'v0.1.2': { '2026-11-27T06:12:00.000Z': '11:41' } };
+function expectSameSales(old: Facts, now: Facts, restored: boolean): void {
+  type Sale = { createdAt: string; time: string; rounding?: number; lines: Array<{ id: string }> };
+  const version = old.version as keyof typeof CHANGED_SALE_KEEPS_TIME;
+  const norm = (sales: Record<string, unknown> | undefined, is: 'old' | 'now') =>
+    Object.fromEntries(
+      Object.entries(sales ?? {}).map(([day, list]) => [
+        day,
+        (list as Sale[]).map((s) => {
+          const { rounding, ...rest } = s;
+          if (is === 'now') expect.soft(rounding, `sale ${s.createdAt} rounding`).toBe(0);
+          return { ...rest, time: (is === 'old' && CHANGED_SALE_KEEPS_TIME[version]?.[s.createdAt]) || s.time, lines: restored ? [...s.lines].sort((a, b) => a.id.localeCompare(b.id)) : s.lines };
+        }),
+      ]),
+    );
+  expect.soft(norm(now.sales, 'now'), 'sales').toEqual(norm(old.sales, 'old'));
+}
+
+/**
  * The cost of extras in the profit figures: the one figure that is meant to differ, accepted on
  * 29 November 2026. Since schema 3 the estimated cost of an extra counts per sale that took nothing
  * from stock. v0.1.1 dropped that cost for every earlier sale as soon as the product was linked to
@@ -137,16 +172,16 @@ function expectSameFigures(old: Facts, now: Facts): void {
  * and revenue stay as they were. The books are not touched (see the test above).
  */
 function expectExtrasCostOnlyRestored(old: Facts, now: Facts, linked: string[], restoredMinor: number): void {
-  type Row = { key: string; count: number; revenue: number; costs: number; profit: number };
+  type Row = { id: string; key: string; label: string; count: number; revenue: number; costs: number; profit: number };
   const rows = (f: Facts) => (f.profitBy as { extra: { rows: Row[] } }).extra.rows;
   let restored = 0;
   for (const was of rows(old)) {
-    const is = rows(now).find((r) => r.key === was.key);
-    expect(is, was.key).toBeDefined();
-    expect.soft({ count: is!.count, revenue: is!.revenue }, was.key).toEqual({ count: was.count, revenue: was.revenue });
-    expect.soft(is!.revenue - is!.costs, `${was.key} profit`).toBe(is!.profit);
-    if (linked.includes(was.key)) expect.soft(is!.costs, `${was.key} costs`).toBeGreaterThanOrEqual(was.costs);
-    else expect.soft(is!.costs, `${was.key} costs`).toBe(was.costs);
+    const is = rows(now).find((r) => r.id === was.id);
+    expect(is, was.label).toBeDefined();
+    expect.soft({ count: is!.count, revenue: is!.revenue }, was.label).toEqual({ count: was.count, revenue: was.revenue });
+    expect.soft(is!.revenue - is!.costs, `${was.label} profit`).toBe(is!.profit);
+    if (linked.includes(was.id)) expect.soft(is!.costs, `${was.label} costs`).toBeGreaterThanOrEqual(was.costs);
+    else expect.soft(is!.costs, `${was.label} costs`).toBe(was.costs);
     restored += is!.costs - was.costs;
   }
   expect.soft(restored, 'estimated cost restored on sales made before the stock link').toBe(restoredMinor);
@@ -156,6 +191,16 @@ function expectExtrasCostOnlyRestored(old: Facts, now: Facts, linked: string[], 
     for (const [bookingId, extrasCost] of cost(now.bookingProfit[m])) expect.soft(extrasCost, `${m} ${bookingId}`).toBeGreaterThanOrEqual(before.get(bookingId) ?? 0);
   }
 }
+
+/**
+ * What the update puts back, per released version. v0.1.1: water and beer were sold for weeks and
+ * linked to stock later, LKR 34,080.00 of estimated cost. v0.1.2 already counts the estimated cost
+ * per sale, so nothing is restored for it: its figures must come out the same.
+ */
+const EXTRAS_COST_RESTORED: Record<(typeof RELEASED)[number], { linked: string[]; restoredMinor: number }> = {
+  'v0.1.1': { linked: ['water', 'beer'], restoredMinor: 3_408_000 },
+  'v0.1.2': { linked: [], restoredMinor: 0 },
+};
 
 describe.each(RELEASED)('upgrade from %s', (version) => {
   const old = facts(version);
@@ -213,8 +258,9 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
     const db = released(version);
     db.migrate();
     const now = asStored(computeFacts(api, session(db, { now: new Date(FIXTURE_NOW) }), 'current'));
-    // Water and beer were sold for weeks and linked to stock later: LKR 34,080.00 of estimated cost.
-    expectExtrasCostOnlyRestored(old, now, ['water', 'beer'], 3_408_000);
+    const pin = EXTRAS_COST_RESTORED[version];
+    const linked = pin.linked.map((key) => stableId(String(old.property.id), 'extra', key));
+    expectExtrasCostOnlyRestored(old, now, linked, pin.restoredMinor);
   });
 
   it('opening it a second time changes nothing', () => {
@@ -242,11 +288,13 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
       expect(hashRows(rowsOf(db, def.name, old.columns[def.name])), def.name).toBe(old.rowHashes[def.name]);
     }
     const now = asStored(computeFacts(api, ctx, 'current'));
-    expectSameFigures(old, now);
+    expectSameFigures(old, now, { restored: true });
     expect(now.property).toMatchObject(old.property);
     // A backup carries the identity of the property, user and device, the app language and the notice.
     const travels = ['property_id', 'user_id', 'device_id', 'ui_language', 'notice_ack_at'];
     expect(now.meta.filter((r) => travels.includes(String(r.key)))).toEqual(old.meta.filter((r) => travels.includes(String(r.key))));
+    // Intended since v0.1.2: the restored file counts as a backup of the day it was made (the reminder counts from it).
+    expect(now.meta.find((r) => r.key === 'last_backup_at')?.value).toBe(header.createdAt);
   });
 
   it('the current functions work on the upgraded books', () => {
@@ -262,7 +310,9 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
     // Products and groups.
     const menu = extrasMenu(ctx);
     expect(menu.length).toBeGreaterThan(5);
-    expect(menu.every((x) => x.is_group !== 1)).toBe(true);
+    // Since schema 4 (v0.1.2) the fixture holds a group, tax on purchases and electricity and water as that version made them.
+    const since012 = Number(old.meta.find((r) => r.key === 'schema_version')?.value) >= 4;
+    expect(menu.some((x) => x.is_group === 1), 'groups only where that version made one').toBe(since012);
     const group = addExtraItem(ctx, { name: 'Drinks', icon: 'soft_drink', priceMinor: 0, isGroup: true });
     updateExtraItem(ctx, extra('water'), { parent_id: group });
     expect(groupProducts(ctx, group).map((x) => x.id)).toEqual([extra('water')]);
@@ -272,6 +322,9 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
     const sale = sellBasket(ctx, { lines: [{ extraItemId: extra('water'), qty: 2 }, { extraItemId: extra('beer'), qty: 1 }], tenders: [{ amountMinor: 200_000, currency: 'LKR', method: 'cash' }] });
     const fixed = correctSale(ctx, sale.saleId, { lines: [{ extraItemId: extra('water'), qty: 1 }, { extraItemId: extra('soft_drink'), qty: 1 }], reason: 'One water less' });
     expect(getSale(ctx, fixed).lines.length).toBe(2);
+    // Intended since v0.1.2: less than one cent of the foreign money paid above the basket is an exchange difference, not a tip.
+    const dollars = sellBasket(ctx, { lines: [{ extraItemId: extra('water'), qty: 1 }], tenders: [{ amountMinor: 65, currency: 'USD', method: 'cash' }], rates: { USD: 300_000_000 } });
+    expect(dollars).toMatchObject({ tip: 0, rounding: 30 });
 
     // A guest in the house pays with a tip.
     const stay = inHouse[0];
@@ -280,8 +333,8 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
 
     // Taxes, also the tax on purchases on a bill made by the old version (tax_minor NULL).
     expect(listTaxes(ctx).length).toBeGreaterThan(0);
-    expect(taxSetup(ctx).inputTax).toBe(false);
-    setInputTax(ctx, true);
+    expect(taxSetup(ctx).inputTax).toBe(since012);
+    if (!since012) setInputTax(ctx, true);
     const oldBill = listExpenses(ctx).find((e) => e.status === 'posted' && e.tax_minor === null && e.currency === 'LKR' && e.created_at < '2026-11-28');
     expect(oldBill).toBeDefined();
     changeExpenseTax(ctx, oldBill!.id, 1_000);
@@ -290,8 +343,12 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
     expect(Number.isInteger(taxesOwed(ctx))).toBe(true);
 
     // Electricity and water: no contract and no usage until the owner enters them.
-    expect(utilityContracts(ctx)).toEqual({ electricity: { fixedMinor: null, unitMinor: null }, water: { fixedMinor: null, unitMinor: null } });
-    expect(stayUsage(ctx, stay.id)).toEqual({ electricityMilli: null, waterMilli: null });
+    expect(utilityContracts(ctx)).toEqual(
+      since012
+        ? { electricity: { fixedMinor: 250_000, unitMinor: 6_500 }, water: { fixedMinor: 80_000, unitMinor: 12_000 } }
+        : { electricity: { fixedMinor: null, unitMinor: null }, water: { fixedMinor: null, unitMinor: null } },
+    );
+    expect(stayUsage(ctx, stay.id)).toEqual(since012 ? { electricityMilli: 20_000, waterMilli: null } : { electricityMilli: null, waterMilli: null });
     expect(utilityShares(ctx, '2026-11-01', '2026-11-30').size).toBeGreaterThan(0);
     setUtilityContract(ctx, 'electricity', { fixedMinor: 100_000, unitMinor: 6_000 });
     setStayUsage(ctx, stay.id, { electricityMilli: 42_500 });
