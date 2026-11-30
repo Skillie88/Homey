@@ -1,7 +1,7 @@
 {
-  "en": "From now on the app renews itself when your phone has internet. Shorter messages everywhere. Your own website is now part of Cloud.",
-  "si": "මෙතැන් සිට ඔබේ දුරකථනයට අන්තර්ජාලය ඇති විට ඇප් එක තනිවම අලුත් වේ. සෑම තැනකම කෙටි පණිවිඩ. ඔබේම වෙබ් අඩවිය දැන් Cloud හි කොටසකි.",
-  "ta": "இனி உங்கள் தொலைபேசியில் இணையம் இருக்கும்போது செயலி தானாகவே புதுப்பிக்கப்படும். எல்லா இடங்களிலும் சுருக்கமான செய்திகள். உங்கள் சொந்த இணையதளம் இப்போது Cloud-இன் பகுதி.",
+  "en": "From now on the app renews itself when your phone has internet. Every function was tested and corrected: checkout, credit notes, cash, season prices, platform calendars. Shorter messages everywhere.",
+  "si": "මෙතැන් සිට ඔබේ දුරකථනයට අන්තර්ජාලය ඇති විට ඇප් එක තනිවම අලුත් වේ. සෑම පහසුකමක්ම පරීක්ෂා කර නිවැරදි කර ඇත: ගෙවීම, බැර සටහන්, මුදල්, වාර මිල, වේදිකා දින දර්ශන. සෑම තැනකම කෙටි පණිවිඩ.",
+  "ta": "இனி உங்கள் தொலைபேசியில் இணையம் இருக்கும்போது செயலி தானாகவே புதுப்பிக்கப்படும். ஒவ்வொரு வசதியும் சோதிக்கப்பட்டு திருத்தப்பட்டுள்ளது: செக்அவுட், வரவுக் குறிப்புகள், பணம், பருவ விலைகள், தள நாட்காட்டிகள். எல்லா இடங்களிலும் சுருக்கமான செய்திகள்.",
   "mandatory": false,
   "minSupportedVersionCode": 1
 }
