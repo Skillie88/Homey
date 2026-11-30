@@ -221,6 +221,33 @@ export function mapLink(input: string): { ok: true; link: string } | { ok: false
   return link.length > MAP_LINK_MAX ? { ok: false, reason: 'too_long' } : { ok: true, link };
 }
 
+/** A photo file in the guesthouse's folder of the website's photo store. */
+export interface StoredPhoto {
+  path: string;
+  /** When it was added (from the store); null when it does not say. */
+  createdAt: string | null;
+}
+
+/**
+ * Photo files that nothing needs any more: not on the saved page, not on the page being edited,
+ * and older than `minAgeMs`, so that a photo another phone is adding right now is left alone
+ * (a file whose age is unknown counts as new). Such files are left behind when the owner adds a
+ * photo and leaves without publishing; they take room from the guesthouse's 20 files
+ * (private.site_photo_room, 0010_sites_free.sql).
+ */
+export function unusedSitePhotos(files: StoredPhoto[], inUse: Iterable<string>, now: string, minAgeMs: number): string[] {
+  const keep = new Set(inUse);
+  const at = Date.parse(now);
+  return files
+    .filter((f) => !keep.has(f.path))
+    .filter((f) => {
+      if (minAgeMs <= 0) return true;
+      const made = f.createdAt ? Date.parse(f.createdAt) : NaN;
+      return Number.isFinite(made) && at - made >= minAgeMs;
+    })
+    .map((f) => f.path);
+}
+
 /**
  * A JPEG without its metadata: drops the Exif and XMP blocks (APP1, which can hold the place a
  * photo was taken), IPTC (APP13) and comments. Pixels, colour profile and JFIF header stay.

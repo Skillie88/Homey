@@ -100,6 +100,7 @@
   "site_photo_too_big": "This photo is too large. Choose another one.",
   "site_photo_not_jpeg": "This picture cannot be used. Choose a photo taken with a camera.",
   "site_photo_failed": "The photo was not added: {{message}}",
+  "site_photo_limit": "You have the maximum number of photos. Remove one to add another.",
   "site_publish": "Publish my website",
   "site_publish_changes": "Publish changes",
   "site_online": "Your website is online",

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { MAP_LINK_MAX, RESERVED_SLUGS, guesthouseSlug, mapLink, phoneDigits, phoneDisplay, romanize, slugCandidates, slugify, stripJpegMetadata, whatsappNumber } from '../src';
+import { MAP_LINK_MAX, RESERVED_SLUGS, guesthouseSlug, mapLink, phoneDigits, phoneDisplay, romanize, slugCandidates, slugify, stripJpegMetadata, unusedSitePhotos, whatsappNumber } from '../src';
 
 describe('address of a guesthouse page', () => {
   const taken = (...slugs: string[]) => (slug: string) => slugs.includes(slug);
@@ -119,6 +119,15 @@ describe('my website', () => {
     expect(mapLink('https://g.co/kgs/AbCdEf1')).toEqual({ ok: false, reason: 'not_google' });
     expect(mapLink('https://www.google.com.evil.example/maps')).toEqual({ ok: false, reason: 'not_google' });
     expect(mapLink('javascript:alert(1)')).toEqual({ ok: false, reason: 'not_google' });
+  });
+
+  it('finds the photo files nothing uses, and leaves one that is being added right now', () => {
+    const p = (name: string, createdAt: string | null) => ({ path: `prop/${name}.jpg`, createdAt });
+    const files = [p('on-page', '2026-11-01T00:00:00Z'), p('in-draft', '2026-11-01T00:00:00Z'), p('left-behind', '2026-11-29T09:00:00Z'), p('just-added', '2026-11-30T09:50:00Z'), p('unknown-age', null)];
+    const inUse = ['prop/on-page.jpg', 'prop/in-draft.jpg'];
+    expect(unusedSitePhotos(files, inUse, '2026-11-30T10:00:00Z', 3_600_000)).toEqual(['prop/left-behind.jpg']);
+    // At the limit the screen asks for every unused file, whatever its age.
+    expect(unusedSitePhotos(files, inUse, '2026-11-30T10:00:00Z', 0)).toEqual(['prop/left-behind.jpg', 'prop/just-added.jpg', 'prop/unknown-age.jpg']);
   });
 
   it('removes where a photo was taken, and keeps the picture', () => {

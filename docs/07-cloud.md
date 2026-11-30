@@ -164,7 +164,12 @@ The app's own offline licence check (30 days) is separate; this is the server-si
   guesthouse the caller owns or manages with an active plan, no sub-folders, `.jpg` only, and at most 20 files per
   guesthouse and 60 per account over all its guesthouses (`private.site_photo_room`), so that
   claiming many guesthouses gives no extra room. Photos removed before they were ever saved are
-  deleted by the app at once; the others once the website no longer shows them. Taking the website
+  deleted by the app at once; the others once the website no longer shows them. A photo added and
+  never published (the owner left the screen) is removed the next time My website opens, once it is
+  an hour old (`unusedSitePhotos`: not on the saved page, not on the page being edited; younger files
+  may be another phone's photo being added). When the store refuses a photo, the app removes every
+  file nothing uses and tries once more; at the limit it says “You have the maximum number of
+  photos. Remove one to add another.” Taking the website
   offline hides the page; a photo stays reachable at its address until it is deleted. "Delete my
   data" (the `delete-my-data` function, also from the account page) removes the row (trigger) and
   the photos.

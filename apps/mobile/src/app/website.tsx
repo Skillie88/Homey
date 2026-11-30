@@ -1,4 +1,4 @@
-import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, mapLink, phoneDigits, phoneDisplay, slugCandidates } from '@homey/core';
+import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, mapLink, phoneDigits, phoneDisplay, slugCandidates, unusedSitePhotos } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, Switch, View } from 'react-native';
@@ -14,6 +14,7 @@ import {
   deleteSitePhotos,
   fetchSubscription,
   getMySite,
+  listSitePhotos,
   planActive,
   saveMySite,
   siteNeedsCloud,
@@ -37,6 +38,8 @@ const PREVIEW: Record<SiteDesign, number> = {
   evening: require('../../assets/site-evening.jpg'),
 };
 const MAX_PHOTOS = 8;
+/** A photo file nothing uses is removed once it is this old: one being added on another phone right now stays. */
+const UNUSED_PHOTO_AGE_MS = 60 * 60 * 1000;
 /** As many rooms as the server takes (save_my_site, 0010_sites_free.sql). */
 const MAX_ROOMS = 30;
 
@@ -55,6 +58,24 @@ const dialled = (v: string) => {
   const digits = phoneDigits(v);
   return digits === null ? null : phoneDisplay(digits);
 };
+
+/** The store takes no more photos for this guesthouse or account, and none of them can go by itself. */
+class PhotoLimit extends Error {}
+
+/**
+ * Remove the photo files of this guesthouse that nothing uses (`unusedSitePhotos`): not in `inUse`
+ * and at least `minAgeMs` old. Null when the store could not be asked; a failure only leaves a file.
+ */
+async function tidyPhotos(cfg: ReturnType<typeof cloudConfig>, propertyId: string, inUse: string[], minAgeMs: number): Promise<{ removed: number; left: number } | null> {
+  try {
+    const files = await listSitePhotos(cfg, propertyId);
+    const unused = unusedSitePhotos(files, inUse, new Date().toISOString(), minAgeMs);
+    if (unused.length > 0) await deleteSitePhotos(cfg, unused);
+    return { removed: unused.length, left: files.length - unused.length };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The rooms as the website shows them, from the rooms in the app: the names, and the price per
@@ -135,6 +156,8 @@ export default function WebsiteScreen() {
       setAccount(session?.email ?? null);
       setOut(next);
       if (mine?.published) markWebsitePublished(ctx.db);
+      // Photos added earlier and never published (the owner left the screen) take room from the 20: remove them.
+      if (next === 'ready') void tidyPhotos(cloudConfig(), ctx.propertyId, (mine?.content.photos ?? []).map((p) => p.path), UNUSED_PHOTO_AGE_MS);
       if (mine) {
         const c = mine.content;
         setSite(mine);
@@ -342,10 +365,26 @@ export default function WebsiteScreen() {
       if (picked === 'too_big') return void (await notify(t('cloud.site_photo_too_big')));
       if (picked === 'not_a_photo') return void (await notify(t('cloud.site_photo_not_jpeg')));
       const path = `${ctx.propertyId}/${hex(random(12))}.jpg`;
-      await uploadSitePhoto(cfg, path, picked.jpeg);
+      try {
+        await uploadSitePhoto(cfg, path, picked.jpeg);
+      } catch (e) {
+        // Refused by the store's rule (folder, plan, or the limit of 20 files per guesthouse and 60
+        // per account): make room from files nothing uses and try once more.
+        if (!(e instanceof CloudError) || e.status < 400 || e.status >= 500) throw e;
+        const inUse = [...(site?.content.photos ?? []), ...photos].map((p) => p.path);
+        const tidied = await tidyPhotos(cfg, ctx.propertyId, inUse, 0);
+        let added = false;
+        if (tidied && tidied.removed > 0) added = await uploadSitePhoto(cfg, path, picked.jpeg).then(() => true, () => false);
+        if (!added) {
+          // With an active plan the only refusal left is the limit; without one, the screen shows why.
+          const plan = await fetchSubscription(cfg, ctx.propertyId).then(planActive, () => null);
+          if (plan === false) return setOut(site?.published ? 'plan_ended' : 'needs_cloud');
+          throw plan === true ? new PhotoLimit() : e;
+        }
+      }
       setPhotos((list) => [...list, { path, w: picked.width, h: picked.height }].slice(0, MAX_PHOTOS));
     } catch (e) {
-      await notify(t('cloud.site_photo_failed', { message: e instanceof Error ? e.message : String(e) }));
+      await notify(e instanceof PhotoLimit ? t('cloud.site_photo_limit') : t('cloud.site_photo_failed', { message: e instanceof Error ? e.message : String(e) }));
     } finally {
       setBusy(null);
     }

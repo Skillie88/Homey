@@ -4,6 +4,7 @@ import {
   type ImportDraft,
   type PulledRow,
   type SiteDesign,
+  type StoredPhoto,
   type SyncRow,
   type SyncTransport,
   calendarLink,
@@ -284,6 +285,16 @@ export async function uploadSitePhoto(cfg: CloudConfig, path: string, jpeg: Uint
 /** Remove photos that are no longer on the website. */
 export async function deleteSitePhotos(cfg: CloudConfig, paths: string[]): Promise<void> {
   if (paths.length > 0) await request(cfg, '/storage/v1/object/site-photos', { method: 'DELETE', body: { prefixes: paths } });
+}
+
+/** Every photo file in the guesthouse's folder, with when it was added (owner or manager, no plan needed: 0008_sites.sql). */
+export async function listSitePhotos(cfg: CloudConfig, propertyId: string): Promise<StoredPhoto[]> {
+  const rows = await request<Array<{ name: string; id: string | null; created_at?: string | null }> | null>(cfg, '/storage/v1/object/list/site-photos', {
+    method: 'POST',
+    body: { prefix: propertyId, limit: 100, offset: 0, sortBy: { column: 'name', order: 'asc' } },
+  });
+  // A folder lists itself as an entry without id; only the photos count.
+  return (rows ?? []).filter((r) => r.id !== null && r.name.endsWith('.jpg')).map((r) => ({ path: `${propertyId}/${r.name}`, createdAt: r.created_at ?? null }));
 }
 
 // ------------------------------------------------------------------------ iCal
