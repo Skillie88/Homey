@@ -1,5 +1,7 @@
 import 'server-only';
 
+import type { BillingStore, SubscriptionRow } from '@/lib/billing';
+
 /**
  * Server-side access to Supabase over plain REST (no SDK needed in route handlers).
  *  - the caller's identity is established with THEIR access token (Bearer) against Supabase Auth;
@@ -61,15 +63,7 @@ export async function memberRole(env: CloudEnv, propertyId: string, userId: stri
   return rows?.[0]?.role ?? null;
 }
 
-export interface SubscriptionRow {
-  property_id: string;
-  stripe_customer_id: string | null;
-  stripe_subscription_id: string | null;
-  plan: string | null;
-  status: string | null;
-  current_period_end: string | null;
-  updated_at?: string;
-}
+export type { SubscriptionRow };
 
 export async function getSubscription(env: CloudEnv, propertyId: string): Promise<SubscriptionRow | null> {
   const rows = await service<SubscriptionRow[]>(env, `subscriptions?select=*&property_id=eq.${encodeURIComponent(propertyId)}&limit=1`);
@@ -81,11 +75,16 @@ export async function getSubscriptionByStripeId(env: CloudEnv, subscriptionId: s
   return rows?.[0] ?? null;
 }
 
-/** Insert or replace the subscription row of a property (one row per property). */
-export async function upsertSubscription(env: CloudEnv, row: SubscriptionRow): Promise<void> {
-  await service(env, 'subscriptions?on_conflict=property_id', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ ...row, updated_at: new Date().toISOString() }),
-  });
+/** The `subscriptions` table as the webhook sees it (secret key). */
+export function subscriptionStore(env: CloudEnv): BillingStore {
+  return {
+    byStripeId: (subscriptionId) => getSubscriptionByStripeId(env, subscriptionId),
+    upsert: async (row) => {
+      await service(env, 'subscriptions?on_conflict=property_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ ...row, updated_at: new Date().toISOString() }),
+      });
+    },
+  };
 }

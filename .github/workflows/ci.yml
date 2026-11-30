@@ -50,6 +50,8 @@ jobs:
         run: node --test apps/mobile/scripts/updates/updates.test.mjs
         env:
           HOMESTY_REQUIRE_JAVA: '1'
+      - name: Website – payments, signed Stripe events in every order against a fake Stripe and an in-memory table
+        run: node --experimental-strip-types --no-warnings --test 'apps/web/test/*.test.mjs'
       - name: Website – the committed browser app is built from the current app
         run: node apps/web/scripts/build-webapp.mjs --check
       - name: Website – build
