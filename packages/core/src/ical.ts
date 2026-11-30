@@ -287,7 +287,7 @@ export interface IcalBlockRow {
   archived: number;
 }
 
-/** One feed per channel × room. Setting the URL again replaces it; an empty URL removes the feed. */
+/** One feed per channel × room. Setting the URL again replaces it; an empty URL removes the feed and the nights it showed. */
 export function setIcalFeed(ctx: Ctx, input: { channelId: string; roomId: string; url: string }): string {
   const url = input.url.trim();
   if (url && !/^https:\/\//i.test(url)) throw new DomainError('invalid_url', 'The calendar link must start with https://');
@@ -298,6 +298,11 @@ export function setIcalFeed(ctx: Ctx, input: { channelId: string; roomId: string
     if (existing) ctx.db.update('ical_feeds', id, { url, archived: url ? 0 : 1, last_error: null, ...stamp(ctx) });
     else if (url) {
       ctx.db.insert('ical_feeds', { id, property_id: ctx.propertyId, channel_id: input.channelId, room_id: input.roomId, url, last_fetched_at: null, last_error: null, archived: 0, ...stamp(ctx) });
+    }
+    // No link any more: the nights that calendar showed no longer block the room (nor the other platforms through our link).
+    if (existing && !url) {
+      const live = ctx.db.all<{ id: string }>('SELECT id FROM ical_blocks WHERE property_id = ? AND channel_id = ? AND room_id = ? AND archived = 0', [ctx.propertyId, input.channelId, input.roomId]);
+      for (const b of live) ctx.db.update('ical_blocks', b.id, { archived: 1, ...stamp(ctx) });
     }
     audit(ctx, 'set_ical_feed', 'ical_feed', id, { channelId: input.channelId, roomId: input.roomId, hasUrl: !!url });
   });

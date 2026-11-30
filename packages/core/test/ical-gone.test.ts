@@ -104,3 +104,19 @@ describe('a platform booking that left the platform’s calendar', () => {
     expect(listGoneStays(w.ctx)).toEqual([]);
   });
 });
+
+describe('a calendar link that is removed', () => {
+  it('no longer blocks its nights, and its bookings are not reported as gone', () => {
+    const { w, airbnb } = airbnbHouse();
+    saveIcalBlocks(w.ctx, airbnb, w.rooms.lkr, feed(FIRST, SECOND, event('closed@airbnb.com', '20270101', '20270110', 'Airbnb (Not available)')));
+    expect(listIcalBlocks(w.ctx)).toHaveLength(3);
+    setIcalFeed(w.ctx, { channelId: airbnb, roomId: w.rooms.lkr, url: '' });
+    expect(listIcalBlocks(w.ctx)).toEqual([]);
+    expect(listGoneStays(w.ctx)).toEqual([]);
+    // Linked again: the next read brings the nights back, still explained by their bookings.
+    setIcalFeed(w.ctx, { channelId: airbnb, roomId: w.rooms.lkr, url: 'https://www.airbnb.com/calendar/ical/1.ics' });
+    saveIcalBlocks(w.ctx, airbnb, w.rooms.lkr, feed(FIRST, SECOND));
+    expect(listIcalBlocks(w.ctx, { unknownOnly: true })).toEqual([]);
+    expect(listIcalBlocks(w.ctx)).toHaveLength(2);
+  });
+});

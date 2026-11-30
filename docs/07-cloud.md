@@ -187,7 +187,8 @@ platforms' calendars, is block 1 and needs no Cloud).
   browser app asks the website (`/api/ical`, `apps/web/src/lib/calendarFetch.ts`), which follows
   at most three redirects by hand, checks each one against the same list, connects only to public
   addresses (checked on the address it really connects to), stops after 2 MB and 15 s, and answers
-  only with a whole calendar (`BEGIN:VCALENDAR` … `END:VCALENDAR`).
+  only with a whole calendar (`BEGIN:VCALENDAR` … `END:VCALENDAR`). Emptying the link removes the
+  nights that calendar showed (they would otherwise keep the room, and our link, closed for good).
 * **Reservation or closed night** (`blockKind`, `packages/core/src/ical.ts`). A platform calendar
   has dates and a SUMMARY only. Airbnb writes `Reserved` for a reservation (with the reservation
   link in DESCRIPTION) and `Airbnb (Not available)` for nights the host or Airbnb closed.
