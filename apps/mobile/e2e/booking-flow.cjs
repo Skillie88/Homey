@@ -169,7 +169,7 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   const breakfast = rupees(await text('sale-total'));
   await click('sale-pay');
   await fill('tender-amount-0', String(breakfast + 500));
-  assert.equal(await text('tip-line'), 'Tip: LKR 500');
+  assert.equal(await text('tip-line'), 'Tip for you: LKR 500');
   assert.equal(await text('tip-change-hint'), 'Gave change back? Then type only what you kept.');
   await shot('sale-tip');
   await click('sale-confirm');
@@ -185,7 +185,7 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   const water = rupees(sold.match(/Water[^\d]*LKR ([\d,]+)/)[1]);
   assert.match(sold, /Breakfast/);
   assert.match(sold, new RegExp(`Total LKR ${(breakfast + water).toLocaleString('en-US')}`));
-  assert.match(await text('sale-payments'), new RegExp(`Cash LKR ${(breakfast + water + 500).toLocaleString('en-US')} Tip LKR 500`));
+  assert.match(await text('sale-payments'), new RegExp(`Cash LKR ${(breakfast + water + 500).toLocaleString('en-US')} Tip for you LKR 500`));
   await shot('sale-changed');
   await home();
 
