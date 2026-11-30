@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery, useT } from '@/lib/app';
-import { type ImportDraftRow, addMember, cloudInfo, deleteMyCloudData, ensureInboundAddress, fetchImportDrafts, resolveImportDraft } from '@/lib/cloud';
+import { type ImportDraftRow, addMember, claimProperty, cloudInfo, deleteMyCloudData, ensureInboundAddress, fetchImportDrafts, resolveImportDraft } from '@/lib/cloud';
 import { type Session, cloudConfig, cloudConfigured, extra, getSession, importConfigured, playBuild, licenceState, refreshLicence, requestCode, runSync, signOut, verifyCode } from '@/lib/cloudSession';
 import { connectProperty } from '@/lib/join';
 import { Banner, Btn, Card, Chips, Divider, Empty, Field, Info, Line, ListItem, money, Screen, Section, Txt } from '@/ui';
@@ -158,24 +158,37 @@ export default function CloudScreen() {
   }
   if (!owner) return <Empty text={t('common.none')} />;
 
+  // Cloud off is the normal state: the app works fully on this phone.
+  const on = licence?.state === 'active' || licence?.state === 'grace';
   const stateText = !licence
-    ? ''
+    ? t('cloud.state_off')
     : licence.state === 'active'
       ? t('cloud.state_active', { date: (licence.validUntil ?? '').slice(0, 10) })
       : licence.state === 'grace'
         ? t('cloud.state_grace', { date: (licence.graceUntil ?? '').slice(0, 10) })
         : licence.state === 'lapsed' || licence.readOnlyReason === 'subscription_ended'
           ? t('cloud.state_lapsed')
-          : t('cloud.state_free');
+          : t('cloud.state_off');
+
+  /** To the account page of the website, where the owner pays. The guesthouse is linked to the account first, so it is listed there. */
+  const payment = () =>
+    run(async () => {
+      if (!on) await claimProperty(cloudConfig(), ctx.propertyId);
+      await Linking.openURL(`${extra.siteUrl}/${lang}/account`);
+    });
 
   return (
     <Screen>
       <Stack.Screen options={{ title: t('cloud.title') }} />
-      <Txt variant="small">{t('cloud.intro')}</Txt>
+      <Txt testID="cloud-intro">{t('cloud.intro')}</Txt>
+      <Txt bold testID="cloud-state">
+        {stateText}
+      </Txt>
       {message ? <Banner tone="ok" text={message} /> : null}
 
       {!session ? (
         <Card>
+          <Txt variant="small">{t('cloud.site_sign_in')}</Txt>
           <Field testID="cloud-email" label={t('cloud.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
           {codeSent ? (
             <>
@@ -190,10 +203,9 @@ export default function CloudScreen() {
         <>
           <Card>
             <Txt bold>{t('cloud.signed_in_as', { email: session.email })}</Txt>
-            <Line label={t('cloud.plan')} value={t(`cloud.plan_${licence?.plan ?? 'free'}`)} />
-            <Txt variant="small">{stateText}</Txt>
             {region && region !== 'unset' ? <Txt variant="small">{t('cloud.region', { region })}</Txt> : null}
-            {playBuild ? null : <Btn small kind="secondary" label={t('cloud.subscribe')} onPress={() => void Linking.openURL(`${extra.siteUrl}/${lang}/account`)} />}
+            {/* Google Play build: the explanation, never a price or a way to pay. */}
+            {playBuild ? null : <Btn small kind={on ? 'secondary' : 'primary'} testID="cloud-payment" label={t(on ? 'cloud.manage' : 'cloud.start')} disabled={busy} onPress={() => void payment()} />}
             <Btn small kind="ghost" label={t('cloud.sign_out')} onPress={() => void run(async () => (await signOut(), await load()))} />
           </Card>
 

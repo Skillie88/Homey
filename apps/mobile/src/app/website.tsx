@@ -205,7 +205,7 @@ export default function WebsiteScreen() {
   const getCloud = playBuild ? (
     <Txt variant="small">{t('cloud.site_after_cloud')}</Txt>
   ) : (
-    <Btn testID="site-get-cloud" label={t('cloud.site_get_cloud')} onPress={() => void Linking.openURL(`${siteUrl()}/${lang}/${isDemo ? 'pricing' : 'account'}`)} />
+    <Btn testID="site-get-cloud" label={t('cloud.start')} onPress={() => void Linking.openURL(`${siteUrl()}/${lang}/${isDemo ? 'pricing' : 'account'}`)} />
   );
 
   if (out !== 'ready') {
@@ -416,7 +416,7 @@ export default function WebsiteScreen() {
           <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1, gap: 2 }}>
               <Txt>{t('cloud.site_prices')}</Txt>
-              <Txt variant="small">{t('cloud.site_prices_hint')}</Txt>
+              <Txt variant="small">{t('cloud.site_prices_hint', { publish: t('cloud.site_publish_changes') })}</Txt>
             </View>
             <Switch testID="site-prices" value={prices} onValueChange={setPrices} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.white} />
           </Row>

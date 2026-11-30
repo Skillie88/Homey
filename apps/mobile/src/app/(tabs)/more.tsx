@@ -63,7 +63,7 @@ export default function MoreScreen() {
     { id: 'backup', glyph: '💾', label: t('settings.backup_title'), sub: backupDue ? t('settings.backup_overdue') : undefined, href: '/settings/backup', tone: backupDue ? 'danger' : undefined },
     { id: 'security', glyph: '🔒', label: t('settings.security_title'), href: '/settings/security' },
     { id: 'audit', glyph: '🕵', label: t('settings.audit_title'), href: '/settings/audit' },
-    { id: 'cloud', glyph: '☁', label: t('settings.cloud_title'), href: '/cloud' },
+    { id: 'cloud', glyph: '☁', label: t('cloud.title'), href: '/cloud' },
   ];
   const about: Item = { id: 'about', glyph: 'ℹ', label: t('settings.about_title'), sub: t('settings.version', { version: versionName }), href: '/settings/about' };
 
