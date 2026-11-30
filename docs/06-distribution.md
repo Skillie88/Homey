@@ -148,7 +148,7 @@ on a phone, below).
   older version for a crash *before* the first screen, and the app opens its database only after the
   first screen is on view (`load` in `apps/mobile/src/lib/app.tsx`), so it never falls back past a
   schema change. If a phone still ends up on an older version (for example a damaged update store),
-  the screen "Your records were saved by a newer version" has **Get the newest version**: it fetches
+  the screen "Your records were saved by a newer Homesty" has **Get the newest version**: it fetches
   the newest update and restarts into it, or says there is no internet, or offers the download page.
   The database is not changed meanwhile (`database_newer_than_app`).
 * **Two starts in a row**: each start runs the newest complete version on the phone; a download that
@@ -189,8 +189,7 @@ every release for phones from before over-the-air updates):
    day while it is open (also when it comes back to the front after a day). Offline or on an error
    it shows nothing; the owner never sees a failed check.
 2. A newer version puts a card at the top of **Today**: "A new version is ready", the release note
-   in the owner's language, one line that nothing is lost ("Your bookings, money and settings stay.
-   Only the app is renewed.") and one button, **Update now**. A small **Later** hides the card until
+   in the owner's language, one line that nothing is lost ("Your bookings, money and settings stay.") and one button, **Update now**. A small **Later** hides the card until
    the next day; a `mandatory` release (or an install below `minSupportedVersionCode`) has no
    **Later**. When to show it is decided in `updateCard` in `packages/core/src/update.ts`; the
    "Later" day is kept per device in the `meta` table (`postponeUpdate`).

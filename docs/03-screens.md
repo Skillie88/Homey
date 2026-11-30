@@ -6,6 +6,15 @@ wrap (no fixed widths), so 40 % longer text fits.
 
 Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 
+**Texts that tell the owner something** (banners, cards with a message, pop-ups, hints, empty states,
+errors) are one short sentence: what the owner must know or do, at most 14 words in English, aim for
+10. A pop-up that asks for a decision is the question, plus the consequence only when it cannot be
+undone or costs money. **Explanations** behind an “i” or at the top of a screen are at most two short
+sentences, about 20 words. Plain words in the present tense; no reasons, examples, reassurance or
+“please”. Never drop a fact that prevents harm (cannot be undone, data gone without a backup, money or
+stock moves, a closed month, “nothing was changed”). Sinhala and Tamil say the same short message in
+their own words.
+
 ## First run
 
 | # | Screen | Phase | Notes |
@@ -20,7 +29,7 @@ Phase: **1** = MVP, **2**, **3**. Role: O = owner, M = manager, S = staff.
 
 | # | Screen | Phase | Role | Notes |
 |---|---|---|---|---|
-| T1 | **Today** | 1 | O M S | **A new version is ready** card on top when the website has a newer version (release note, “Your bookings, money and settings stay. Only the app is renewed.”, **Update now**: for a version that came over the air it restarts the app into it (“It is already downloaded: the app restarts into it in a second.”, “Restarting…”), for a release that needs a new APK it downloads and installs it (“Downloading…”, the failure in plain words); small **Later** = hidden until the next day, absent for a mandatory release); in the browser the same card with **Refresh** after a new deployment; not in the Google Play build. Once after an update: **Updated to version X** with what is new, **OK**. **Finish setting up** card while something chosen in the set-up is not done yet (one button per item: connect that platform's calendar, until a calendar of it is linked; make the website (only from older set-ups, which still asked about it), until it is published; **Hide this**). Arrivals, in-house, departures with the day's walk-in sales in the same list (**Leaving today and walk-in sales**: time, what was sold in short, amount, "Tip …"; tap opens the sale), unpaid balances, "needs attention" (arrivals not checked in, draft fixed costs, backup overdue, low stock) |
+| T1 | **Today** | 1 | O M S | **A new version is ready** card on top when the website has a newer version (release note, “Your bookings, money and settings stay.”, **Update now**: for a version that came over the air it restarts the app into it (“Already downloaded. The app restarts in a second.”, “Restarting…”), for a release that needs a new APK it downloads and installs it (“Downloading…”, the failure in plain words); small **Later** = hidden until the next day, absent for a mandatory release); in the browser the same card with **Refresh** after a new deployment; not in the Google Play build. Once after an update: **Updated to version X** with what is new, **OK**. **Finish setting up** card while something chosen in the set-up is not done yet (one button per item: connect that platform's calendar, until a calendar of it is linked; make the website (only from older set-ups, which still asked about it), until it is published; **Hide this**). Arrivals, in-house, departures with the day's walk-in sales in the same list (**Leaving today and walk-in sales**: time, what was sold in short, amount, "Tip …"; tap opens the sale), unpaid balances, "needs attention" (arrivals not checked in, draft fixed costs, backup overdue, low stock) |
 | C1 | **Calendar** (rooms × days grid) | 1 | O M | Tap empty cell → new booking; tap booking → folio. Double-booking shown in red. iCal blocks hatched (phase 2). |
 | B1 | Booking form | 1 | O M | Guest (search / new, repeat-guest badge), dates, room, rate (prefilled from seasonal/base), guests, channel, ref, commission % or amount, payment model, expected payout date, deposit. "Same as last booking" prefill. |
 | B2 | **Folio** | 1 | O M S | Running bill: nights, extras, discounts, deposits, payments, balance per currency. Actions: check in, add extra, add ride, discount, take deposit, checkout, change dates, cancel / no-show. Checked in or out (O M): one row **Electricity and water used** (“optional”, or what was entered: “120 kWh · 3 units”) opens two number fields **Electricity (kWh)** and **Water (units)** (m³ behind “i”), **Save**; empty = not entered. Any time, also after checkout, not for a stay that starts in a closed month. Only for the profit per guest: the bill and the books do not change. |

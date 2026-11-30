@@ -245,6 +245,6 @@ Example (tested): 30,000 electricity in a month, stays of 10, 5 and 5 nights. No
 7,500, 7,500. Contract 6,000 + 50 per kWh and the first stay used 200 kWh: 10,000 + 3,000 = 13,000, the
 other two (17,000 left) 8,500 each.
 
-Behind the “i” on S4a: “A guest whose use you enter pays that use × the price per unit, plus a share of
-the fixed price by nights. The rest of the month's bill goes to the other guests by nights.”
+Behind the “i” on S4a: “A guest whose use you enter pays for that use. Only the profit per guest
+changes, not your books.”
 
