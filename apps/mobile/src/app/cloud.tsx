@@ -160,18 +160,22 @@ export default function CloudScreen() {
 
   // Cloud off is the normal state: the app works fully on this phone.
   const on = licence?.state === 'active' || licence?.state === 'grace';
-  const stateText = !licence
-    ? t('cloud.state_off')
-    : licence.state === 'active'
-      ? t('cloud.state_active', { date: (licence.validUntil ?? '').slice(0, 10) })
-      : licence.state === 'grace'
-        ? t('cloud.state_grace', { date: (licence.graceUntil ?? '').slice(0, 10) })
-        : licence.state === 'lapsed' || licence.readOnlyReason === 'subscription_ended'
-          ? t('cloud.state_lapsed')
-          : t('cloud.state_off');
+  // The payment's own state, from the signed licence: a renewal Stripe is still retrying (Cloud on), or one it gave up on (off).
+  // Not in the Google Play build, which never shows a way to pay.
+  const payment = playBuild ? undefined : licence?.payload?.status;
+  const toFix = payment === 'past_due' || payment === 'unpaid';
+  const stateText = (() => {
+    if (!licence) return t('cloud.state_off');
+    if (licence.state === 'active' && payment === 'past_due') return t('cloud.state_payment_failed');
+    if (!on && payment === 'unpaid') return t('cloud.state_payment_stopped');
+    if (licence.state === 'active') return t('cloud.state_active', { date: (licence.validUntil ?? '').slice(0, 10) });
+    if (licence.state === 'grace') return t('cloud.state_grace', { date: (licence.graceUntil ?? '').slice(0, 10) });
+    if (licence.state === 'lapsed' || licence.readOnlyReason === 'subscription_ended') return t('cloud.state_lapsed');
+    return t('cloud.state_off');
+  })();
 
   /** To the account page of the website, where the owner pays. The guesthouse is linked to the account first, so it is listed there. */
-  const payment = () =>
+  const openPayment = () =>
     run(async () => {
       if (!on) await claimProperty(cloudConfig(), ctx.propertyId);
       await Linking.openURL(`${extra.siteUrl}/${lang}/account`);
@@ -205,7 +209,7 @@ export default function CloudScreen() {
             <Txt bold>{t('cloud.signed_in_as', { email: session.email })}</Txt>
             {region && region !== 'unset' ? <Txt variant="small">{t('cloud.region', { region })}</Txt> : null}
             {/* Google Play build: the explanation, never a price or a way to pay. */}
-            {playBuild ? null : <Btn small kind={on ? 'secondary' : 'primary'} testID="cloud-payment" label={t(on ? 'cloud.manage' : 'cloud.start')} disabled={busy} onPress={() => void payment()} />}
+            {playBuild ? null : <Btn small kind={on ? 'secondary' : 'primary'} testID="cloud-payment" label={t(on || toFix ? 'cloud.manage' : 'cloud.start')} disabled={busy} onPress={() => void openPayment()} />}
             <Btn small kind="ghost" label={t('cloud.sign_out')} onPress={() => void run(async () => (await signOut(), await load()))} />
           </Card>
 

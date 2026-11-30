@@ -191,6 +191,9 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
               <dt>{t.role}</dt>
               <dd>{p.role}</dd>
             </dl>
+            {/* Stripe retries a failed renewal (past_due, Cloud on); after the last try it is unpaid (Cloud off) until it is fixed. */}
+            {p.status === 'past_due' ? <div className="notice danger">{t.payment_failed}</div> : null}
+            {p.status === 'unpaid' ? <div className="notice danger">{t.payment_failed_stopped}</div> : null}
             {!owner ? <p className="muted small">{t.owner_only}</p> : null}
             {owner && canStart ? (
               <div className="actions">

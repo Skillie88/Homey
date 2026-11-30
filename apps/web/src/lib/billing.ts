@@ -213,8 +213,27 @@ export const HANDLED_EVENTS = [
   'customer.subscription.updated',
   'customer.subscription.deleted',
   'invoice.payment_failed',
+  'invoice.paid',
 ] as const;
 const HANDLED = new Set<string>(HANDLED_EVENTS);
+
+/**
+ * The subscription an invoice belongs to. Events are rendered in the API version of the webhook
+ * endpoint (set when it was made in the Dashboard), not in the version this code pins for its own
+ * calls, so every shape Stripe has used is read: since 2025-03-31.basil
+ * `parent.subscription_details.subscription`, before that `invoice.subscription`; and the lines, in
+ * both versions, for an invoice whose parent is not filled in. Null: not a subscription's invoice.
+ */
+type Ref = string | { id: string } | null | undefined;
+type AnyInvoice = Stripe.Invoice & {
+  subscription?: Ref;
+  lines?: { data?: Array<{ subscription?: Ref; parent?: { subscription_item_details?: { subscription?: Ref } | null } | null }> };
+};
+export function subscriptionOfInvoice(invoice: Stripe.Invoice): string | null {
+  const inv = invoice as AnyInvoice;
+  const fromLines = (inv.lines?.data ?? []).map((line) => idOf(line.parent?.subscription_item_details?.subscription) ?? idOf(line.subscription)).find(Boolean);
+  return idOf(inv.parent?.subscription_details?.subscription) ?? idOf(inv.subscription) ?? fromLines ?? null;
+}
 
 export interface WebhookAnswer {
   status: number;
@@ -254,7 +273,8 @@ export async function handleWebhook(deps: BillingDeps & { secret: string }, raw:
         subscriptionId = event.data.object.id;
         break;
       case 'invoice.payment_failed':
-        subscriptionId = idOf(event.data.object.parent?.subscription_details?.subscription);
+      case 'invoice.paid':
+        subscriptionId = subscriptionOfInvoice(event.data.object);
         break;
     }
     if (!subscriptionId) return { status: 200, body: { received: true, handled: false } };

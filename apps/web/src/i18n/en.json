@@ -165,6 +165,8 @@
     "status": "Status",
     "status_active": "Paid",
     "status_past_due": "Payment due",
+    "payment_failed": "The payment could not be taken; Cloud keeps working while you fix it in Manage payment.",
+    "payment_failed_stopped": "The payment could not be taken, so Cloud has stopped; fix it in Manage payment.",
     "status_canceled": "Stopped",
     "status_incomplete": "Waiting for payment",
     "renews": "Paid until",
