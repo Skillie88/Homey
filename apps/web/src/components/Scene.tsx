@@ -70,11 +70,12 @@ export function SceneArt({ scene, title }: { scene: Scene; title: string }) {
   );
 }
 
-/** A photo or its drawn stand-in. Photos load lazily, except the big one at the top (`eager`), which the guest sees first. */
+/** A photo or its drawn stand-in. Photos load lazily, except the big one at the top (`eager`), which the guest sees first. One that cannot be loaded is hidden (PhotoFallback). */
 export function SitePicture({ picture, eager }: { picture: Picture; eager?: boolean }) {
   if (picture.kind === 'photo') {
     return (
       <img
+        data-photo=""
         src={picture.src}
         alt={picture.alt}
         width={picture.width}
