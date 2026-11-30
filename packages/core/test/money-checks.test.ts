@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { countCash, getRate, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
-import { balance, expectBalanced, world } from './helpers';
+import { acct, countCash, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
+import { balance, balanceIn, expectBalanced, world } from './helpers';
 
 const drawer = (w: ReturnType<typeof world>, currency = 'LKR') => moneyBalances(w.ctx).find((b) => b.key === `cash_${currency.toLowerCase()}`)!;
 
@@ -71,5 +71,36 @@ describe('starting cash: every combination can be saved', () => {
     expect(() => setOpeningCash(w.ctx, [{ currency: 'USD', amountMinor: 10_000 }], '2026-10-20')).toThrow(/rate/);
     expect(() => setOpeningCash(w.ctx, [{ currency: 'USD', method: 'bank', amountMinor: 10_000, rateE6: 300_000_000 }])).toThrow();
     expect(openingCashGiven(w.ctx)).toBe(false);
+  });
+});
+
+describe('a foreign bill can be paid in rupees; a drawer never goes below zero unasked', () => {
+  it('EUR 30 bill paid later in rupees cash at 340: drawer EUR untouched, FX loss booked', () => {
+    const w = world('2026-11-01');
+    ownerContribution(w.ctx, { amountMinor: 2_000_000, currency: 'LKR' });
+    const gas = acct(w.ctx, 'exp_gas');
+    const id = recordExpense(w.ctx, { accountId: gas, amountMinor: 3_000, currency: 'EUR', paid: null }); // at 330 = 9,900
+    const eur = drawer(w, 'EUR').accountId;
+    expect(drawerShortfall(w.ctx, eur, 3_000)).toEqual({ currency: 'EUR', balanceMinor: 0 });
+    payExpense(w.ctx, id, { method: 'cash', payCurrency: 'LKR', rateE6: 340_000_000 });
+    expect(balanceIn(w.ctx, 'cash_eur', 'EUR')).toBe(0);
+    expect(balance(w.ctx, 'cash_lkr')).toBe(2_000_000 - 1_020_000);
+    expect(balance(w.ctx, 'supplier_payable')).toBe(0);
+    expect(expenseOpen(w.ctx, id, 'EUR').txn === 0).toBe(true);
+    expect(balance(w.ctx, 'exp_fx')).toBe(30_000);
+    expectBalanced(w.ctx);
+  });
+
+  it('from the bank in rupees too; a foreign drawer cannot be paid from by bank', () => {
+    const w = world('2026-11-01');
+    const id = recordExpense(w.ctx, { accountId: acct(w.ctx, 'exp_gas'), amountMinor: 3_000, currency: 'EUR', paid: null });
+    expect(() => payExpense(w.ctx, id, { method: 'bank', payCurrency: 'EUR' })).toThrow();
+    payExpense(w.ctx, id, { method: 'bank', payCurrency: 'LKR' }); // today's rate 330
+    expect(balance(w.ctx, 'bank')).toBe(-990_000);
+    expect(balance(w.ctx, 'exp_fx')).toBe(0);
+    // The bank may be overdrawn; only cash drawers are asked about.
+    expect(drawerShortfall(w.ctx, acct(w.ctx, 'bank'), 100)).toBeNull();
+    expect(drawerShortfall(w.ctx, drawer(w).accountId, 100)).toEqual({ currency: 'LKR', balanceMinor: 0 });
+    expectBalanced(w.ctx);
   });
 });

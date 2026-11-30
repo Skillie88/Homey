@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Btn, Card, Chips, DateField, Empty, Field, MoneyField, Row, Screen, Txt, amountOf } from '@/ui';
 import { notify } from '@/ui/dialogs';
+import { drawerAllows } from '@/ui/drawer';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
 
@@ -65,7 +66,7 @@ export default function NewExpense() {
     }
   };
 
-  const save = () => {
+  const save = async () => {
     if (!accountId) return void notify(t('money.pick_category'));
     if (!check([amount, COST(currency)], [taxRate === null ? '' : tax, moneyRule(currency)], [foreign ? rate : '', NUMBER_RULES.rate])) return;
     const amountMinor = amountOf(amount, currency);
@@ -73,6 +74,7 @@ export default function NewExpense() {
     if (foreign && !valueOf(rate, NUMBER_RULES.rate)) return void notify(t('errors.missing_rate', { currency }));
     const taxMinor = taxRate === null ? undefined : tax.trim() ? amountOf(tax, currency) : 0;
     if (taxMinor === null) return void notify(t('errors.invalid_amount'));
+    if (paid !== 'later' && !(await drawerAllows(ctx, t, { method: paid, currency }, amountMinor))) return;
     const id = run(() =>
       ctx.db.tx(() =>
         recordExpense(ctx, {
@@ -99,7 +101,7 @@ export default function NewExpense() {
   ];
 
   return (
-    <Screen footer={<Btn testID="save-cost" label={t('money.save_cost')} onPress={save} />}>
+    <Screen footer={<Btn testID="save-cost" label={t('money.save_cost')} onPress={() => void save()} />}>
       <Stack.Screen options={{ title: t('money.cost_title') }} />
       <Chips testID="cost-category" label={t('money.category')} value={accountId} onChange={setAccountId} options={categories.map((a) => ({ value: a.id, label: accountName(a, lang) }))} />
       <MoneyField testID="cost-amount" label={t('common.amount')} currency={currency} number={COST(currency)} value={amount} onChangeText={setAmount} placeholder="0" />

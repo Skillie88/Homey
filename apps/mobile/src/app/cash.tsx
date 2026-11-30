@@ -34,6 +34,7 @@ import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Empty, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
+import { drawerAllows } from '@/ui/drawer';
 import { RateFields } from '@/ui/RateFields';
 import { FOREIGN, RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
 import { useNumberCheck } from '@/ui/useNumbers';
@@ -166,6 +167,7 @@ export default function CashScreen() {
       const amountMinor = amountOf(amount, from.currency);
       const receivedMinor = from.currency === to.currency ? undefined : (amountOf(received, to.currency) ?? 0);
       if (!amountMinor || amountMinor <= 0 || (receivedMinor !== undefined && receivedMinor <= 0)) return void notify(t('errors.invalid_amount'));
+      if (!(await drawerAllows(ctx, t, from.accountId, amountMinor))) return;
       if (run(() => transferMoney(ctx, { fromAccountId: from.accountId, toAccountId: to.accountId, amountMinor, receivedMinor, date, memo: memo.trim() || undefined }))) finish();
       return;
     }
@@ -195,10 +197,12 @@ export default function CashScreen() {
     if (action === 'drawing' || action === 'contribution') {
       if (foreign && !valueOf(rate, NUMBER_RULES.rate)) return void notify(t('errors.missing_rate', { currency }));
       const input = { amountMinor, currency, method, rateE6: foreign ? rateFromDecimal(rate) : undefined, date, memo: memo.trim() || undefined };
+      if (action === 'drawing' && !(await drawerAllows(ctx, t, { method, currency }, amountMinor))) return;
       if (run(() => (action === 'drawing' ? ownerDrawing(ctx, input) : ownerContribution(ctx, input)))) finish();
       return;
     }
     const payout = { amountMinor, method, date, memo: memo.trim() || undefined };
+    if (action !== 'driver_in' && !(await drawerAllows(ctx, t, { method, currency: BASE_CURRENCY }, amountMinor))) return;
     const done = run(() => {
       if (action === 'tips') return payOutTips(ctx, payout);
       if (action === 'service') return payOutServiceCharge(ctx, payout);

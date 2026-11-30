@@ -39,6 +39,7 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, promptText } from '@/ui/dialogs';
+import { drawerAllows } from '@/ui/drawer';
 import { NUMBER_RULES, moneyRule } from '@/ui/numbers';
 import { RateFields } from '@/ui/RateFields';
 import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
@@ -170,11 +171,12 @@ export default function FolioScreen() {
     act(() => cancelBooking(ctx, id, { reason, noShow, feeMinor, keepDeposit }));
   };
 
-  const submitMoney = () => {
+  const submitMoney = async () => {
     if (!check([amount, { ...moneyRule(currency, 'positive'), required: true }], [currency !== BASE_CURRENCY ? moneyRates[currency] : '', RATE_FIELD])) return;
     const minor = amountOf(amount, currency);
     if (!minor) return;
     const m = currency === BASE_CURRENCY ? method : 'cash';
+    if (panel !== 'deposit' && !(await drawerAllows(ctx, t, { method: m, currency }, minor))) return;
     const ok = act(() => {
       if (panel === 'deposit') receiveDeposit(ctx, { bookingId: id, amountMinor: minor, currency, method: m, rateE6: moneyRate });
       else {
@@ -362,7 +364,7 @@ export default function FolioScreen() {
           )}
           <Row>
             <Btn kind="ghost" label={t('common.cancel')} onPress={() => setPanel(null)} style={{ flex: 1 }} />
-            <Btn testID="money-save" label={t('common.save')} onPress={submitMoney} style={{ flex: 1 }} />
+            <Btn testID="money-save" label={t('common.save')} onPress={() => void submitMoney()} style={{ flex: 1 }} />
           </Row>
         </Card>
       ) : null}

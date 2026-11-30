@@ -161,6 +161,9 @@ Service charge (optional %): added to each charge as `Cr Service charge payable 
 * paid now: `Dr <expense account> / Cr Cash | Bank` · `expense_payment`
 * paid later: `Dr <expense account> / Cr Supplier payables` (cost on the bill date); then
   `Dr Supplier payables / Cr Cash | Bank` · `supplier_payment`, `cash_ref_account_id` = the expense account.
+  A dollar or euro bill paid in rupees (`payExpense` with `payCurrency` LKR, cash or bank): the rupees are the
+  bill at the rate on screen; the payable is relieved at its carrying value and the difference is FX
+  (`Dr Supplier payables EUR 30 (9 900) + Dr FX 300 / Cr Cash LKR 10 200` at 340 for a bill booked at 330).
 * with tax on purchases on and a tax in the amount (`taxMinor`, also on `confirmDraft`): the debit is split,
   `Dr <expense account> amount − tax + Dr Tax to reclaim tax / Cr Cash | Bank | Supplier payables amount`.
   The tax line is in LKR at the cost's rate (a claim on the tax authority), the cost line carries the rest.

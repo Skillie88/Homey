@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type ExpenseView, type PayMethod, accountName, changeExpenseTax, confirmDraft, discardDraft, listExpenses, payExpense, taxInside, taxSetup, voidExpense } from '@homey/core';
+import { BASE_CURRENCY, type ExpenseView, type PayMethod, accountName, changeExpenseTax, confirmDraft, discardDraft, getRate, listExpenses, payExpense, rateToDecimal, taxInside, taxSetup, toBase, voidExpense } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -6,7 +6,10 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { amountOf, Btn, Card, Chips, Divider, Empty, Info, ListItem, money, MoneyField, Row, Screen, Txt } from '@/ui';
 import { confirm, notify, promptText } from '@/ui/dialogs';
+import { drawerAllows } from '@/ui/drawer';
 import { moneyRule } from '@/ui/numbers';
+import { RateFields } from '@/ui/RateFields';
+import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
 import { useNumberCheck } from '@/ui/useNumbers';
 
 /** What is confirmed or paid of a cost is more than zero. */
@@ -14,7 +17,8 @@ const PAY = (currency: string) => ({ ...moneyRule(currency, 'positive'), require
 import { colors, space } from '@/ui/theme';
 
 type Tab = 'drafts' | 'unpaid' | 'all';
-type Paid = PayMethod | 'later';
+/** `cash_lkr`: a dollar or euro bill paid with rupees from the cash drawer. */
+type Paid = PayMethod | 'later' | 'cash_lkr';
 
 const plain = (minor: number) => String(minor / 100);
 
@@ -36,6 +40,8 @@ export default function ExpensesScreen() {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<Paid>('cash');
   const [tax, setTax] = useState('');
+  /** The rate a foreign bill is paid in rupees at; today's rate, editable. */
+  const [payRates, setPayRates] = useState<Record<string, string>>({});
 
   if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
 
@@ -47,6 +53,7 @@ export default function ExpensesScreen() {
     setOpenId(e.id);
     setAmount(plain(e.status === 'draft' ? e.amount_minor : e.open_minor));
     setMethod('cash');
+    setPayRates(e.currency === BASE_CURRENCY ? {} : { [e.currency]: String(rateToDecimal(getRate(ctx, e.currency) ?? 0) || '') });
     setTax(plain(e.status === 'draft' ? taxInside(e.amount_minor, taxRate ?? 0) : (e.tax_minor ?? 0)));
   };
 
@@ -65,14 +72,19 @@ export default function ExpensesScreen() {
       .filter(Boolean)
       .join(' · ');
 
-  const doConfirm = (e: ExpenseView) => {
+  const inRupees = (e: ExpenseView) => e.currency !== BASE_CURRENCY && (method === 'cash_lkr' || method === 'bank');
+  const payRate = (e: ExpenseView) => ratesOnScreen(payRates)[e.currency];
+
+  const doConfirm = async (e: ExpenseView) => {
     if (!check([amount, PAY(e.currency)], [taxRate === null ? '' : tax, moneyRule(e.currency)])) return;
     const amountMinor = amountOf(amount, e.currency);
     if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
     const taxMinor = taxRate === null ? undefined : taxOf(e);
     if (taxMinor === null) return void notify(t('errors.invalid_amount'));
+    const paid = method === 'later' || method === 'cash_lkr' ? null : method;
+    if (paid && !(await drawerAllows(ctx, t, { method: paid, currency: e.currency }, amountMinor))) return;
     run(() => {
-      confirmDraft(ctx, e.id, { amountMinor, paid: method === 'later' ? null : method, taxMinor });
+      confirmDraft(ctx, e.id, { amountMinor, paid, taxMinor });
       setOpenId(null);
     });
   };
@@ -83,11 +95,17 @@ export default function ExpensesScreen() {
     setOpenId(null);
   };
 
-  const doPay = (e: ExpenseView) => {
-    if (!check([amount, PAY(e.currency)])) return;
+  const doPay = async (e: ExpenseView) => {
+    const rupees = inRupees(e);
+    if (!check([amount, PAY(e.currency)], [rupees ? payRates[e.currency] : '', { ...RATE_FIELD, required: rupees }])) return;
     const amountMinor = amountOf(amount, e.currency);
     if (!amountMinor || amountMinor <= 0) return void notify(t('errors.invalid_amount'));
-    const ok = run(() => payExpense(ctx, e.id, { method: method === 'later' ? 'cash' : method, amountMinor }));
+    const rateE6 = rupees ? payRate(e) : undefined;
+    if (rupees && !rateE6) return void notify(t('errors.missing_rate', { currency: e.currency }));
+    const how: PayMethod = method === 'bank' ? 'bank' : 'cash';
+    const payCurrency = rupees ? BASE_CURRENCY : e.currency;
+    if (!(await drawerAllows(ctx, t, { method: how, currency: payCurrency }, rupees && rateE6 ? toBase(amountMinor, e.currency, rateE6) : amountMinor))) return;
+    const ok = run(() => payExpense(ctx, e.id, { method: how, amountMinor, payCurrency, rateE6 }));
     if (ok) setOpenId(null);
   };
 
@@ -105,9 +123,11 @@ export default function ExpensesScreen() {
     setOpenId(null);
   };
 
+  // A dollar or euro bill is paid from its own drawer, or in rupees (cash or bank) at the rate on screen.
   const methodOptions = (e: ExpenseView, withLater: boolean): Array<{ value: Paid; label: string }> => [
-    { value: 'cash', label: t('methods.cash') },
-    ...(e.currency === BASE_CURRENCY ? ([{ value: 'bank', label: t('methods.bank') }] as Array<{ value: Paid; label: string }>) : []),
+    { value: 'cash', label: e.currency === BASE_CURRENCY ? t('methods.cash') : `${t('methods.cash')} ${e.currency}` },
+    ...(e.currency !== BASE_CURRENCY && !withLater ? ([{ value: 'cash_lkr', label: `${t('methods.cash')} ${BASE_CURRENCY}` }] as Array<{ value: Paid; label: string }>) : []),
+    ...(e.currency === BASE_CURRENCY || !withLater ? ([{ value: 'bank', label: t('methods.bank') }] as Array<{ value: Paid; label: string }>) : []),
     ...(withLater ? ([{ value: 'later', label: t('common.pay_later') }] as Array<{ value: Paid; label: string }>) : []),
   ];
 
@@ -161,7 +181,7 @@ export default function ExpensesScreen() {
                       {taxRate !== null ? <MoneyField testID="draft-tax" label={t('money.cost_tax')} hint={t('money.cost_tax_hint')} currency={e.currency} value={tax} onChangeText={setTax} /> : null}
                       <Chips<Paid> testID="draft-paid" label={t('money.when_paid')} value={method} onChange={setMethod} options={methodOptions(e, true)} />
                       <Row>
-                        <Btn testID="draft-confirm" label={t('money.confirm_cost')} onPress={() => doConfirm(e)} style={{ flexGrow: 2 }} />
+                        <Btn testID="draft-confirm" label={t('money.confirm_cost')} onPress={() => void doConfirm(e)} style={{ flexGrow: 2 }} />
                         <Btn kind="ghost" label={t('money.discard')} onPress={() => void doDiscard(e)} style={{ flexGrow: 1 }} />
                       </Row>
                     </>
@@ -170,7 +190,13 @@ export default function ExpensesScreen() {
                     <>
                       <MoneyField testID="pay-amount" label={t('money.pay_amount')} currency={e.currency} number={PAY(e.currency)} value={amount} onChangeText={setAmount} />
                       <Chips<Paid> testID="pay-method" label={t('common.method')} value={method} onChange={setMethod} options={methodOptions(e, false)} />
-                      <Btn testID="pay-bill" label={t('money.pay')} onPress={() => doPay(e)} />
+                      {inRupees(e) ? (
+                        <>
+                          <RateFields currencies={[e.currency]} rates={payRates} onChange={setPayRates} missing={payRate(e) ? undefined : e.currency} />
+                          {payRate(e) && amountOf(amount, e.currency) ? <Txt testID="pay-rupees" bold>{t('money.pay_in_rupees', { amount: money(toBase(amountOf(amount, e.currency) ?? 0, e.currency, payRate(e) ?? 0)) })}</Txt> : null}
+                        </>
+                      ) : null}
+                      <Btn testID="pay-bill" label={t('money.pay')} onPress={() => void doPay(e)} />
                     </>
                   ) : null}
                   {e.status === 'posted' && (taxRate !== null || (e.tax_minor ?? 0) > 0) ? (

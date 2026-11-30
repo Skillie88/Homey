@@ -109,6 +109,19 @@ export function settleCard(ctx: Ctx, input: { grossMinor: number; feeMinor?: num
   });
 }
 
+/**
+ * A cash drawer may not go below zero silently: when `amountMinor` leaving `accountId` is more than
+ * the drawer holds, this says what it holds, so the screen can ask first. Null for the bank and card
+ * clearing (an overdraft or a missing starting balance is not a counting slip) and when there is enough.
+ */
+export function drawerShortfall(ctx: Ctx, accountId: string, amountMinor: number, asOf?: string): { currency: string; balanceMinor: number } | null {
+  const a = ctx.db.get<{ key: string; currency: string | null }>('SELECT key, currency FROM accounts WHERE id = ?', [accountId]);
+  if (!a || !a.key.startsWith('cash_')) return null;
+  const currency = a.currency ?? BASE_CURRENCY;
+  const balance = bucket(ctx, { account: accountId, asOf }, currency).txn;
+  return amountMinor > balance ? { currency, balanceMinor: balance } : null;
+}
+
 /** A count difference worth at least this many LKR minor units is asked about: a whole 5,000 note is never loose change. */
 export const COUNT_ASK_NOTE = 500_000;
 /** Below this (LKR 1,000) a difference is loose change, however small the drawer. */
