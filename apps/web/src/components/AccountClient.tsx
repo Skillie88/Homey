@@ -19,6 +19,8 @@ interface PropertyView {
   role: string;
   plan: string | null;
   status: string | null;
+  /** Cloud is on: the row's grants_cloud, computed by the database (our price and a live status). */
+  grantsCloud: boolean;
   currentPeriodEnd: string | null;
 }
 
@@ -49,11 +51,11 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
     if (ids.length === 0) return setProperties([]);
     const [props, subs] = await Promise.all([
       client.from('property').select('id, name').in('id', ids),
-      client.from('subscriptions').select('property_id, plan, status, current_period_end').in('property_id', ids),
+      client.from('subscriptions').select('property_id, plan, status, grants_cloud, current_period_end').in('property_id', ids),
     ]);
     if (props.error) return setMessage({ tone: 'danger', text: t.error });
     const names = new Map(((props.data ?? []) as Array<{ id: string; name: string }>).map((p) => [p.id, p.name]));
-    const subById = new Map(((subs.data ?? []) as Array<{ property_id: string; plan: string | null; status: string | null; current_period_end: string | null }>).map((s) => [s.property_id, s]));
+    const subById = new Map(((subs.data ?? []) as Array<{ property_id: string; plan: string | null; status: string | null; grants_cloud: boolean | null; current_period_end: string | null }>).map((s) => [s.property_id, s]));
     setProperties(
       rows.map((m) => ({
         id: m.property_id,
@@ -61,6 +63,7 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
         role: m.role,
         plan: subById.get(m.property_id)?.plan ?? null,
         status: subById.get(m.property_id)?.status ?? null,
+        grantsCloud: subById.get(m.property_id)?.grants_cloud === true,
         currentPeriodEnd: subById.get(m.property_id)?.current_period_end ?? null,
       })),
     );
@@ -168,7 +171,7 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
       {properties?.length === 0 ? <div className="notice">{t.no_property}</div> : null}
       {properties?.map((p) => {
         const owner = p.role === 'owner';
-        const live = p.status === 'active' || p.status === 'trialing' || p.status === 'past_due';
+        const live = p.grantsCloud;
         // Start Cloud only when nothing of this guesthouse can still be paid or fixed (billing.ts, standing).
         const canStart = standing(p.status) === null || standing(p.status) === 'ended';
         return (

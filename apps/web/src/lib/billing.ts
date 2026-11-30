@@ -14,6 +14,8 @@ export interface SubscriptionRow {
   status: string | null;
   current_period_end: string | null;
   updated_at?: string;
+  /** Cloud is on. Computed by Postgres from plan and status (0017); read, never written. */
+  grants_cloud?: boolean | null;
 }
 
 /**
