@@ -72,6 +72,15 @@ export function priceCharge(cfg: PricingConfig, listed: number, kind: ChargeKind
   };
 }
 
+/**
+ * What a charge of this kind gets added on top of its price (tax inside the price is not added): so a line
+ * of prices can say "+ service charge and tax" next to a total that includes them.
+ */
+export function addedOnTop(cfg: PricingConfig, kind: ChargeKind): { serviceCharge: boolean; tax: boolean } {
+  const tax = cfg.taxes.some((t) => (t.applies_to === 'all' || t.applies_to === kind) && !t.inclusive && t.rate_bps > 0);
+  return { serviceCharge: cfg.serviceChargeBps > 0, tax };
+}
+
 /** Credit lines for a charge: revenue (net), service charge payable, taxes payable. Amounts are positive charges. */
 export function chargeCredits(
   ctx: Ctx,

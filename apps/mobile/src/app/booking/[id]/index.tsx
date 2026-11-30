@@ -7,6 +7,7 @@ import {
   type Lang,
   type PayMethod,
   addDiscount,
+  addedOnTop,
   bookingCorrection,
   cancelBooking,
   changeStay,
@@ -22,6 +23,7 @@ import {
   guestStayCount,
   issueReceipt,
   listReceipts,
+  loadPricing,
   moneyOutOnUndo,
   nightsToPutBack,
   putNightBack,
@@ -48,7 +50,7 @@ import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, promptText } from '@/ui/dialogs';
 import { drawerAllows, drawersAllow } from '@/ui/drawer';
-import { mixedPrices, nightPriceText } from '@/ui/nightPrices';
+import { addedText, mixedPrices, nightPriceText } from '@/ui/nightPrices';
 import { NUMBER_RULES, moneyRule } from '@/ui/numbers';
 import { RateFields } from '@/ui/RateFields';
 import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
@@ -79,6 +81,8 @@ export default function FolioScreen() {
   /** Priced night by night: the stay form leaves the price empty, and a typed one replaces them all. */
   const perNight = nightRatesOf(b) !== null;
   const mixed = mixedPrices(rates);
+  // Service charge and tax on top of the room prices: the price line says so, next to a total that has them.
+  const plus = useQuery((c) => addedText(t, addedOnTop(loadPricing(c), 'rooms')), [t]);
 
   const [panel, setPanel] = useState<Panel>(null);
   const [amount, setAmount] = useState('');
@@ -325,7 +329,7 @@ export default function FolioScreen() {
             <ListItem
               left="🛏"
               title={t('booking.nights_line', { n: nightLines.length })}
-              subtitle={nightPriceText(nightLines.map((l) => l.unit_price_minor), nightLines[0].currency, t('common.per_night'))}
+              subtitle={nightPriceText(nightLines.map((l) => l.unit_price_minor), nightLines[0].currency, t('common.per_night'), nightLines.some((l) => l.gross_minor !== l.unit_price_minor) ? plus : '')}
               right={nightLines[0].platformPaid ? null : money(nightLines.reduce((s, l) => s + l.gross_minor, 0), nightLines[0].currency)}
               rightSub={nightLines[0].platformPaid ? t('booking.paid_by_platform', { channel: channelName(b.channel_name, lang) }) : null}
             />
@@ -346,7 +350,7 @@ export default function FolioScreen() {
               ))
             : null}
           {nightLines.length > 0 || creditedNights.length > 0 ? null : b.status === 'confirmed' ? (
-            <ListItem testID="planned-nights" left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={nightPriceText(rates, b.currency, t('common.per_night'))} right={money(plannedNights, b.currency)} tone="ok" />
+            <ListItem testID="planned-nights" left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={nightPriceText(rates, b.currency, t('common.per_night'), plus)} right={money(plannedNights, b.currency)} tone="ok" />
           ) : null}
           {otherLines.map((l) => (
             <View key={l.id}>

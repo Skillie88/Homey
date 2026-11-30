@@ -20,6 +20,8 @@ import {
   searchGuests,
   stayGross,
   stayGrossOf,
+  addedOnTop,
+  loadPricing,
   suggestRoom,
   channelId as channelIdOf,
   type PayMethod,
@@ -36,7 +38,7 @@ import { confirm } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
 import { RateFields } from '@/ui/RateFields';
 import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
-import { mixedPrices, nightPriceText } from '@/ui/nightPrices';
+import { addedText, mixedPrices, nightPriceText } from '@/ui/nightPrices';
 import { useNumberCheck } from '@/ui/useNumbers';
 
 const ADULTS = { ...NUMBER_RULES.people, min: 'positive', required: true } as const;
@@ -134,6 +136,7 @@ export default function NewBooking() {
   const depositMissingRate = depositForeign && !!deposit && !depositRate ? depositCurrency : undefined;
   // Service charge and tax are added the way check-in will post them.
   const total = useQuery((c) => (byCalendar && calendar ? stayGrossOf(c, calendar.rates) : stayGross(c, rateMinor, nights)), [byCalendar, calendarKey, rateMinor, nights]);
+  const plus = useQuery((c) => addedText(t, addedOnTop(loadPricing(c), 'rooms')), [t]);
 
   const pickGuest = (g: GuestRow) => {
     setGuest(g);
@@ -250,7 +253,12 @@ export default function NewBooking() {
           <Field testID="adults" style={{ flex: 1, minWidth: 80 }} label={t('booking.adults')} value={adults} onChangeText={setAdults} number={ADULTS} />
         </Row>
         <Chips value={currency} options={CURRENCIES} onChange={(v) => { setCurrency(v); setRateTouched(true); }} />
-        {byCalendar && mixed && calendar ? <Txt testID="night-prices">{nightPriceText(calendar.rates, calendar.currency, t('common.per_night'))}</Txt> : null}
+        {/* The prices the total is made of; with service charge or tax on top the line says so, so it adds up. */}
+        {nights > 0 && ((byCalendar && mixed && calendar) || plus) ? (
+          <Txt testID="night-prices">
+            {byCalendar && calendar ? nightPriceText(calendar.rates, calendar.currency, t('common.per_night'), plus) : nightPriceText(Array.from({ length: nights }, () => rateMinor), currency, t('common.per_night'), plus)}
+          </Txt>
+        ) : null}
         {mixed ? <Txt variant="small">{t('booking.rate_one_price')}</Txt> : null}
         {nights > 0 ? <Txt bold testID="stay-total">{t('booking.total_stay', { n: nights, amount: money(total, byCalendar && calendar ? calendar.currency : currency) })}</Txt> : null}
       </Section>
