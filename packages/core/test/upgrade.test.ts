@@ -299,6 +299,20 @@ describe.each(RELEASED)('upgrade from %s', (version) => {
     const october = listBookings(ctx).find((b) => b.check_in < '2026-10-31' && b.status === 'checked_out');
     expect(() => setStayUsage(ctx, october!.id, { waterMilli: 1_000 })).toThrow(/locked/);
 
+    // Credit notes made by the released version (whole receipts then) still show as they were made,
+    // and a stay whose newest document is one of them can be put back and receipted again.
+    const notes = ctx.db.all<api.ReceiptRow>("SELECT * FROM receipts WHERE kind = 'credit_note' AND booking_id IS NOT NULL");
+    expect(notes.length).toBeGreaterThan(0);
+    for (const n of notes) {
+      expect(api.verifyReceipt(n)).toBe(true);
+      const p = JSON.parse(n.payload_json) as api.ReceiptPayload;
+      expect(api.renderReceiptText(p)).toContain(p.originalNumber!);
+      expect(p.totals.every((x) => x.total < 0)).toBe(true);
+      expect(api.creditableLines(ctx, n.original_receipt_id!).some((l) => p.creditedLineIds?.includes(l.id))).toBe(false);
+      const correction = api.bookingCorrection(ctx, n.booking_id!);
+      if (correction) expect(correction.originalNumber).toBe(p.originalNumber);
+    }
+
     // Reports, forecast, export.
     expect(bookingProfit(ctx, '2026-11').length).toBeGreaterThan(0);
     for (const by of ['guest', 'room', 'extra', 'month'] as const) expect(profitBy(ctx, '2026-10-01', '2026-11-29', by).rows.length).toBeGreaterThan(0);

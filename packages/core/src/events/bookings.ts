@@ -4,7 +4,7 @@ import { addDays, assertDate, diffDays, nightsOf } from '../dates';
 import { type BookingSpan, type IcalBlockRow, explainIcalBlocks, matchBlocks } from '../ical';
 import { stableId } from '../ids';
 import { cr, dr, post, reverse } from '../ledger';
-import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, isCurrency } from '../money';
+import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, formatMoney, isCurrency } from '../money';
 import { chargeCredits, loadPricing, priceCharge } from '../pricing';
 import { type PaymentModel, getRate, rateFor, requireRate, setRate } from './setup';
 import { applyCredits, depositBuckets, fxLines } from './settle';
@@ -434,6 +434,11 @@ function postNights(ctx: Ctx, b: BookingRow): void {
   });
 }
 
+/** What the nights of a stay will cost the guest, service charge and tax added when on: what check-in posts. */
+export function stayGross(ctx: Ctx, rateMinor: number, nights: number): number {
+  return priceCharge(loadPricing(ctx), rateMinor, 'rooms').gross * Math.max(nights, 0);
+}
+
 /** Reverse every live entry that belongs to a folio line and mark the line void. */
 export function voidLineEntries(ctx: Ctx, lineId: string, reason: string): void {
   if (!reason.trim()) throw new DomainError('reason_required');
@@ -460,6 +465,18 @@ export function voidLineEntries(ctx: Ctx, lineId: string, reason: string): void 
   });
 }
 
+/** Ids of folio lines that appear on an issued receipt and have not been credited since. */
+export function receiptedLineIds(ctx: Ctx, bookingId: string): Set<string> {
+  const rows = ctx.db.all<{ kind: string; payload_json: string }>('SELECT kind, payload_json FROM receipts WHERE booking_id = ? ORDER BY number', [bookingId]);
+  const ids = new Set<string>();
+  for (const r of rows) {
+    const p = JSON.parse(r.payload_json) as { lineIds?: string[]; creditedLineIds?: string[] };
+    if (r.kind === 'receipt') for (const id of p.lineIds ?? []) ids.add(id);
+    else for (const id of p.creditedLineIds ?? []) ids.delete(id);
+  }
+  return ids;
+}
+
 function liveNightLines(ctx: Ctx, bookingId: string): Array<{ id: string }> {
   return ctx.db.all<{ id: string }>(
     `SELECT f.id FROM folio_lines f
@@ -477,6 +494,16 @@ export function settlementRates(ctx: Ctx, b: Pick<BookingRow, 'currency' | 'fx_r
     if (r > 0) rates[c] = r;
   }
   return rates;
+}
+
+/**
+ * Checking in on another day than the first night, or the morning after it (a late arrival), is
+ * most likely the wrong booking: a stay months ahead would be "staying now" and its nights booked.
+ * The screen asks once before it calls `checkIn`.
+ */
+export function checkInIsOffDay(ctx: Ctx, b: Pick<BookingRow, 'check_in'>): boolean {
+  const today = ctx.today();
+  return b.check_in !== today && addDays(b.check_in, 1) !== today;
 }
 
 /**
@@ -539,7 +566,13 @@ export function changeStay(ctx: Ctx, bookingId: string, change: StayChange): voi
       ctx.db.update('bookings', bookingId, { ...patch, ...stamp(ctx) });
     } else {
       const reason = change.reason?.trim() || 'Stay changed';
-      for (const l of liveNightLines(ctx, bookingId)) voidLineEntries(ctx, l.id, reason);
+      const nights = liveNightLines(ctx, bookingId);
+      // After the guest has left, a night on a receipt already given is corrected by a credit note
+      // first, never just taken off. (In house the stay is still open: shortening or extending it is
+      // the normal way to change it.)
+      const given = b.status === 'checked_out' ? receiptedLineIds(ctx, bookingId) : new Set<string>();
+      if (nights.some((l) => given.has(l.id))) throw new DomainError('use_credit_note', 'These nights are on an issued receipt; issue a credit note first');
+      for (const l of nights) voidLineEntries(ctx, l.id, reason);
       next.stay_rev = b.stay_rev + 1;
       ctx.db.update('bookings', bookingId, { ...patch, stay_rev: next.stay_rev, ...stamp(ctx) });
       postNights(ctx, next);
@@ -563,7 +596,10 @@ export interface CancelInput {
   reason: string;
   /** Part of the deposit kept as a cancellation fee, per currency. The rest stays refundable. */
   keepDeposit?: Array<{ currency: string; amountMinor: number }>;
-  /** Fee charged on top (no-show): booked to the guest or, if the platform collects, the platform. */
+  /**
+   * Fee the guest owes for not arriving (no-show): booked to the guest or, if the platform collects,
+   * the platform. A deposit pays it first; only what is left of the deposit can still be kept.
+   */
   feeMinor?: number;
   noShow?: boolean;
 }
@@ -579,6 +615,7 @@ export function cancelBooking(ctx: Ctx, bookingId: string, input: CancelInput): 
     if (b.status !== 'confirmed') throw new DomainError('cancel_after_checkin', 'Shorten the stay instead of cancelling a checked-in booking');
     const date = ctx.today();
     const fees = acct(ctx, 'rev_fees');
+    const depositBefore = depositBuckets(ctx, bookingId);
 
     if (input.feeMinor && input.feeMinor > 0) {
       const fx = requireRate(ctx, b.currency, b.fx_rate_e6 > 0 ? b.fx_rate_e6 : null);
@@ -616,7 +653,12 @@ export function cancelBooking(ctx: Ctx, bookingId: string, input: CancelInput): 
     for (const keep of input.keepDeposit ?? []) {
       if (keep.amountMinor <= 0) continue;
       const held = depositBuckets(ctx, bookingId).find((d) => d.currency === keep.currency);
-      if (!held || held.txn < keep.amountMinor) throw new DomainError('deposit_too_small');
+      if (!held || held.txn < keep.amountMinor) {
+        // The fee is paid from the deposit first: keeping more of it would be a second fee on top.
+        const usedByFee = (input.feeMinor ?? 0) > 0 && depositBefore.some((d) => d.currency === keep.currency && d.txn > (held?.txn ?? 0));
+        if (usedByFee) throw new DomainError('deposit_used_by_fee', 'The fee is already paid from the deposit', { amount: formatMoney(held?.txn ?? 0, keep.currency, { compact: true }) });
+        throw new DomainError('deposit_too_small');
+      }
       const base = keep.amountMinor === held.txn ? held.value : Math.round((held.value * keep.amountMinor) / held.txn);
       post(ctx, {
         date,

@@ -6,9 +6,11 @@ import {
   type Lang,
   type PayMethod,
   addDiscount,
+  bookingCorrection,
   cancelBooking,
   changeStay,
   checkIn,
+  checkInIsOffDay,
   checkOut,
   defaultExtraName,
   diffDays,
@@ -23,6 +25,7 @@ import {
   receiveDeposit,
   refund,
   setStayUsage,
+  stayGross,
   unitsFromText,
   unitsToText,
   updateGuest,
@@ -30,13 +33,15 @@ import {
   voidPayment,
 } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, promptText } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule } from '@/ui/numbers';
+import { RateFields } from '@/ui/RateFields';
+import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
 import { useNumberCheck } from '@/ui/useNumbers';
 import { colors, icon } from '@/ui/theme';
 
@@ -45,7 +50,8 @@ const METHODS: PayMethod[] = ['cash', 'card', 'bank'];
 type Panel = null | 'deposit' | 'refund' | 'stay' | 'usage';
 
 export default function FolioScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `refund` / `amount`: opened from a credit note to give the guest's credit back.
+  const { id, refund: refundCurrency, amount: refundAmount } = useLocalSearchParams<{ id: string; refund?: string; amount?: string }>();
   const { t, lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
@@ -57,11 +63,21 @@ export default function FolioScreen() {
   const stays = useQuery((c) => guestStayCount(c, folio.booking.guest_id), [folio.booking.guest_id]);
   const b = folio.booking;
   const nights = diffDays(b.check_in, b.check_out);
+  const plannedNights = useQuery((c) => stayGross(c, b.rate_minor, nights), [b.rate_minor, nights]);
 
   const [panel, setPanel] = useState<Panel>(null);
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<string>(BASE_CURRENCY);
+  // The bill may already be open under the credit note, so the request is taken when it arrives.
+  useEffect(() => {
+    if (!refundCurrency) return;
+    setPanel('refund');
+    setAmount(refundAmount ?? '');
+    setCurrency(refundCurrency);
+  }, [refundCurrency, refundAmount]);
   const [method, setMethod] = useState<PayMethod>('cash');
+  const [moneyRates, setMoneyRates] = useState<Record<string, string>>(() => Object.fromEntries(['USD', 'EUR'].map((c) => [c, String(rateToDecimal(getRate(ctx, c) ?? 0) || '')])));
+  const moneyRate = currency !== BASE_CURRENCY ? ratesOnScreen(moneyRates)[currency] : undefined;
   const [newIn, setNewIn] = useState(b.check_in);
   const [newOut, setNewOut] = useState(b.check_out);
   const [newRate, setNewRate] = useState(String(b.rate_minor / 100));
@@ -84,8 +100,22 @@ export default function FolioScreen() {
 
   const nightLines = folio.lines.filter((l) => l.kind === 'night' && !l.voided);
   const otherLines = folio.lines.filter((l) => l.kind !== 'night');
+  // Lines taken off by a credit note show its number instead of "Cancelled".
+  const creditedOn = new Map<string, string>();
+  for (const r of receipts) {
+    if (r.kind !== 'credit_note') continue;
+    const p = JSON.parse(r.payload_json) as { creditedLineIds?: string[] };
+    for (const lineId of p.creditedLineIds ?? []) creditedOn.set(lineId, formatReceiptNumber(r.series, r.number));
+  }
+  const creditedNights = folio.lines.filter((l) => l.kind === 'night' && l.voided && creditedOn.has(l.id));
+  // The newest document is a credit note: what was right goes back on the bill and a new receipt follows,
+  // also after the guest has left, so the owner is never stuck.
+  const correction = useQuery((c) => bookingCorrection(c, id), [id]);
+  const correctingLeft = !!correction && b.status === 'checked_out';
 
   const doCheckIn = async () => {
+    // A stay that does not start today (or last night) is most likely the wrong booking: ask once.
+    if (checkInIsOffDay(ctx, b) && !(await confirm(t('booking.check_in_other_day', { from: b.check_in, to: b.check_out }), { confirmLabel: t('booking.check_in_anyway') }))) return;
     let rateE6: number | undefined;
     if (b.currency !== BASE_CURRENCY) {
       const known = getRate(ctx, b.currency);
@@ -123,12 +153,16 @@ export default function FolioScreen() {
     const reason = await promptText(t('booking.cancel_reason'), { danger: true, confirmLabel: noShow ? t('booking.no_show') : t('booking.cancel_booking') });
     if (!reason) return;
     let feeMinor: number | undefined;
+    const held = folio.deposits.map((d) => money(d.amount, d.currency)).join(' + ');
     if (noShow) {
-      const fee = await promptText(t('booking.no_show_fee'), { number: moneyRule(b.currency), message: b.currency, initial: '0' });
+      // One question: what the guest owes for not arriving. The deposit pays it first, the rest stays to give back.
+      const message = held ? `${b.currency} · ${t('booking.deposit_held')}: ${held}. ${t('booking.no_show_fee_hint')}` : b.currency;
+      const fee = await promptText(t('booking.no_show_fee'), { number: moneyRule(b.currency), message, initial: '0' });
       feeMinor = fee ? (amountOf(fee, b.currency) ?? 0) : 0;
     }
     const keepDeposit: Array<{ currency: string; amountMinor: number }> = [];
-    for (const d of folio.deposits) {
+    // A cancellation keeps part of the deposit as its fee; a no-show's fee is the question above.
+    for (const d of noShow ? [] : folio.deposits) {
       const keep = await promptText(t('booking.keep_deposit'), { number: moneyRule(d.currency), message: `${t('booking.deposit_held')}: ${money(d.amount, d.currency)}`, initial: '0' });
       const minor = keep ? (amountOf(keep, d.currency) ?? 0) : 0;
       if (minor > 0) keepDeposit.push({ currency: d.currency, amountMinor: minor });
@@ -137,15 +171,15 @@ export default function FolioScreen() {
   };
 
   const submitMoney = () => {
-    if (!check([amount, { ...moneyRule(currency, 'positive'), required: true }])) return;
+    if (!check([amount, { ...moneyRule(currency, 'positive'), required: true }], [currency !== BASE_CURRENCY ? moneyRates[currency] : '', RATE_FIELD])) return;
     const minor = amountOf(amount, currency);
     if (!minor) return;
     const m = currency === BASE_CURRENCY ? method : 'cash';
     const ok = act(() => {
-      if (panel === 'deposit') receiveDeposit(ctx, { bookingId: id, amountMinor: minor, currency, method: m });
+      if (panel === 'deposit') receiveDeposit(ctx, { bookingId: id, amountMinor: minor, currency, method: m, rateE6: moneyRate });
       else {
         const from = folio.deposits.some((d) => d.currency === currency) ? 'deposit' : 'credit';
-        refund(ctx, { bookingId: id, amountMinor: minor, currency, method: m, from, reason: t('booking.refund') });
+        refund(ctx, { bookingId: id, amountMinor: minor, currency, method: m, from, reason: t('booking.refund'), rateE6: moneyRate });
       }
       return true;
     });
@@ -231,6 +265,12 @@ export default function FolioScreen() {
         </Row>
       </Card>
 
+      {correctingLeft && canPay ? (
+        <View testID="correction">
+          <Banner text={t('booking.correcting', { number: correction?.originalNumber ?? correction?.number ?? '' })} />
+        </View>
+      ) : null}
+
       <Section title={t('booking.charges')}>
         <Card>
           {nightLines.length > 0 ? (
@@ -241,8 +281,19 @@ export default function FolioScreen() {
               right={nightLines[0].platformPaid ? null : money(nightLines.reduce((s, l) => s + l.gross_minor, 0), nightLines[0].currency)}
               rightSub={nightLines[0].platformPaid ? t('booking.paid_by_platform', { channel: b.channel_name }) : null}
             />
-          ) : b.status === 'confirmed' ? (
-            <ListItem left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={`${money(b.rate_minor, b.currency)} ${t('common.per_night')}`} right={money(b.rate_minor * nights, b.currency)} tone="ok" />
+          ) : null}
+          {creditedNights.length > 0 ? (
+            <ListItem
+              testID="credited-nights"
+              left="🛏"
+              title={t('booking.nights_line', { n: creditedNights.length })}
+              subtitle={t('booking.credited_on', { number: creditedOn.get(creditedNights[0].id) ?? '' })}
+              right={money(creditedNights.reduce((s, l) => s + l.gross_minor, 0), creditedNights[0].currency)}
+              tone="muted"
+            />
+          ) : null}
+          {nightLines.length > 0 || creditedNights.length > 0 ? null : b.status === 'confirmed' ? (
+            <ListItem left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={`${money(b.rate_minor, b.currency)} ${t('common.per_night')}`} right={money(plannedNights, b.currency)} tone="ok" />
           ) : null}
           {otherLines.map((l) => (
             <View key={l.id}>
@@ -251,7 +302,7 @@ export default function FolioScreen() {
                 testID={`line-${l.item_key ?? l.kind}`}
                 left={l.kind === 'discount' ? '🏷' : icon(l.icon ?? (l.kind === 'ride' ? 'car' : 'star'))}
                 title={`${l.qty_milli > 1000 ? `${l.qty_milli / 1000} × ` : ''}${lineName(l)}`}
-                subtitle={l.voided ? `${t('common.voided')}: ${l.void_reason ?? ''}` : l.service_date}
+                subtitle={l.voided ? (creditedOn.has(l.id) ? t('booking.credited_on', { number: creditedOn.get(l.id) ?? '' }) : `${t('common.voided')}: ${l.void_reason ?? ''}`) : l.service_date}
                 right={l.kind === 'ride' && l.gross_minor === 0 ? null : money(l.gross_minor, l.currency)}
                 rightSub={l.kind === 'ride' && l.gross_minor === 0 ? t('booking.not_on_bill') : null}
                 tone={l.voided ? 'muted' : undefined}
@@ -303,8 +354,12 @@ export default function FolioScreen() {
         <Card>
           <Txt variant="h2">{t(panel === 'deposit' ? 'booking.take_deposit' : 'booking.refund')}</Txt>
           <MoneyField testID="money-amount" label={t('common.amount')} currency={currency} number={moneyRule(currency, 'positive')} value={amount} onChangeText={setAmount} autoFocus />
-          <Chips value={currency} options={CURRENCIES} onChange={setCurrency} />
-          {currency === BASE_CURRENCY ? <Chips<PayMethod> value={method} options={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={setMethod} /> : null}
+          <Chips testID="money-currency" value={currency} options={CURRENCIES} onChange={setCurrency} />
+          {currency === BASE_CURRENCY ? (
+            <Chips<PayMethod> value={method} options={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={setMethod} />
+          ) : (
+            <RateFields currencies={[currency]} used={amount ? [currency] : []} rates={moneyRates} onChange={setMoneyRates} missing={amount && !moneyRate ? currency : undefined} />
+          )}
           <Row>
             <Btn kind="ghost" label={t('common.cancel')} onPress={() => setPanel(null)} style={{ flex: 1 }} />
             <Btn testID="money-save" label={t('common.save')} onPress={submitMoney} style={{ flex: 1 }} />
@@ -350,14 +405,15 @@ export default function FolioScreen() {
       {canPay ? (
         <Section title="·">
           <Row>
+            {correctingLeft ? <Btn small kind="secondary" testID="add-extra-btn" label={`+ ${t('booking.add_extra')}`} onPress={() => router.push(`/booking/${id}/extras`)} /> : null}
             {b.status === 'checked_in' ? <Btn small kind="secondary" testID="add-ride-btn" label={t('booking.add_ride')} onPress={() => router.push(`/booking/${id}/ride`)} /> : null}
             {b.status === 'checked_in' ? <Btn small kind="secondary" testID="discount-btn" label={t('booking.add_discount')} onPress={() => void discount()} /> : null}
             {b.status === 'confirmed' ? <Btn small kind="secondary" testID="deposit-btn" label={t('booking.take_deposit')} onPress={() => setPanel('deposit')} /> : null}
-            {live ? <Btn small kind="secondary" testID="stay-btn" label={t('booking.change_stay')} onPress={() => setPanel('stay')} /> : null}
-            {refundable ? <Btn small kind="secondary" label={t('booking.refund')} onPress={() => setPanel('refund')} /> : null}
+            {live || correctingLeft ? <Btn small kind="secondary" testID="stay-btn" label={t('booking.change_stay')} onPress={() => setPanel('stay')} /> : null}
+            {refundable ? <Btn small kind="secondary" testID="refund-btn" label={t('booking.refund')} onPress={() => setPanel('refund')} /> : null}
             {b.status === 'checked_in' && owed.length === 0 ? <Btn small kind="secondary" label={t('booking.check_out')} onPress={() => act(() => checkOut(ctx, id))} /> : null}
             {b.status !== 'confirmed' && folio.lines.some((l) => !l.voided) ? <Btn small kind="secondary" testID="receipt-btn" label={t('booking.issue_receipt')} onPress={makeReceipt} /> : null}
-            {b.status === 'confirmed' ? <Btn small kind="ghost" label={t('booking.no_show')} onPress={() => void cancel(true)} /> : null}
+            {b.status === 'confirmed' ? <Btn small kind="ghost" testID="no-show-btn" label={t('booking.no_show')} onPress={() => void cancel(true)} /> : null}
             {b.status === 'confirmed' ? <Btn small kind="ghost" testID="cancel-btn" label={t('booking.cancel_booking')} onPress={() => void cancel(false)} /> : null}
           </Row>
         </Section>

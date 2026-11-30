@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type CheckoutDraft, NUMBER_RULES, type PayMethod, RATE_SCALE, type Tender, fromBase, moneyRule, numberOf, toBase } from '@homey/core';
+import { BASE_CURRENCY, type CheckoutDraft, NUMBER_RULES, type PayMethod, RATE_SCALE, type Tender, fromBaseCovering, moneyRule, numberOf } from '@homey/core';
 
 import { useApp } from '@/lib/app';
 import { Btn, Card, Chips, Info, MoneyField, Row, Txt, amountOf, money } from '@/ui';
@@ -11,17 +11,6 @@ const METHODS: PayMethod[] = ['cash', 'card', 'bank'];
 
 export const emptyTender = (): TenderDraft => ({ amount: '', currency: BASE_CURRENCY, method: 'cash' });
 
-/** LKR value of one typed amount at the rates on screen (0 while its rate is missing). */
-export function tenderValue(minor: number, currency: string, ratesE6: Record<string, number>): number {
-  if (currency === BASE_CURRENCY) return minor;
-  return ratesE6[currency] ? toBase(minor, currency, ratesE6[currency]) : 0;
-}
-
-/** LKR value of everything typed. */
-export function paidOf(tenders: TenderDraft[], ratesE6: Record<string, number>): number {
-  return tenders.reduce((s, x) => s + tenderValue(amountOf(x.amount || '0', x.currency) ?? 0, x.currency, ratesE6), 0);
-}
-
 /** The typed amounts as tenders for the core (empty rows left out). */
 export function realTenders(tenders: TenderDraft[]): Tender[] {
   return tenders.map((x) => ({ amountMinor: amountOf(x.amount || '0', x.currency) ?? 0, currency: x.currency, method: x.method })).filter((x) => x.amountMinor > 0);
@@ -30,13 +19,10 @@ export function realTenders(tenders: TenderDraft[]): Tender[] {
 /** The rule of an exchange-rate field ("300,50" is 300.50). */
 export const RATE_FIELD = NUMBER_RULES.rate;
 
-/** LKR for one unit as typed in a rate field, as a decimal number; NaN when it is not a rate. */
-export const typedRate = (text: string | undefined): number => {
-  const e6 = numberOf(text ?? '', RATE_FIELD);
-  return e6 === null ? NaN : e6 / RATE_SCALE;
-};
-
-/** LKR per unit, scaled by 1e6, of each rate typed on screen (LKR itself is 1). */
+/**
+ * LKR per unit, scaled by 1e6, of each rate typed on screen (LKR itself is 1); a rate the rule does
+ * not take is left out. The one way a screen reads typed rates (`RateFields` and every payment screen).
+ */
 export function ratesOnScreen(rates: Record<string, string>): Record<string, number> {
   const out: Record<string, number> = { LKR: RATE_SCALE };
   for (const c of FOREIGN) {
@@ -71,7 +57,8 @@ export function Tenders({ tenders, onChange, ratesE6, remaining }: { tenders: Te
 
   const fillRest = (currency: string) => {
     if (remaining <= 0 || (currency !== BASE_CURRENCY && !ratesE6[currency])) return;
-    const minor = currency === BASE_CURRENCY ? remaining : fromBase(remaining, currency, ratesE6[currency]);
+    // The smallest amount that covers the rest, so it never falls short by a rounding.
+    const minor = currency === BASE_CURRENCY ? remaining : fromBaseCovering(remaining, currency, ratesE6[currency]);
     const empty = tenders.findIndex((x) => !x.amount);
     const row: TenderDraft = { amount: amountText(minor), currency, method: 'cash' };
     onChange(empty >= 0 ? tenders.map((x, j) => (j === empty ? row : x)) : [...tenders, row]);

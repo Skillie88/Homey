@@ -138,6 +138,11 @@ receivable and shows as balance due. Overpayment stays as a credit (change due /
 `overpaidAsTip` is set (the checkout screen does): then what is received above what is due is a tip,
 `Cr Tips` in LKR in the same entry. A bill of 9 000 paid 9 500 → `Dr Cash 9 500 / Cr Guest receivable 9 000 / Cr Tips 500`.
 Paid in two currencies, the tip is what is left after converting each tender at the payment rate.
+**Rounding is not a tip** (`splitOverpayment`): what is paid above the bill by less than the smallest unit of
+the foreign money paid in is booked like any other exchange difference, `Cr FX loss / gain` in the same entry,
+never as a tip or a credit. LKR 29,255 paid with USD 95.92 at 305 (LKR 29,255.60) → `Cr FX loss / gain 0.60`.
+"Rest in USD" asks for the smallest amount that covers the rest (`fromBaseCovering`), so it never falls short.
+The same holds for a walk-in sale (3a).
 
 ### 8. Tip and service charge — `addTip`, `payOutTips`
 Two different tips. **Paid above the bill** (sale and checkout, see 3a and 7) is the owner's income:
@@ -179,12 +184,30 @@ they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more �
 `Dr Cash | Bank / Cr Owner capital` · `owner_capital`.
 
 ### 12. Refund, discount, no-show, cancellation
-* Discount: `Dr Discounts given / Cr Guest receivable`.
+* Discount: `Dr Discounts given / Cr Guest receivable`. With service charge and tax on, they come off with it:
+  1 000 off with 10 % service and 18 % tax on top → `Dr Discounts given 1 000 + Dr Service charge payable 100 + Dr Taxes payable 180 / Cr Guest receivable 1 280`.
+  The checkout screen shows `previewCheckout` (discount, deposits and credits first, then the tenders, the same
+  pricing and allocation as the posting), so "To pay now" is what is booked and no difference turns into a tip.
 * Refund of a credit balance: `Dr Guest receivable / Cr Cash` · `refund`. Refund of an unused deposit: `Dr Guest deposits / Cr Cash` · `refund`.
 * Cancellation: unposted nights simply never post; a kept deposit: `Dr Guest deposits / Cr Cancellation & no-show fees`.
 * No-show fee: `Dr Guest receivable | Platform receivable / Cr Cancellation & no-show fees` (deposit applied first).
+  The fee is what the guest owes for not arriving and the deposit pays it: deposit 5 000, fee 5 000 → nothing
+  owed, nothing left to give back; fee 3 000 → 2 000 of the deposit stays to give back; fee 8 000 → 3 000 owed.
+  The no-show screen asks only for the fee. Keeping part of the deposit as well is only possible for what the
+  fee left of it; more is refused with “The fee is already paid from the deposit. LKR 0 of it is left.”
+  (`deposit_used_by_fee`), so the kept deposit is never a second fee on top.
 * Void of any charge (before receipt) or credit note (after receipt): the exact reverse of the original
   entry, dated the original date unless that period is locked, linked by `reverses_entry_id`, reason mandatory.
+* Credit note (`issueCreditNote`, tests: `credit-note.test.ts`): reverses only the lines the owner chose as
+  wrong on the stay's newest receipt (`creditableLines`); the rest of the stay stays in the books. Nothing is
+  chosen for the owner; "The whole receipt was wrong" is its own choice (all lines). Before confirming the
+  screen shows `previewCreditNote`: what comes off the bill and whether the guest then has credit, still owes,
+  or neither. Night 9 000 + breakfast 1 500 paid 10 500, breakfast credited → `Dr Breakfast 1 500 / Cr Guest
+  receivable 1 500`: credit 1 500 for the guest, earned 9 000. A line on a receipt already given is never just
+  voided (`use_credit_note`), also not by changing the dates of a stay that has left. While the stay's newest
+  document is a credit note (`bookingCorrection`, also for whole-receipt credit notes of earlier versions) the
+  bill of a stay that has left offers to add extras, change the stay (puts credited nights back) and make a new
+  receipt, next to giving the credit back.
 
 ### Other cash events
 * Bank deposit / change between drawers — `transferMoney`: `Dr Bank / Cr Cash` · `transfer`. From a
