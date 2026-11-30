@@ -179,7 +179,10 @@ they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more �
 `Dr Cash | Bank / Cr Owner capital` · `owner_capital`.
 
 ### 12. Refund, discount, no-show, cancellation
-* Discount: `Dr Discounts given / Cr Guest receivable`.
+* Discount: `Dr Discounts given / Cr Guest receivable`. With service charge and tax on, they come off with it:
+  1 000 off with 10 % service and 18 % tax on top → `Dr Discounts given 1 000 + Dr Service charge payable 100 + Dr Taxes payable 180 / Cr Guest receivable 1 280`.
+  The checkout screen shows `previewCheckout` (discount, deposits and credits first, then the tenders, the same
+  pricing and allocation as the posting), so "To pay now" is what is booked and no difference turns into a tip.
 * Refund of a credit balance: `Dr Guest receivable / Cr Cash` · `refund`. Refund of an unused deposit: `Dr Guest deposits / Cr Cash` · `refund`.
 * Cancellation: unposted nights simply never post; a kept deposit: `Dr Guest deposits / Cr Cancellation & no-show fees`.
 * No-show fee: `Dr Guest receivable | Platform receivable / Cr Cancellation & no-show fees` (deposit applied first).

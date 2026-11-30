@@ -23,6 +23,7 @@ import {
   receiveDeposit,
   refund,
   setStayUsage,
+  stayGross,
   unitsFromText,
   unitsToText,
   updateGuest,
@@ -54,6 +55,7 @@ export default function FolioScreen() {
   const stays = useQuery((c) => guestStayCount(c, folio.booking.guest_id), [folio.booking.guest_id]);
   const b = folio.booking;
   const nights = diffDays(b.check_in, b.check_out);
+  const plannedNights = useQuery((c) => stayGross(c, b.rate_minor, nights), [b.rate_minor, nights]);
 
   const [panel, setPanel] = useState<Panel>(null);
   const [amount, setAmount] = useState('');
@@ -236,7 +238,7 @@ export default function FolioScreen() {
               rightSub={nightLines[0].platformPaid ? t('booking.paid_by_platform', { channel: b.channel_name }) : null}
             />
           ) : b.status === 'confirmed' ? (
-            <ListItem left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={`${money(b.rate_minor, b.currency)} ${t('common.per_night')}`} right={money(b.rate_minor * nights, b.currency)} tone="ok" />
+            <ListItem left="🛏" title={t('booking.nights_line', { n: nights })} subtitle={`${money(b.rate_minor, b.currency)} ${t('common.per_night')}`} right={money(plannedNights, b.currency)} tone="ok" />
           ) : null}
           {otherLines.map((l) => (
             <View key={l.id}>

@@ -3,10 +3,11 @@ import { type Ctx, DomainError, audit } from '../db';
 import { type Bucket, type LineInput, cr, dr, post } from '../ledger';
 import { BASE_CURRENCY, RATE_ONE, assertMinor, mulDiv, toBase } from '../money';
 import { type ChargeKind, chargeCredits, loadPricing, priceCharge } from '../pricing';
-import { type BookingView, getBooking, voidLineEntries } from './bookings';
+import { type BookingView, getBooking, settlementRates, voidLineEntries } from './bookings';
 import { issueStock, restoreStock } from './inventory';
 import { type ExtraItemRow, requireRate } from './setup';
-import { allocateSettlement, depositBuckets, receivableBuckets } from './settle';
+import type { Tender } from './payments';
+import { type Source, type Target, allocateSettlement, depositBuckets, receivableBuckets } from './settle';
 
 export type FolioKind = 'night' | 'extra' | 'ride' | 'discount' | 'fee';
 
@@ -278,6 +279,18 @@ export function addRide(ctx: Ctx, input: AddRideInput): string {
   });
 }
 
+/**
+ * The line a discount puts on the bill: the amount the owner typed comes off the price, and its
+ * service charge and tax come off with it (1,000 with 10 % service and 18 % tax on top → −1,280).
+ * Shared by `addDiscount` and `previewCheckout`, so the screen shows exactly what is posted.
+ */
+function discountPricing(ctx: Ctx, b: BookingView, input: { amountMinor: number; currency?: string; appliesTo?: ChargeKind }) {
+  const currency = input.currency ?? b.currency;
+  const rateE6 = currency === b.currency && b.fx_rate_e6 > 0 ? b.fx_rate_e6 : requireRate(ctx, currency);
+  const priced = priceCharge(loadPricing(ctx), -input.amountMinor, input.appliesTo ?? 'rooms');
+  return { currency, rateE6, priced };
+}
+
 /** Event 12: Dr discounts given (contra-revenue) / Cr guest receivable. */
 export function addDiscount(ctx: Ctx, input: { bookingId: string; amountMinor: number; currency?: string; reason: string; appliesTo?: ChargeKind; date?: string }): string {
   assertMinor(input.amountMinor, 'discount');
@@ -285,10 +298,8 @@ export function addDiscount(ctx: Ctx, input: { bookingId: string; amountMinor: n
   if (!input.reason.trim()) throw new DomainError('reason_required');
   return ctx.db.tx(() => {
     const b = openBooking(ctx, input.bookingId);
-    const currency = input.currency ?? b.currency;
-    const rateE6 = currency === b.currency && b.fx_rate_e6 > 0 ? b.fx_rate_e6 : requireRate(ctx, currency);
+    const { currency, rateE6, priced } = discountPricing(ctx, b, input);
     const date = input.date ?? ctx.today();
-    const priced = priceCharge(loadPricing(ctx), -input.amountMinor, input.appliesTo ?? 'rooms');
     const dims = { currency, rateE6, bookingId: b.id, channelId: b.channel_id };
     const lineId = ctx.newId();
     const entryId = post(ctx, {
@@ -474,4 +485,77 @@ export function dueInBase(folio: Pick<Folio, 'balances' | 'deposits'>, rates: Re
   const stillOwed = owed.reduce((s, o, i) => s + toBase(o.txn - result.cleared[i].txn, o.currency, rate(o.currency)), 0);
   const unusedCredit = sources.reduce((s, x, i) => s + (x.value - result.used[i].value), 0);
   return stillOwed - unusedCredit;
+}
+
+export interface CheckoutPreview {
+  /** LKR still to collect before anything is paid, after the discount. Negative = the guest has credit. */
+  due: number;
+  /** LKR value of the tenders at the payment rates. */
+  paid: number;
+  /** LKR still owed after the tenders; negative = paid above what is due. */
+  remaining: number;
+  /** LKR paid above the bill, booked as tip income by the checkout (`overpaidAsTip`). */
+  tip: number;
+  /** The discount as it will stand on the bill, service charge and tax included (negative). */
+  discount: { currency: string; gross: number } | null;
+}
+
+/**
+ * What the checkout will post, worked out without writing anything: the discount (`addDiscount`),
+ * deposits and credits applied first (`applyCredits`), then the tenders (`takePayment`), with the same
+ * pricing and the same allocation. The checkout screen shows these figures, so what it says is due is
+ * exactly what the books and the receipt will say.
+ */
+export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMinor?: number; tenders?: Tender[]; rates?: Record<string, number> } = {}): CheckoutPreview {
+  const folio = getFolio(ctx, bookingId);
+  const b = folio.booking;
+  const rates = settlementRates(ctx, b, input.rates);
+  const rate = (currency: string) => rates[currency] ?? 0;
+  const balances = folio.balances.map((x) => ({ ...x }));
+
+  let discount: CheckoutPreview['discount'] = null;
+  if ((input.discountMinor ?? 0) > 0) {
+    const d = discountPricing(ctx, b, { amountMinor: input.discountMinor! });
+    const base = toBase(d.priced.gross, d.currency, d.rateE6);
+    const bucket = balances.find((x) => x.currency === d.currency);
+    if (bucket) {
+      bucket.txn += d.priced.gross;
+      bucket.base += base;
+    } else balances.push({ currency: d.currency, txn: d.priced.gross, base });
+    discount = { currency: d.currency, gross: d.priced.gross };
+  }
+
+  const tenders = input.tenders ?? [];
+  const tenderSources: Source[] = tenders.map((t) => ({ currency: t.currency, txn: t.amountMinor, value: rate(t.currency) > 0 ? toBase(t.amountMinor, t.currency, rate(t.currency)) : 0 }));
+  const paid = tenderSources.reduce((s, x) => s + x.value, 0);
+  const owed: Target[] = balances.filter((x) => x.txn > 0).map((x) => ({ currency: x.currency, txn: x.txn, base: x.base }));
+  const credits: Source[] = [
+    ...folio.deposits.map((d) => ({ currency: d.currency, txn: d.amount, value: d.base })),
+    ...balances.filter((x) => x.txn < 0).map((x) => ({ currency: x.currency, txn: -x.txn, value: -x.base })),
+  ];
+  const view = { balances, deposits: folio.deposits };
+  if (owed.some((o) => rate(o.currency) <= 0) || tenders.some((t) => rate(t.currency) <= 0)) {
+    // A rate is missing: the screen asks for it before the payment can be taken.
+    const due = dueInBase(view, rates);
+    return { due, paid, remaining: due - paid, tip: 0, discount };
+  }
+
+  // 1. Deposits and credits first, as `applyCredits` does at the start of `takePayment`.
+  let open = owed;
+  let unused = credits.reduce((s, x) => s + x.value, 0);
+  if (owed.length > 0 && credits.length > 0) {
+    const first = allocateSettlement(credits, owed, rates);
+    open = owed.map((o, i) => ({ currency: o.currency, txn: o.txn - first.cleared[i].txn, base: o.base - first.cleared[i].base })).filter((o) => o.txn > 0);
+    unused -= first.used.reduce((s, u) => s + u.value, 0);
+  }
+  const valued = (list: Target[]) => list.reduce((s, o) => s + toBase(o.txn, o.currency, rate(o.currency)), 0);
+  const due = valued(open) - unused;
+  if (tenderSources.length === 0) return { due, paid: 0, remaining: due, tip: 0, discount };
+
+  // 2. The tenders against what is still open, as `takePayment` allocates them.
+  const second = allocateSettlement(tenderSources, open, rates);
+  const applied = second.used.reduce((s, u) => s + u.value, 0);
+  const over = paid - applied;
+  const left = open.map((o, i) => ({ currency: o.currency, txn: o.txn - second.cleared[i].txn, base: 0 })).filter((o) => o.txn > 0);
+  return { due, paid, remaining: valued(left) - unused - over, tip: over, discount };
 }

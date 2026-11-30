@@ -15,13 +15,14 @@ import {
   rateFor,
   receiveDeposit,
   searchGuests,
+  stayGross,
   suggestRoom,
   channelId as channelIdOf,
   type PayMethod,
   type PaymentModel,
 } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useAction, useCtx, useQuery, useT } from '@/lib/app';
 import { resolveImportDraft } from '@/lib/cloud';
@@ -107,7 +108,8 @@ export default function NewBooking() {
   const repeatStays = useQuery((c) => (repeat ? guestStayCount(c, repeat.id) : 0), [repeat]);
   const overlaps = useQuery((c) => (roomId && nights > 0 ? findOverlaps(c, roomId, checkIn, checkOut) : []), [roomId, checkIn, checkOut, nights]);
   const rateMinor = amountOf(rate, currency) ?? 0;
-  const total = useMemo(() => rateMinor * Math.max(nights, 0), [rateMinor, nights]);
+  // Service charge and tax are added the way check-in will post them.
+  const total = useQuery((c) => stayGross(c, rateMinor, nights), [rateMinor, nights]);
 
   const pickGuest = (g: GuestRow) => {
     setGuest(g);

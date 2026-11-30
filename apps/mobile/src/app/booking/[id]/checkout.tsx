@@ -7,13 +7,13 @@ import {
   addDiscount,
   checkOut,
   clearCheckoutDraft,
-  dueInBase,
   fromBase,
   getFolio,
   getRate,
   getRateInfo,
   issueReceipt,
   loadCheckoutDraft,
+  previewCheckout,
   rateToDecimal,
   saveCheckoutDraft,
   takePayment,
@@ -25,7 +25,7 @@ import { View } from 'react-native';
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
-import { FOREIGN, type TenderDraft, Tenders, TipCard, emptyTender, paidOf, realTenders, tenderValue } from '@/ui/Tenders';
+import { FOREIGN, type TenderDraft, Tenders, TipCard, emptyTender, realTenders } from '@/ui/Tenders';
 import { colors } from '@/ui/theme';
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
@@ -77,11 +77,13 @@ export default function CheckoutScreen() {
     return out;
   }, [rates]);
   const discountMinor = amountOf(discount || '0', b.currency) ?? 0;
-  const due = dueInBase(folio, ratesE6) - tenderValue(discountMinor, b.currency, ratesE6);
-  const paid = paidOf(tenders, ratesE6);
-  const remaining = due - paid;
+  const typedRates = Object.fromEntries(FOREIGN.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]]));
+  // The core works out what "Confirm" will post (discount with its service charge and tax, deposits
+  // first, then the tenders); the screen only shows it.
+  const preview = useQuery((c) => previewCheckout(c, id, { discountMinor, tenders: realTenders(tenders), rates: typedRates }), [id, discountMinor, JSON.stringify(tenders), JSON.stringify(typedRates)]);
+  const { due, paid, remaining } = preview;
   // Paid above what is due: a tip, the owner's income (not a credit, no change handed back).
-  const tipOver = paid > 0 ? Math.max(0, paid - Math.max(due, 0)) : 0;
+  const tipOver = preview.tip;
   const missingRate = [...folio.balances.map((x) => x.currency), ...tenders.filter((x) => x.amount).map((x) => x.currency)].find((c) => c !== BASE_CURRENCY && !ratesE6[c]);
 
   const submit = async () => {
@@ -95,7 +97,7 @@ export default function CheckoutScreen() {
           takePayment(ctx, {
             bookingId: id,
             tenders: real,
-            rates: Object.fromEntries(FOREIGN.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]])),
+            rates: typedRates,
             overpaidAsTip: true,
             tip: tipMinor > 0 ? { amountMinor: tipMinor, currency: tipCurrency, method: 'cash' } : undefined,
           });

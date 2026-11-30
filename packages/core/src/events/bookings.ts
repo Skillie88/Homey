@@ -434,6 +434,11 @@ function postNights(ctx: Ctx, b: BookingRow): void {
   });
 }
 
+/** What the nights of a stay will cost the guest, service charge and tax added when on: what check-in posts. */
+export function stayGross(ctx: Ctx, rateMinor: number, nights: number): number {
+  return priceCharge(loadPricing(ctx), rateMinor, 'rooms').gross * Math.max(nights, 0);
+}
+
 /** Reverse every live entry that belongs to a folio line and mark the line void. */
 export function voidLineEntries(ctx: Ctx, lineId: string, reason: string): void {
   if (!reason.trim()) throw new DomainError('reason_required');
