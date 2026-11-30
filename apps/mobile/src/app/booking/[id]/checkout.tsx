@@ -10,7 +10,6 @@ import {
   fromBaseCovering,
   getFolio,
   getRate,
-  getRateInfo,
   issueReceipt,
   loadCheckoutDraft,
   previewCheckout,
@@ -25,6 +24,7 @@ import { View } from 'react-native';
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
+import { RateFields } from '@/ui/RateFields';
 import { FOREIGN, type TenderDraft, Tenders, TipCard, emptyTender, realTenders } from '@/ui/Tenders';
 import { colors } from '@/ui/theme';
 
@@ -60,12 +60,6 @@ export default function CheckoutScreen() {
     return () => clearTimeout(timer);
   }, [ctx, id, tenders, rates, tip, tipCurrency, discount, discountReason, receiptLanguage]);
 
-  // Rates are typed in by the owner, not fetched: warn when the saved one is from an earlier day
-  // and the owner has not changed it on this screen.
-  const stale = useQuery((c) =>
-    FOREIGN.map((cur) => ({ cur, info: getRateInfo(c, cur) })).filter((x) => x.info && x.info.rateDate < c.today() && String(rateToDecimal(x.info.rateE6)) === (rates[x.cur] ?? '')),
-    [rates],
-  );
   const usesForeign = (cur: string) => folio.balances.some((x) => x.currency === cur) || tenders.some((x) => x.currency === cur && x.amount);
 
   const ratesE6 = useMemo(() => {
@@ -146,17 +140,7 @@ export default function CheckoutScreen() {
       </Card>
 
       <Section title={t('booking.rates_today')}>
-        <Row>
-          {FOREIGN.map((c) => (
-            <Field key={c} testID={`rate-${c}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
-          ))}
-        </Row>
-        {missingRate ? <Banner tone="danger" text={t('errors.missing_rate', { currency: missingRate })} /> : null}
-        {stale
-          .filter((x) => usesForeign(x.cur))
-          .map((x) => (
-            <Banner key={x.cur} text={t('booking.rate_stale', { currency: x.cur, date: x.info?.rateDate ?? '' })} />
-          ))}
+        <RateFields currencies={FOREIGN} used={FOREIGN.filter(usesForeign)} rates={rates} onChange={setRates} missing={missingRate} />
       </Section>
 
       <Section title={t('booking.paying_with')}>

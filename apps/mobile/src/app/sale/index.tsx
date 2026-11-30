@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, Pressable, View } from 'react-native';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
-import { Banner, Btn, Card, Divider, Field, Info, Line, Row, Screen, Section, Txt, money } from '@/ui';
+import { Banner, Btn, Card, Divider, Info, Line, Row, Screen, Section, Txt, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
 import { ProductMenu } from '@/ui/ProductMenu';
+import { RateFields } from '@/ui/RateFields';
 import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, emptyTender, missingRateOf, realTenders } from '@/ui/Tenders';
 import { colors, icon, space } from '@/ui/theme';
 
@@ -124,9 +125,7 @@ export default function SaleScreen() {
         </Card>
         <Section title={t('booking.sale_received')}>
           <Tenders tenders={tenders} onChange={setTenders} ratesE6={ratesE6} remaining={short} />
-          {foreignUsed.map((c) => (
-            <Field key={c} testID={`rate-${c}`} label={t('common.rate_for', { currency: c })} keyboardType="decimal-pad" value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
-          ))}
+          <RateFields currencies={foreignUsed} rates={rates} onChange={setRates} missing={missingRate} />
         </Section>
         <TipCard tip={tip} />
       </Screen>
