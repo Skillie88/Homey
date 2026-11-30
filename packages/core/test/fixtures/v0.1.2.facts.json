@@ -1,0 +1,4472 @@
+{
+ "sales": {
+  "2026-11-27": [
+   {
+    "id": "423009d3-d03a-42e9-8ed9-90d64825e0d8",
+    "date": "2026-11-27",
+    "time": "11:39",
+    "createdAt": "2026-11-27T06:09:00.000Z",
+    "lines": [
+     {
+      "id": "267beb11-56ec-487c-90fc-278b28bc0193",
+      "extraItemId": "3e2ec900-7636-4c48-ad38-1f9719edbbc1",
+      "key": null,
+      "name": "Cola",
+      "icon": "soft_drink",
+      "qtyMilli": 3000,
+      "unitPriceMinor": 25000,
+      "amountMinor": 75000,
+      "scMinor": 7500,
+      "taxMinor": 14850,
+      "grossMinor": 97350,
+      "currency": "LKR"
+     },
+     {
+      "id": "a5e4da60-fde6-4182-aad4-dda5801c61ad",
+      "extraItemId": "179f71b1-4f3a-4a9f-af38-16ebed5a49a4",
+      "key": null,
+      "name": "Ginger beer",
+      "icon": "soft_drink",
+      "qtyMilli": 2000,
+      "unitPriceMinor": 32000,
+      "amountMinor": 64000,
+      "scMinor": 6400,
+      "taxMinor": 12672,
+      "grossMinor": 83072,
+      "currency": "LKR"
+     },
+     {
+      "id": "0dba43c9-f6a4-4e8e-a703-5a294ef22a55",
+      "extraItemId": "a9cfd906-0226-5f37-bb7a-fb67a6687955",
+      "key": "water",
+      "name": "Water bottle",
+      "icon": "water",
+      "qtyMilli": 1000,
+      "unitPriceMinor": 15000,
+      "amountMinor": 15000,
+      "scMinor": 1500,
+      "taxMinor": 2970,
+      "grossMinor": 19470,
+      "currency": "LKR"
+     }
+    ],
+    "payments": [
+     {
+      "id": "930f56f4-344c-4744-92c2-513d5d8c2ba1",
+      "method": "cash",
+      "amountMinor": 230892,
+      "currency": "LKR",
+      "rateE6": 1000000,
+      "baseMinor": 230892
+     }
+    ],
+    "totalBase": 199892,
+    "paidBase": 230892,
+    "tip": 31000,
+    "live": true,
+    "locked": false
+   },
+   {
+    "id": "e973d1b5-e294-4a9b-b89e-7da3761c4575",
+    "date": "2026-11-27",
+    "time": "11:42",
+    "createdAt": "2026-11-27T06:12:00.000Z",
+    "lines": [
+     {
+      "id": "4a819ae4-8be2-46a9-a4ff-6dcd03776730",
+      "extraItemId": "3e2ec900-7636-4c48-ad38-1f9719edbbc1",
+      "key": null,
+      "name": "Cola",
+      "icon": "soft_drink",
+      "qtyMilli": 1000,
+      "unitPriceMinor": 25000,
+      "amountMinor": 25000,
+      "scMinor": 2500,
+      "taxMinor": 4950,
+      "grossMinor": 32450,
+      "currency": "LKR"
+     },
+     {
+      "id": "452def22-fa41-4659-b31f-142e0aca9c9e",
+      "extraItemId": "b3a7a156-20c5-50b3-8962-20c09d9bec16",
+      "key": "beer",
+      "name": "Beer",
+      "icon": "beer",
+      "qtyMilli": 2000,
+      "unitPriceMinor": 90000,
+      "amountMinor": 180000,
+      "scMinor": 18000,
+      "taxMinor": 35640,
+      "grossMinor": 233640,
+      "currency": "LKR"
+     }
+    ],
+    "payments": [
+     {
+      "id": "57854000-9d72-4a6c-b7f9-a9b7cdc6a79b",
+      "method": "card",
+      "amountMinor": 266090,
+      "currency": "LKR",
+      "rateE6": 1000000,
+      "baseMinor": 266090
+     }
+    ],
+    "totalBase": 266090,
+    "paidBase": 266090,
+    "tip": 0,
+    "live": true,
+    "locked": false
+   }
+  ],
+  "2026-11-28": [
+   {
+    "id": "cac81668-aab4-4de9-8280-d7fd03035612",
+    "date": "2026-11-28",
+    "time": "08:45",
+    "createdAt": "2026-11-28T03:15:00.000Z",
+    "lines": [
+     {
+      "id": "2a60001b-e691-434d-a093-fdde864f2965",
+      "extraItemId": "3e2ec900-7636-4c48-ad38-1f9719edbbc1",
+      "key": null,
+      "name": "Cola",
+      "icon": "soft_drink",
+      "qtyMilli": 4000,
+      "unitPriceMinor": 25000,
+      "amountMinor": 100000,
+      "scMinor": 10000,
+      "taxMinor": 19800,
+      "grossMinor": 129800,
+      "currency": "LKR"
+     },
+     {
+      "id": "542488ee-1c2f-4b3a-b87e-b54ecc82e9ab",
+      "extraItemId": "179f71b1-4f3a-4a9f-af38-16ebed5a49a4",
+      "key": null,
+      "name": "Ginger beer",
+      "icon": "soft_drink",
+      "qtyMilli": 3000,
+      "unitPriceMinor": 32000,
+      "amountMinor": 96000,
+      "scMinor": 9600,
+      "taxMinor": 19008,
+      "grossMinor": 124608,
+      "currency": "LKR"
+     },
+     {
+      "id": "ed1e7a22-34e9-4321-903c-ea5a8905c2f5",
+      "extraItemId": "b3a7a156-20c5-50b3-8962-20c09d9bec16",
+      "key": "beer",
+      "name": "Beer",
+      "icon": "beer",
+      "qtyMilli": 1000,
+      "unitPriceMinor": 90000,
+      "amountMinor": 90000,
+      "scMinor": 9000,
+      "taxMinor": 17820,
+      "grossMinor": 116820,
+      "currency": "LKR"
+     }
+    ],
+    "payments": [
+     {
+      "id": "9f74fd30-e863-42e1-adb3-33bec2f41134",
+      "method": "cash",
+      "amountMinor": 1300,
+      "currency": "USD",
+      "rateE6": 300000000,
+      "baseMinor": 390000
+     }
+    ],
+    "totalBase": 371228,
+    "paidBase": 390000,
+    "tip": 18772,
+    "live": true,
+    "locked": false
+   },
+   {
+    "id": "fc9fde48-a1b4-4650-82fb-67ac7f7894d0",
+    "date": "2026-11-28",
+    "time": "08:46",
+    "createdAt": "2026-11-28T03:16:00.000Z",
+    "lines": [
+     {
+      "id": "8fd5064d-70ca-4734-94ce-2acafa4b3805",
+      "extraItemId": "3e2ec900-7636-4c48-ad38-1f9719edbbc1",
+      "key": null,
+      "name": "Cola",
+      "icon": "soft_drink",
+      "qtyMilli": 1000,
+      "unitPriceMinor": 25000,
+      "amountMinor": 25000,
+      "scMinor": 2500,
+      "taxMinor": 4950,
+      "grossMinor": 32450,
+      "currency": "LKR"
+     },
+     {
+      "id": "b7f21175-621a-42b6-a121-e6f06b714f72",
+      "extraItemId": "179f71b1-4f3a-4a9f-af38-16ebed5a49a4",
+      "key": null,
+      "name": "Ginger beer",
+      "icon": "soft_drink",
+      "qtyMilli": 1000,
+      "unitPriceMinor": 32000,
+      "amountMinor": 32000,
+      "scMinor": 3200,
+      "taxMinor": 6336,
+      "grossMinor": 41536,
+      "currency": "LKR"
+     }
+    ],
+    "payments": [
+     {
+      "id": "1ac16ee0-b0a1-44bb-be95-4b6895a3937d",
+      "method": "cash",
+      "amountMinor": 247,
+      "currency": "USD",
+      "rateE6": 300000000,
+      "baseMinor": 74100
+     }
+    ],
+    "totalBase": 73986,
+    "paidBase": 74100,
+    "tip": 114,
+    "live": true,
+    "locked": false
+   }
+  ]
+ },
+ "taxSummary": {
+  "2026-10": {
+   "from": "2026-10-01",
+   "to": "2026-10-31",
+   "show": true,
+   "charged": 0,
+   "onPurchases": 0,
+   "toPay": 0
+  },
+  "2026-11": {
+   "from": "2026-11-01",
+   "to": "2026-11-30",
+   "show": true,
+   "charged": 2026926,
+   "onPurchases": 18000,
+   "toPay": 2008926
+  }
+ },
+ "taxesOwed": 2008926,
+ "utilityContracts": {
+  "electricity": {
+   "fixedMinor": 250000,
+   "unitMinor": 6500
+  },
+  "water": {
+   "fixedMinor": 80000,
+   "unitMinor": 12000
+  }
+ },
+ "utilityShares": {
+  "2026-10": {
+   "04d5f761-1d53-43fd-a818-a282954a8095": {
+    "electricity": 25000,
+    "water": 8000
+   },
+   "2100cc82-92c2-44ac-84cb-a91d9ba34c1e": {
+    "electricity": 25000,
+    "water": 8000
+   },
+   "2b1fd6e4-7ce7-44fa-8a9f-6c31973367a4": {
+    "electricity": 16667,
+    "water": 5333
+   },
+   "33bbcebb-5670-4073-8fe8-5ef2aa1471d6": {
+    "electricity": 16666,
+    "water": 5334
+   },
+   "60b9b20f-ff78-4811-b116-a97f99c5e04e": {
+    "electricity": 16667,
+    "water": 5333
+   },
+   "7f9c3e7e-f9b1-4990-b150-a8058e63dfc5": {
+    "electricity": 8333,
+    "water": 2667
+   },
+   "aab64821-8060-466c-8be3-572cfbb03a83": {
+    "electricity": 16667,
+    "water": 5333
+   },
+   "bc20a504-d132-414a-ad41-2df14c5a1cc1": {
+    "electricity": 25000,
+    "water": 8000
+   },
+   "d7ce729c-64e7-4651-8304-97b4908b6a8e": {
+    "electricity": 33333,
+    "water": 10667
+   },
+   "e569b1d2-3f05-4ec4-b149-577a2f25a5ab": {
+    "electricity": 33334,
+    "water": 10666
+   },
+   "f4ef676d-42ca-469d-a810-8ccc7150ca48": {
+    "electricity": 16666,
+    "water": 5334
+   },
+   "fe96fd79-5ee5-47e2-ba29-ba0a936db8db": {
+    "electricity": 16667,
+    "water": 5333
+   }
+  },
+  "2026-11": {
+   "02f583ca-bb56-453b-93b0-4f5c31ee4c65": {
+    "electricity": 45323,
+    "water": 4548
+   },
+   "13dbe43d-34db-4533-a726-de8552a83737": {
+    "electricity": 30216,
+    "water": 3031
+   },
+   "18b19a38-165a-4147-b87c-1114b8d91d74": {
+    "electricity": 45323,
+    "water": 4548
+   },
+   "21b0e0f4-162b-40ab-8946-868cb3850b97": {
+    "electricity": 30216,
+    "water": 3032
+   },
+   "25dc5e77-9202-4ac2-9cd6-05296eba248f": {
+    "electricity": 15108,
+    "water": 1516
+   },
+   "33bbcebb-5670-4073-8fe8-5ef2aa1471d6": {
+    "electricity": 15108,
+    "water": 1515
+   },
+   "36075f41-ddf0-4ae0-9647-7a991d4ce98f": {
+    "electricity": 60431,
+    "water": 6064
+   },
+   "446b73a1-3e41-4109-97b1-66ee106a3466": {
+    "electricity": 45323,
+    "water": 4548
+   },
+   "44b9a036-4cd7-46b8-88d0-1e062a5251f7": {
+    "electricity": 259396,
+    "water": 53327
+   },
+   "47d4a139-e445-4c04-9fc9-71b132c8e334": {
+    "electricity": 60432,
+    "water": 6063
+   },
+   "481fd62b-29b4-41fb-be84-488a15023ddb": {
+    "electricity": 15107,
+    "water": 1516
+   },
+   "5090a040-ac9d-469f-9120-2ea240f7015f": {
+    "electricity": 145244,
+    "water": 7579
+   },
+   "57fe6bda-c8d9-436f-9115-0df815dcd495": {
+    "electricity": 60432,
+    "water": 6064
+   },
+   "5a69bde9-9d3f-4f25-aed1-28a3fe5e53e5": {
+    "electricity": 142598,
+    "water": 19951
+   },
+   "5c6f164a-2cc3-4bfc-a401-42f2b901871d": {
+    "electricity": 45323,
+    "water": 4547
+   },
+   "6172e059-dd9e-41ed-bc4f-20a3ec913532": {
+    "electricity": 45323,
+    "water": 4548
+   },
+   "69dc2fad-91a8-46e5-b170-6184dad8a140": {
+    "electricity": 30216,
+    "water": 3032
+   },
+   "6dffe693-e504-416c-8c74-54ab33565b0c": {
+    "electricity": 30216,
+    "water": 3031
+   },
+   "79cdb7bc-77a7-4b4e-b8bd-f0300a406028": {
+    "electricity": 30215,
+    "water": 3032
+   },
+   "a108c687-8262-4cec-ae7a-b01edaa7fe1d": {
+    "electricity": 60431,
+    "water": 6064
+   },
+   "a7af6313-77e7-4358-ab10-2f2dfbfa9bcb": {
+    "electricity": 15108,
+    "water": 1516
+   },
+   "bc20a504-d132-414a-ad41-2df14c5a1cc1": {
+    "electricity": 15108,
+    "water": 1515
+   },
+   "ca44620a-ddff-4fba-84bd-07b245712eac": {
+    "electricity": 15108,
+    "water": 1516
+   },
+   "cc73495f-0469-4ebe-8f16-3c6b3c73780f": {
+    "electricity": 45323,
+    "water": 4548
+   },
+   "e0840ea2-2769-4f83-8da5-92df861b1abe": {
+    "electricity": 30216,
+    "water": 3032
+   },
+   "eb4754a3-87ec-4a52-8856-45f92e960685": {
+    "electricity": 60431,
+    "water": 6063
+   },
+   "ec74daba-5e96-44a5-8790-bf153be44d1a": {
+    "electricity": 60431,
+    "water": 6064
+   },
+   "ee19b6d0-32fb-4e97-a2ef-6e7538f3eb06": {
+    "electricity": 15108,
+    "water": 1515
+   },
+   "f3a27138-7745-4f0a-b88e-11219b96636e": {
+    "electricity": 30216,
+    "water": 3032
+   },
+   "f47a5519-e188-40f2-9bb1-efd6366005ed": {
+    "electricity": 45323,
+    "water": 4548
+   },
+   "f8edd8fc-4855-4e71-9ae5-e1f3f0072bb6": {
+    "electricity": 30216,
+    "water": 3032
+   },
+   "faca6df7-24ce-476f-8ded-5e81c93aba08": {
+    "electricity": 60431,
+    "water": 6063
+   }
+  }
+ },
+ "version": "v0.1.2",
+ "today": "2026-11-28",
+ "columns": {
+  "accounts": [
+   "id",
+   "property_id",
+   "code",
+   "key",
+   "name",
+   "type",
+   "currency",
+   "cost_behavior",
+   "channel_id",
+   "is_money",
+   "archived",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "audit_log": [
+   "id",
+   "property_id",
+   "at",
+   "user_id",
+   "device_id",
+   "action",
+   "entity",
+   "entity_id",
+   "detail_json"
+  ],
+  "bookings": [
+   "id",
+   "property_id",
+   "guest_id",
+   "room_id",
+   "channel_id",
+   "booking_ref",
+   "check_in",
+   "check_out",
+   "rate_minor",
+   "currency",
+   "fx_rate_e6",
+   "adults",
+   "children",
+   "commission_bps",
+   "commission_minor",
+   "payment_model",
+   "expected_payout_date",
+   "status",
+   "stay_rev",
+   "notes",
+   "created_at",
+   "elec_used_milli",
+   "water_used_milli",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "cash_counts": [
+   "id",
+   "property_id",
+   "account_id",
+   "count_date",
+   "expected_minor",
+   "counted_minor",
+   "entry_id",
+   "user_id",
+   "created_at"
+  ],
+  "channels": [
+   "id",
+   "property_id",
+   "key",
+   "name",
+   "kind",
+   "default_commission_bps",
+   "default_payment_model",
+   "payout_delay_days",
+   "ical_url",
+   "sort",
+   "archived",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "devices": [
+   "id",
+   "property_id",
+   "name",
+   "series",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "expenses": [
+   "id",
+   "property_id",
+   "expense_date",
+   "account_id",
+   "amount_minor",
+   "currency",
+   "fx_rate_e6",
+   "supplier_id",
+   "memo",
+   "photo_uri",
+   "status",
+   "recurring_id",
+   "period",
+   "entry_id",
+   "created_at",
+   "tax_minor",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "extra_items": [
+   "id",
+   "property_id",
+   "key",
+   "name",
+   "icon",
+   "price_minor",
+   "currency",
+   "revenue_account_id",
+   "kind",
+   "ride_mode",
+   "ride_commission_minor",
+   "inventory_item_id",
+   "stock_qty_milli",
+   "cogs_account_id",
+   "est_cost_minor",
+   "sort",
+   "archived",
+   "parent_id",
+   "is_group",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "folio_lines": [
+   "id",
+   "property_id",
+   "booking_id",
+   "kind",
+   "service_date",
+   "extra_item_id",
+   "description",
+   "qty_milli",
+   "unit_price_minor",
+   "amount_minor",
+   "sc_minor",
+   "tax_minor",
+   "gross_minor",
+   "currency",
+   "entry_id",
+   "user_id",
+   "created_at"
+  ],
+  "fx_rates": [
+   "id",
+   "property_id",
+   "rate_date",
+   "currency",
+   "rate_e6",
+   "source",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "guests": [
+   "id",
+   "property_id",
+   "name",
+   "country",
+   "phone",
+   "email",
+   "notes",
+   "language",
+   "passport_enc",
+   "passport_photo_uri",
+   "consent_at",
+   "sensitive_purge_after",
+   "archived",
+   "created_at",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "ical_blocks": [
+   "id",
+   "property_id",
+   "channel_id",
+   "room_id",
+   "uid",
+   "start_date",
+   "end_date",
+   "summary",
+   "matched_booking_id",
+   "archived",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "ical_feeds": [
+   "id",
+   "property_id",
+   "channel_id",
+   "room_id",
+   "url",
+   "last_fetched_at",
+   "last_error",
+   "archived",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "inventory_items": [
+   "id",
+   "property_id",
+   "name",
+   "unit",
+   "low_stock_milli",
+   "archived",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "journal_entries": [
+   "id",
+   "property_id",
+   "entry_date",
+   "created_at",
+   "event_type",
+   "memo",
+   "source_table",
+   "source_id",
+   "reverses_entry_id",
+   "user_id",
+   "device_id"
+  ],
+  "journal_lines": [
+   "id",
+   "property_id",
+   "entry_id",
+   "entry_date",
+   "line_no",
+   "account_id",
+   "base_minor",
+   "currency",
+   "txn_minor",
+   "fx_rate_e6",
+   "booking_id",
+   "channel_id",
+   "extra_item_id",
+   "supplier_id",
+   "tax_id",
+   "cash_category",
+   "cash_ref_account_id"
+  ],
+  "meta": [
+   "key",
+   "value"
+  ],
+  "payments": [
+   "id",
+   "property_id",
+   "booking_id",
+   "kind",
+   "pay_date",
+   "method",
+   "account_id",
+   "amount_minor",
+   "currency",
+   "fx_rate_e6",
+   "base_minor",
+   "entry_id",
+   "ref_table",
+   "ref_id",
+   "user_id",
+   "created_at"
+  ],
+  "property": [
+   "id",
+   "property_id",
+   "name",
+   "base_currency",
+   "tz_offset_min",
+   "default_language",
+   "receipt_footer",
+   "service_charge_bps",
+   "locked_through",
+   "passport_retention_days",
+   "created_at",
+   "input_tax",
+   "elec_fixed_minor",
+   "elec_unit_minor",
+   "water_fixed_minor",
+   "water_unit_minor",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "receipts": [
+   "id",
+   "property_id",
+   "series",
+   "number",
+   "kind",
+   "booking_id",
+   "original_receipt_id",
+   "language",
+   "issued_at",
+   "payload_json",
+   "sha256",
+   "user_id"
+  ],
+  "recurring_expenses": [
+   "id",
+   "property_id",
+   "name",
+   "account_id",
+   "amount_minor",
+   "currency",
+   "day_of_month",
+   "active",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "rooms": [
+   "id",
+   "property_id",
+   "name",
+   "base_rate_minor",
+   "currency",
+   "capacity",
+   "sort",
+   "archived",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "seasonal_rates": [
+   "id",
+   "property_id",
+   "room_id",
+   "name",
+   "start_date",
+   "end_date",
+   "rate_minor",
+   "currency",
+   "archived",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "sequences": [
+   "name",
+   "next_value"
+  ],
+  "stock_movements": [
+   "id",
+   "property_id",
+   "item_id",
+   "move_date",
+   "qty_milli",
+   "value_minor",
+   "reason",
+   "entry_id",
+   "ref_table",
+   "ref_id",
+   "created_at"
+  ],
+  "suppliers": [
+   "id",
+   "property_id",
+   "name",
+   "phone",
+   "archived",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "sync_outbox": [
+   "seq",
+   "table_name",
+   "row_id"
+  ],
+  "taxes": [
+   "id",
+   "property_id",
+   "name",
+   "rate_bps",
+   "applies_to",
+   "inclusive",
+   "on_service_charge",
+   "enabled",
+   "sort",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "users": [
+   "id",
+   "property_id",
+   "name",
+   "role",
+   "pin_hash",
+   "active",
+   "updated_at",
+   "updated_by_device"
+  ],
+  "voids": [
+   "id",
+   "property_id",
+   "target_table",
+   "target_id",
+   "reason",
+   "reversal_entry_id",
+   "user_id",
+   "created_at"
+  ]
+ },
+ "rowCounts": {
+  "accounts": 50,
+  "audit_log": 542,
+  "bookings": 55,
+  "cash_counts": 1,
+  "channels": 7,
+  "devices": 1,
+  "expenses": 21,
+  "extra_items": 14,
+  "folio_lines": 316,
+  "fx_rates": 3,
+  "guests": 40,
+  "ical_blocks": 1,
+  "ical_feeds": 1,
+  "inventory_items": 4,
+  "journal_entries": 455,
+  "journal_lines": 1064,
+  "meta": 13,
+  "payments": 81,
+  "property": 1,
+  "receipts": 38,
+  "recurring_expenses": 3,
+  "rooms": 5,
+  "seasonal_rates": 1,
+  "sequences": 1,
+  "stock_movements": 26,
+  "suppliers": 1,
+  "sync_outbox": 9,
+  "taxes": 1,
+  "users": 3,
+  "voids": 8
+ },
+ "rowHashes": {
+  "accounts": "076f3c388c1b06d94cca2be1c185d370de8609382d69d49e9f19c1ff7f46723b",
+  "audit_log": "d881ac79f76b71630049e5d53268c4b8b62008864fba69abc0264319f95907e8",
+  "bookings": "0ad81ada77e49ebd96e68a5450115d1f3a071626b7a3b260bfedb542c9625828",
+  "cash_counts": "778212d2ee26604b2c023c2266a51359f873b2cc26af63f535fa40a965618fb4",
+  "channels": "a13d6cf84b945a215eca0e771a407b3acdc23fceb4ec614015985ffc8d65f9f2",
+  "devices": "9c1afa16f2522046dab606200bfb5714ffae9212b63308e56a60d6d62a505197",
+  "expenses": "792a945490766b33cf8d7a43c07f033956bd46edae340c9d3f82222362203e00",
+  "extra_items": "5f230d5ac41ef5ddd509247e6a2a6b92ef73cad61f949429aab7c32206c9401c",
+  "folio_lines": "36c5bd1ffba1d37df8f5651cc21aca893b486c5bcc424bc2bc620ac334a8de30",
+  "fx_rates": "206993b90605c4bf9420a744dfdb6d66370ddff77678d604276ad1a06db9e13a",
+  "guests": "7229844747e685c79ce0633bc6fabe4bea5cac003bda64ce7a557b3bbd49d20a",
+  "ical_blocks": "7b62652d59e0db0ca176d19485121d9088d04ac1760f22085af118d9c710de4a",
+  "ical_feeds": "d9749dc6863a6ccf3fbab27b59623fb68bcef1d6981bdb8f8e8d1599d3a9bb38",
+  "inventory_items": "ee0cd12072cc464a86d6adeaccde85b4a95036bf2b49b013cf3eff72b124360d",
+  "journal_entries": "644a857895d64787c1129052ae34cbc7a4d1d18174ecef36b59aeed1691b21f1",
+  "journal_lines": "f9dbdd9aedf16d2f26dd92fe54b73b42dafdeb0f6eadf12493f77395ba0c4c1d",
+  "meta": "18ac46fa87d748420a7af6df787933462e9dcad303f06022721ffe08d1c8cd8d",
+  "payments": "2bf930c3b5c76d7cd79ac0013066c9c0e1c6eadb78cf814f8b2c36d474689ee2",
+  "property": "f9efdc637946bc7b098adff1e3ef4d509937fab2ad60ec66c405afade05610a8",
+  "receipts": "1acd06b31c1cd31d232afa78ef12800b3a510ef24fb0933937b34524c4385321",
+  "recurring_expenses": "8f7c8e24a40765db96fb0b0797bc1b80e699d63eb0598f8031501a1f5dcf0291",
+  "rooms": "a276435dcb46f0051c53625045a552bda2c3f3d4938fb6ec15c99add45b9fc42",
+  "seasonal_rates": "7e8595db26f33138c87f2d782d02880e662da4bf8e3fcc183cee8a16b7c806ae",
+  "sequences": "cd0dd229e1876106ea1e5e461df310d579f5652985675b070ee649af53a34068",
+  "stock_movements": "dee8b9139cfa162e04865b107d22193b15dccf4883772e8036d47111015c4414",
+  "suppliers": "2a0c9fad00f395e618e03e625b2b5b4592a402a1a351d2a563c819050fd3ee3f",
+  "sync_outbox": "4f45b51beacf9fc600a056c4293502b5d3d6bcfef21524eddb323292eda585fd",
+  "taxes": "84d59bb92bde0863a96f7b7e118b0a5049f39eedb142c0e70ce86306934a3a1c",
+  "users": "1173c33a969f67664d603b3454803d0a8b70b3c9ae22012568791a3a086dc8cc",
+  "voids": "792f380a0d2fc5b1f47745ac9e0ded4b328baa4feed8dac064745200bd825e3f"
+ },
+ "property": {
+  "id": "05776836-1107-4594-8d07-1005adbad825",
+  "property_id": "05776836-1107-4594-8d07-1005adbad825",
+  "name": "Palm Rest",
+  "base_currency": "LKR",
+  "tz_offset_min": 330,
+  "default_language": "en",
+  "receipt_footer": "ස්තූතියි! Thank you!",
+  "service_charge_bps": 1000,
+  "locked_through": "2026-10-31",
+  "passport_retention_days": 90,
+  "created_at": "2026-10-19T05:00:00.000Z",
+  "input_tax": 1,
+  "elec_fixed_minor": 250000,
+  "elec_unit_minor": 6500,
+  "water_fixed_minor": 80000,
+  "water_unit_minor": 12000,
+  "updated_at": "2026-11-28T04:00:00.000Z",
+  "updated_by_device": "85d3ecc7-61c8-4688-b3f2-a1ce6b2af921"
+ },
+ "meta": [
+  {
+   "key": "calendar_offer_seen",
+   "value": "1"
+  },
+  {
+   "key": "checkout_draft:5090a040-ac9d-469f-9120-2ea240f7015f",
+   "value": "{\"tenders\":[{\"amount\":\"150\",\"currency\":\"USD\",\"method\":\"cash\"}],\"rates\":{\"USD\":\"300\"},\"tip\":\"1000\",\"tipCurrency\":\"LKR\",\"discount\":\"\",\"discountReason\":\"\",\"receiptLanguage\":\"en\"}"
+  },
+  {
+   "key": "device_id",
+   "value": "85d3ecc7-61c8-4688-b3f2-a1ce6b2af921"
+  },
+  {
+   "key": "last_backup_at",
+   "value": "2026-11-27T12:00:00.000Z"
+  },
+  {
+   "key": "last_sync_at",
+   "value": "2026-11-28T03:31:00.000Z"
+  },
+  {
+   "key": "notice_ack_at",
+   "value": "2026-10-19T05:00:00.000Z"
+  },
+  {
+   "key": "preferred_currency",
+   "value": "USD"
+  },
+  {
+   "key": "property_id",
+   "value": "05776836-1107-4594-8d07-1005adbad825"
+  },
+  {
+   "key": "schema_version",
+   "value": "4"
+  },
+  {
+   "key": "sync_cursor",
+   "value": "2735"
+  },
+  {
+   "key": "sync_enabled",
+   "value": "1"
+  },
+  {
+   "key": "ui_language",
+   "value": "si"
+  },
+  {
+   "key": "user_id",
+   "value": "53009e1f-143c-41f5-9dad-b89d8ff47bc9"
+  }
+ ],
+ "sequences": [
+  {
+   "name": "receipt:A",
+   "next_value": 39
+  }
+ ],
+ "ledger": {
+  "ok": true,
+  "total": 0,
+  "unbalancedEntries": [],
+  "lkrMismatches": 0
+ },
+ "trialBalance": {
+  "asOf": null,
+  "rows": [
+   {
+    "accountId": "56bebb0f-97e0-5d95-83f3-0224e0fc2323",
+    "code": 1000,
+    "key": "cash_lkr",
+    "name": null,
+    "type": "asset",
+    "balance": 34298122,
+    "debit": 34298122,
+    "credit": 0
+   },
+   {
+    "accountId": "ca84fa77-ddf2-5a0a-8d47-630158cd62ee",
+    "code": 1010,
+    "key": "cash_usd",
+    "name": null,
+    "type": "asset",
+    "balance": 29564100,
+    "debit": 29564100,
+    "credit": 0
+   },
+   {
+    "accountId": "4061704d-22ad-5231-b27e-d310bad43b82",
+    "code": 1020,
+    "key": "cash_eur",
+    "name": null,
+    "type": "asset",
+    "balance": 1650000,
+    "debit": 1650000,
+    "credit": 0
+   },
+   {
+    "accountId": "5d115aa9-02f1-5b5d-ab47-8fa3e5f317bd",
+    "code": 1100,
+    "key": "bank",
+    "name": null,
+    "type": "asset",
+    "balance": 3000550,
+    "debit": 3000550,
+    "credit": 0
+   },
+   {
+    "accountId": "114d8c60-89a8-590a-b4bd-f819c4e18889",
+    "code": 1150,
+    "key": "card_clearing",
+    "name": null,
+    "type": "asset",
+    "balance": 43356090,
+    "debit": 43356090,
+    "credit": 0
+   },
+   {
+    "accountId": "5ed46196-8a3f-5e81-8345-f3cccceb2c60",
+    "code": 1200,
+    "key": "guest_receivable",
+    "name": null,
+    "type": "asset",
+    "balance": 16594400,
+    "debit": 16594400,
+    "credit": 0
+   },
+   {
+    "accountId": "c03f5c97-5749-5e8f-a4b9-2dcbb58ab09b",
+    "code": 1300,
+    "key": "inventory",
+    "name": null,
+    "type": "asset",
+    "balance": 2619000,
+    "debit": 2619000,
+    "credit": 0
+   },
+   {
+    "accountId": "a997034e-b649-58f5-b704-5593158d2f5f",
+    "code": 1450,
+    "key": "tax_reclaim",
+    "name": null,
+    "type": "asset",
+    "balance": 18000,
+    "debit": 18000,
+    "credit": 0
+   },
+   {
+    "accountId": "39da6f6a-7162-5127-a1d4-f1537c7e0fd5",
+    "code": 2100,
+    "key": "tips_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -650000,
+    "debit": 0,
+    "credit": 650000
+   },
+   {
+    "accountId": "3629e070-342c-57a0-9b15-327161c8c847",
+    "code": 2110,
+    "key": "service_charge_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -1023700,
+    "debit": 0,
+    "credit": 1023700
+   },
+   {
+    "accountId": "b333f848-1906-51dd-a621-09d3bbcaa8bc",
+    "code": 2200,
+    "key": "taxes_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -2026926,
+    "debit": 0,
+    "credit": 2026926
+   },
+   {
+    "accountId": "a273051e-d12b-586f-9537-896a15bde645",
+    "code": 2400,
+    "key": "supplier_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -2295000,
+    "debit": 0,
+    "credit": 2295000
+   },
+   {
+    "accountId": "7fda7080-36c4-585d-9f18-ee421728e704",
+    "code": 2500,
+    "key": "commission_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -5606250,
+    "debit": 0,
+    "credit": 5606250
+   },
+   {
+    "accountId": "d4a98b08-2357-528c-b07a-d648ef749098",
+    "code": 3000,
+    "key": "owner_capital",
+    "name": null,
+    "type": "equity",
+    "balance": -15252000,
+    "debit": 0,
+    "credit": 15252000
+   },
+   {
+    "accountId": "0c0ac1d8-24c7-5317-bc93-420d77ee14c2",
+    "code": 3100,
+    "key": "owner_drawings",
+    "name": null,
+    "type": "equity",
+    "balance": 2000000,
+    "debit": 2000000,
+    "credit": 0
+   },
+   {
+    "accountId": "91b58c76-0cbf-53ad-acc7-1021453301f7",
+    "code": 4000,
+    "key": "rev_rooms",
+    "name": null,
+    "type": "revenue",
+    "balance": -112650000,
+    "debit": 0,
+    "credit": 112650000
+   },
+   {
+    "accountId": "17122450-a8fd-5e12-8013-a09deee49580",
+    "code": 4100,
+    "key": "rev_breakfast",
+    "name": null,
+    "type": "revenue",
+    "balance": -21600000,
+    "debit": 0,
+    "credit": 21600000
+   },
+   {
+    "accountId": "41fda5e4-19e3-5ee2-b545-35ba6e04d266",
+    "code": 4110,
+    "key": "rev_meals",
+    "name": null,
+    "type": "revenue",
+    "balance": -10137000,
+    "debit": 0,
+    "credit": 10137000
+   },
+   {
+    "accountId": "131a2694-b470-5fe0-871e-b5e570c4cb33",
+    "code": 4120,
+    "key": "rev_drinks",
+    "name": null,
+    "type": "revenue",
+    "balance": -6345000,
+    "debit": 0,
+    "credit": 6345000
+   },
+   {
+    "accountId": "df968b3e-89d1-50f0-9d6d-01fdb99b58e0",
+    "code": 4130,
+    "key": "rev_laundry",
+    "name": null,
+    "type": "revenue",
+    "balance": -1080000,
+    "debit": 0,
+    "credit": 1080000
+   },
+   {
+    "accountId": "b3760274-2ff5-5fbf-97cd-a38cd87c576d",
+    "code": 4200,
+    "key": "rev_fees",
+    "name": null,
+    "type": "revenue",
+    "balance": -100000,
+    "debit": 0,
+    "credit": 100000
+   },
+   {
+    "accountId": "38fcea70-b2b9-57f8-bc0d-2ce588b26479",
+    "code": 4300,
+    "key": "rev_tips",
+    "name": null,
+    "type": "revenue",
+    "balance": -69886,
+    "debit": 0,
+    "credit": 69886
+   },
+   {
+    "accountId": "cf5184e2-c0c3-5f74-bc83-72439b5b35be",
+    "code": 4900,
+    "key": "rev_discounts",
+    "name": null,
+    "type": "revenue",
+    "balance": 100000,
+    "debit": 100000,
+    "credit": 0
+   },
+   {
+    "accountId": "fea70d0a-14a7-5c72-b8f3-cf0b0dc0640f",
+    "code": 5000,
+    "key": "exp_commission",
+    "name": null,
+    "type": "expense",
+    "balance": 9247500,
+    "debit": 9247500,
+    "credit": 0
+   },
+   {
+    "accountId": "d81ccacf-9430-5211-807e-18675cf17601",
+    "code": 5100,
+    "key": "exp_cogs_food",
+    "name": null,
+    "type": "expense",
+    "balance": 5627000,
+    "debit": 5627000,
+    "credit": 0
+   },
+   {
+    "accountId": "a982c20b-a781-5d46-bdd8-ebf53c645393",
+    "code": 5190,
+    "key": "exp_shrinkage",
+    "name": null,
+    "type": "expense",
+    "balance": 210000,
+    "debit": 210000,
+    "credit": 0
+   },
+   {
+    "accountId": "2c596c9f-398d-50ad-895c-6048f5f1510d",
+    "code": 6000,
+    "key": "exp_wages",
+    "name": null,
+    "type": "expense",
+    "balance": 24000000,
+    "debit": 24000000,
+    "credit": 0
+   },
+   {
+    "accountId": "b9a6d534-926c-5955-b036-24c8d49e94fe",
+    "code": 6100,
+    "key": "exp_electricity",
+    "name": null,
+    "type": "expense",
+    "balance": 1635000,
+    "debit": 1635000,
+    "credit": 0
+   },
+   {
+    "accountId": "773aa6b1-def6-5baa-aa62-afcebcedc657",
+    "code": 6110,
+    "key": "exp_water",
+    "name": null,
+    "type": "expense",
+    "balance": 190000,
+    "debit": 190000,
+    "credit": 0
+   },
+   {
+    "accountId": "5e69d1f9-51b8-5ec1-a7db-15c8d3536e6c",
+    "code": 6120,
+    "key": "exp_gas",
+    "name": null,
+    "type": "expense",
+    "balance": 680000,
+    "debit": 680000,
+    "credit": 0
+   },
+   {
+    "accountId": "68757033-890f-5af9-b578-384dba98f3f0",
+    "code": 6130,
+    "key": "exp_internet",
+    "name": null,
+    "type": "expense",
+    "balance": 1200000,
+    "debit": 1200000,
+    "credit": 0
+   },
+   {
+    "accountId": "44484981-8bb9-5b0e-a8fd-dec17abbfb53",
+    "code": 6300,
+    "key": "exp_repairs",
+    "name": null,
+    "type": "expense",
+    "balance": 550000,
+    "debit": 550000,
+    "credit": 0
+   },
+   {
+    "accountId": "ce67735e-f7cd-5201-a53e-4f3dd5ea6110",
+    "code": 6400,
+    "key": "exp_bank_fees",
+    "name": null,
+    "type": "expense",
+    "balance": 35000,
+    "debit": 35000,
+    "credit": 0
+   },
+   {
+    "accountId": "0d2acc15-728a-5e06-98d7-9c2e20c1d972",
+    "code": 6500,
+    "key": "exp_marketing",
+    "name": null,
+    "type": "expense",
+    "balance": 750000,
+    "debit": 750000,
+    "credit": 0
+   },
+   {
+    "accountId": "832d6210-185b-4e4f-8289-d24dc37b8074",
+    "code": 6501,
+    "key": "custom:832d6210-185b-4e4f-8289-d24dc37b8074",
+    "name": "Pool cleaning",
+    "type": "expense",
+    "balance": 1500000,
+    "debit": 1500000,
+    "credit": 0
+   },
+   {
+    "accountId": "1d97d665-fa72-527c-83ac-c512fa09d421",
+    "code": 6900,
+    "key": "exp_fx",
+    "name": null,
+    "type": "expense",
+    "balance": 10000,
+    "debit": 10000,
+    "credit": 0
+   },
+   {
+    "accountId": "7daf290f-92cd-56f9-a793-dcf466af5d87",
+    "code": 6910,
+    "key": "exp_cash_short",
+    "name": null,
+    "type": "expense",
+    "balance": 1000,
+    "debit": 1000,
+    "credit": 0
+   }
+  ],
+  "totalDebit": 178835762,
+  "totalCredit": 178835762,
+  "difference": 0
+ },
+ "months": [
+  "2026-10",
+  "2026-11"
+ ],
+ "profitAndLoss": {
+  "2026-10": {
+   "from": "2026-10-01",
+   "to": "2026-10-31",
+   "revenue": [
+    {
+     "accountId": "91b58c76-0cbf-53ad-acc7-1021453301f7",
+     "code": 4000,
+     "key": "rev_rooms",
+     "name": null,
+     "behavior": null,
+     "amount": 31750000
+    },
+    {
+     "accountId": "17122450-a8fd-5e12-8013-a09deee49580",
+     "code": 4100,
+     "key": "rev_breakfast",
+     "name": null,
+     "behavior": null,
+     "amount": 7200000
+    },
+    {
+     "accountId": "41fda5e4-19e3-5ee2-b545-35ba6e04d266",
+     "code": 4110,
+     "key": "rev_meals",
+     "name": null,
+     "behavior": null,
+     "amount": 2400000
+    },
+    {
+     "accountId": "131a2694-b470-5fe0-871e-b5e570c4cb33",
+     "code": 4120,
+     "key": "rev_drinks",
+     "name": null,
+     "behavior": null,
+     "amount": 1320000
+    },
+    {
+     "accountId": "df968b3e-89d1-50f0-9d6d-01fdb99b58e0",
+     "code": 4130,
+     "key": "rev_laundry",
+     "name": null,
+     "behavior": null,
+     "amount": 120000
+    }
+   ],
+   "expenses": [
+    {
+     "accountId": "fea70d0a-14a7-5c72-b8f3-cf0b0dc0640f",
+     "code": 5000,
+     "key": "exp_commission",
+     "name": null,
+     "behavior": "variable",
+     "amount": 3022500
+    },
+    {
+     "accountId": "d81ccacf-9430-5211-807e-18675cf17601",
+     "code": 5100,
+     "key": "exp_cogs_food",
+     "name": null,
+     "behavior": "variable",
+     "amount": 1450000
+    },
+    {
+     "accountId": "2c596c9f-398d-50ad-895c-6048f5f1510d",
+     "code": 6000,
+     "key": "exp_wages",
+     "name": null,
+     "behavior": "fixed",
+     "amount": 12000000
+    },
+    {
+     "accountId": "5e69d1f9-51b8-5ec1-a7db-15c8d3536e6c",
+     "code": 6120,
+     "key": "exp_gas",
+     "name": null,
+     "behavior": "variable",
+     "amount": 340000
+    },
+    {
+     "accountId": "68757033-890f-5af9-b578-384dba98f3f0",
+     "code": 6130,
+     "key": "exp_internet",
+     "name": null,
+     "behavior": "fixed",
+     "amount": 600000
+    }
+   ],
+   "totalRevenue": 42790000,
+   "totalExpenses": 17412500,
+   "fixedCosts": 12600000,
+   "variableCosts": 4812500,
+   "otherCosts": 0,
+   "net": 25377500
+  },
+  "2026-11": {
+   "from": "2026-11-01",
+   "to": "2026-11-30",
+   "revenue": [
+    {
+     "accountId": "91b58c76-0cbf-53ad-acc7-1021453301f7",
+     "code": 4000,
+     "key": "rev_rooms",
+     "name": null,
+     "behavior": null,
+     "amount": 80900000
+    },
+    {
+     "accountId": "17122450-a8fd-5e12-8013-a09deee49580",
+     "code": 4100,
+     "key": "rev_breakfast",
+     "name": null,
+     "behavior": null,
+     "amount": 14400000
+    },
+    {
+     "accountId": "41fda5e4-19e3-5ee2-b545-35ba6e04d266",
+     "code": 4110,
+     "key": "rev_meals",
+     "name": null,
+     "behavior": null,
+     "amount": 7737000
+    },
+    {
+     "accountId": "131a2694-b470-5fe0-871e-b5e570c4cb33",
+     "code": 4120,
+     "key": "rev_drinks",
+     "name": null,
+     "behavior": null,
+     "amount": 5025000
+    },
+    {
+     "accountId": "df968b3e-89d1-50f0-9d6d-01fdb99b58e0",
+     "code": 4130,
+     "key": "rev_laundry",
+     "name": null,
+     "behavior": null,
+     "amount": 960000
+    },
+    {
+     "accountId": "b3760274-2ff5-5fbf-97cd-a38cd87c576d",
+     "code": 4200,
+     "key": "rev_fees",
+     "name": null,
+     "behavior": null,
+     "amount": 100000
+    },
+    {
+     "accountId": "38fcea70-b2b9-57f8-bc0d-2ce588b26479",
+     "code": 4300,
+     "key": "rev_tips",
+     "name": null,
+     "behavior": null,
+     "amount": 69886
+    },
+    {
+     "accountId": "cf5184e2-c0c3-5f74-bc83-72439b5b35be",
+     "code": 4900,
+     "key": "rev_discounts",
+     "name": null,
+     "behavior": null,
+     "amount": -100000
+    }
+   ],
+   "expenses": [
+    {
+     "accountId": "fea70d0a-14a7-5c72-b8f3-cf0b0dc0640f",
+     "code": 5000,
+     "key": "exp_commission",
+     "name": null,
+     "behavior": "variable",
+     "amount": 6225000
+    },
+    {
+     "accountId": "d81ccacf-9430-5211-807e-18675cf17601",
+     "code": 5100,
+     "key": "exp_cogs_food",
+     "name": null,
+     "behavior": "variable",
+     "amount": 4177000
+    },
+    {
+     "accountId": "a982c20b-a781-5d46-bdd8-ebf53c645393",
+     "code": 5190,
+     "key": "exp_shrinkage",
+     "name": null,
+     "behavior": "variable",
+     "amount": 210000
+    },
+    {
+     "accountId": "2c596c9f-398d-50ad-895c-6048f5f1510d",
+     "code": 6000,
+     "key": "exp_wages",
+     "name": null,
+     "behavior": "fixed",
+     "amount": 12000000
+    },
+    {
+     "accountId": "b9a6d534-926c-5955-b036-24c8d49e94fe",
+     "code": 6100,
+     "key": "exp_electricity",
+     "name": null,
+     "behavior": "variable",
+     "amount": 1635000
+    },
+    {
+     "accountId": "773aa6b1-def6-5baa-aa62-afcebcedc657",
+     "code": 6110,
+     "key": "exp_water",
+     "name": null,
+     "behavior": "variable",
+     "amount": 190000
+    },
+    {
+     "accountId": "5e69d1f9-51b8-5ec1-a7db-15c8d3536e6c",
+     "code": 6120,
+     "key": "exp_gas",
+     "name": null,
+     "behavior": "variable",
+     "amount": 340000
+    },
+    {
+     "accountId": "68757033-890f-5af9-b578-384dba98f3f0",
+     "code": 6130,
+     "key": "exp_internet",
+     "name": null,
+     "behavior": "fixed",
+     "amount": 600000
+    },
+    {
+     "accountId": "44484981-8bb9-5b0e-a8fd-dec17abbfb53",
+     "code": 6300,
+     "key": "exp_repairs",
+     "name": null,
+     "behavior": "fixed",
+     "amount": 550000
+    },
+    {
+     "accountId": "ce67735e-f7cd-5201-a53e-4f3dd5ea6110",
+     "code": 6400,
+     "key": "exp_bank_fees",
+     "name": null,
+     "behavior": "variable",
+     "amount": 35000
+    },
+    {
+     "accountId": "0d2acc15-728a-5e06-98d7-9c2e20c1d972",
+     "code": 6500,
+     "key": "exp_marketing",
+     "name": null,
+     "behavior": "fixed",
+     "amount": 750000
+    },
+    {
+     "accountId": "832d6210-185b-4e4f-8289-d24dc37b8074",
+     "code": 6501,
+     "key": "custom:832d6210-185b-4e4f-8289-d24dc37b8074",
+     "name": "Pool cleaning",
+     "behavior": "fixed",
+     "amount": 1500000
+    },
+    {
+     "accountId": "1d97d665-fa72-527c-83ac-c512fa09d421",
+     "code": 6900,
+     "key": "exp_fx",
+     "name": null,
+     "behavior": null,
+     "amount": 10000
+    },
+    {
+     "accountId": "7daf290f-92cd-56f9-a793-dcf466af5d87",
+     "code": 6910,
+     "key": "exp_cash_short",
+     "name": null,
+     "behavior": null,
+     "amount": 1000
+    }
+   ],
+   "totalRevenue": 109091886,
+   "totalExpenses": 28223000,
+   "fixedCosts": 15400000,
+   "variableCosts": 12812000,
+   "otherCosts": 11000,
+   "net": 80868886
+  }
+ },
+ "profitAndLossAll": {
+  "from": "2026-10-01",
+  "to": "2026-11-28",
+  "revenue": [
+   {
+    "accountId": "91b58c76-0cbf-53ad-acc7-1021453301f7",
+    "code": 4000,
+    "key": "rev_rooms",
+    "name": null,
+    "behavior": null,
+    "amount": 108500000
+   },
+   {
+    "accountId": "17122450-a8fd-5e12-8013-a09deee49580",
+    "code": 4100,
+    "key": "rev_breakfast",
+    "name": null,
+    "behavior": null,
+    "amount": 21600000
+   },
+   {
+    "accountId": "41fda5e4-19e3-5ee2-b545-35ba6e04d266",
+    "code": 4110,
+    "key": "rev_meals",
+    "name": null,
+    "behavior": null,
+    "amount": 10137000
+   },
+   {
+    "accountId": "131a2694-b470-5fe0-871e-b5e570c4cb33",
+    "code": 4120,
+    "key": "rev_drinks",
+    "name": null,
+    "behavior": null,
+    "amount": 6345000
+   },
+   {
+    "accountId": "df968b3e-89d1-50f0-9d6d-01fdb99b58e0",
+    "code": 4130,
+    "key": "rev_laundry",
+    "name": null,
+    "behavior": null,
+    "amount": 1080000
+   },
+   {
+    "accountId": "b3760274-2ff5-5fbf-97cd-a38cd87c576d",
+    "code": 4200,
+    "key": "rev_fees",
+    "name": null,
+    "behavior": null,
+    "amount": 100000
+   },
+   {
+    "accountId": "38fcea70-b2b9-57f8-bc0d-2ce588b26479",
+    "code": 4300,
+    "key": "rev_tips",
+    "name": null,
+    "behavior": null,
+    "amount": 69886
+   },
+   {
+    "accountId": "cf5184e2-c0c3-5f74-bc83-72439b5b35be",
+    "code": 4900,
+    "key": "rev_discounts",
+    "name": null,
+    "behavior": null,
+    "amount": -100000
+   }
+  ],
+  "expenses": [
+   {
+    "accountId": "fea70d0a-14a7-5c72-b8f3-cf0b0dc0640f",
+    "code": 5000,
+    "key": "exp_commission",
+    "name": null,
+    "behavior": "variable",
+    "amount": 8902500
+   },
+   {
+    "accountId": "d81ccacf-9430-5211-807e-18675cf17601",
+    "code": 5100,
+    "key": "exp_cogs_food",
+    "name": null,
+    "behavior": "variable",
+    "amount": 5627000
+   },
+   {
+    "accountId": "a982c20b-a781-5d46-bdd8-ebf53c645393",
+    "code": 5190,
+    "key": "exp_shrinkage",
+    "name": null,
+    "behavior": "variable",
+    "amount": 210000
+   },
+   {
+    "accountId": "2c596c9f-398d-50ad-895c-6048f5f1510d",
+    "code": 6000,
+    "key": "exp_wages",
+    "name": null,
+    "behavior": "fixed",
+    "amount": 24000000
+   },
+   {
+    "accountId": "b9a6d534-926c-5955-b036-24c8d49e94fe",
+    "code": 6100,
+    "key": "exp_electricity",
+    "name": null,
+    "behavior": "variable",
+    "amount": 1635000
+   },
+   {
+    "accountId": "773aa6b1-def6-5baa-aa62-afcebcedc657",
+    "code": 6110,
+    "key": "exp_water",
+    "name": null,
+    "behavior": "variable",
+    "amount": 190000
+   },
+   {
+    "accountId": "5e69d1f9-51b8-5ec1-a7db-15c8d3536e6c",
+    "code": 6120,
+    "key": "exp_gas",
+    "name": null,
+    "behavior": "variable",
+    "amount": 680000
+   },
+   {
+    "accountId": "68757033-890f-5af9-b578-384dba98f3f0",
+    "code": 6130,
+    "key": "exp_internet",
+    "name": null,
+    "behavior": "fixed",
+    "amount": 1200000
+   },
+   {
+    "accountId": "44484981-8bb9-5b0e-a8fd-dec17abbfb53",
+    "code": 6300,
+    "key": "exp_repairs",
+    "name": null,
+    "behavior": "fixed",
+    "amount": 550000
+   },
+   {
+    "accountId": "ce67735e-f7cd-5201-a53e-4f3dd5ea6110",
+    "code": 6400,
+    "key": "exp_bank_fees",
+    "name": null,
+    "behavior": "variable",
+    "amount": 35000
+   },
+   {
+    "accountId": "0d2acc15-728a-5e06-98d7-9c2e20c1d972",
+    "code": 6500,
+    "key": "exp_marketing",
+    "name": null,
+    "behavior": "fixed",
+    "amount": 750000
+   },
+   {
+    "accountId": "832d6210-185b-4e4f-8289-d24dc37b8074",
+    "code": 6501,
+    "key": "custom:832d6210-185b-4e4f-8289-d24dc37b8074",
+    "name": "Pool cleaning",
+    "behavior": "fixed",
+    "amount": 1500000
+   },
+   {
+    "accountId": "1d97d665-fa72-527c-83ac-c512fa09d421",
+    "code": 6900,
+    "key": "exp_fx",
+    "name": null,
+    "behavior": null,
+    "amount": 10000
+   },
+   {
+    "accountId": "7daf290f-92cd-56f9-a793-dcf466af5d87",
+    "code": 6910,
+    "key": "exp_cash_short",
+    "name": null,
+    "behavior": null,
+    "amount": 1000
+   }
+  ],
+  "totalRevenue": 147731886,
+  "totalExpenses": 45290500,
+  "fixedCosts": 28000000,
+  "variableCosts": 17279500,
+  "otherCosts": 11000,
+  "net": 102441386
+ },
+ "cashSummary": {
+  "2026-10": {
+   "from": "2026-10-01",
+   "to": "2026-10-31",
+   "received": 32720000,
+   "paid": 14390000,
+   "heldForOthers": 0,
+   "owner": 15000000,
+   "byCategory": {
+    "expense_payment": -14390000,
+    "guest_receipt": 32720000,
+    "opening": 15000000
+   },
+   "paidByAccount": [
+    {
+     "accountId": "2c596c9f-398d-50ad-895c-6048f5f1510d",
+     "amount": 12000000
+    },
+    {
+     "accountId": "5e69d1f9-51b8-5ec1-a7db-15c8d3536e6c",
+     "amount": 340000
+    },
+    {
+     "accountId": "68757033-890f-5af9-b578-384dba98f3f0",
+     "amount": 600000
+    },
+    {
+     "accountId": "d81ccacf-9430-5211-807e-18675cf17601",
+     "amount": 1450000
+    }
+   ]
+  },
+  "2026-11": {
+   "from": "2026-11-01",
+   "to": "2026-11-30",
+   "received": 105373112,
+   "paid": 25443250,
+   "heldForOthers": 650000,
+   "owner": -2000000,
+   "byCategory": {
+    "card_settlement": -30000,
+    "cash_count": -1000,
+    "commission_payment": -3401250,
+    "deposit_received": 1800000,
+    "expense_payment": -18938000,
+    "guest_receipt": 104268702,
+    "owner_drawing": -2000000,
+    "platform_payout": 1831800,
+    "refund": -2527390,
+    "stock_purchase": -2904000,
+    "supplier_payment": -200000,
+    "tip_in": 650000,
+    "transfer": -10000
+   },
+   "paidByAccount": [
+    {
+     "accountId": "0d2acc15-728a-5e06-98d7-9c2e20c1d972",
+     "amount": 750000
+    },
+    {
+     "accountId": "2c596c9f-398d-50ad-895c-6048f5f1510d",
+     "amount": 12000000
+    },
+    {
+     "accountId": "44484981-8bb9-5b0e-a8fd-dec17abbfb53",
+     "amount": 318000
+    },
+    {
+     "accountId": "5e69d1f9-51b8-5ec1-a7db-15c8d3536e6c",
+     "amount": 340000
+    },
+    {
+     "accountId": "68757033-890f-5af9-b578-384dba98f3f0",
+     "amount": 600000
+    },
+    {
+     "accountId": "773aa6b1-def6-5baa-aa62-afcebcedc657",
+     "amount": 190000
+    },
+    {
+     "accountId": "832d6210-185b-4e4f-8289-d24dc37b8074",
+     "amount": 1500000
+    },
+    {
+     "accountId": "b9a6d534-926c-5955-b036-24c8d49e94fe",
+     "amount": 790000
+    },
+    {
+     "accountId": "c03f5c97-5749-5e8f-a4b9-2dcbb58ab09b",
+     "amount": 2904000
+    },
+    {
+     "accountId": "d81ccacf-9430-5211-807e-18675cf17601",
+     "amount": 2650000
+    },
+    {
+     "accountId": "fea70d0a-14a7-5c72-b8f3-cf0b0dc0640f",
+     "amount": 3401250
+    }
+   ]
+  }
+ },
+ "monthSummary": {
+  "2026-10": {
+   "month": "2026-10",
+   "earned": 42790000,
+   "received": 32720000,
+   "paid": 14390000,
+   "fixedCosts": 12600000,
+   "variableCosts": 4812500,
+   "otherCosts": 0,
+   "totalCosts": 17412500,
+   "netProfit": 25377500,
+   "roomNights": 30,
+   "availableNights": 155,
+   "occupancyBps": 1935,
+   "roomsRevenue": 31750000,
+   "tips": 0,
+   "adr": 1058333,
+   "revpar": 204839
+  },
+  "2026-11": {
+   "month": "2026-11",
+   "earned": 109091886,
+   "received": 105373112,
+   "paid": 25443250,
+   "fixedCosts": 15400000,
+   "variableCosts": 12812000,
+   "otherCosts": 11000,
+   "totalCosts": 28223000,
+   "netProfit": 80868886,
+   "roomNights": 82,
+   "availableNights": 150,
+   "occupancyBps": 5467,
+   "roomsRevenue": 80900000,
+   "tips": 69886,
+   "adr": 986585,
+   "revpar": 539333
+  }
+ },
+ "extrasPerformance": {
+  "2026-10": [
+   {
+    "extraItemId": "d70043cb-dd4f-5332-92e3-450d2054c85b",
+    "key": "breakfast",
+    "name": "Breakfast",
+    "icon": "breakfast",
+    "qtyMilli": 48000,
+    "revenue": 7200000,
+    "cost": 0,
+    "estimatedCost": 2880000,
+    "margin": 4320000
+   },
+   {
+    "extraItemId": "4ea934e9-4c33-5e91-8f33-6f56e1e0a7b5",
+    "key": "meal",
+    "name": "Meal",
+    "icon": "meal",
+    "qtyMilli": 12000,
+    "revenue": 2400000,
+    "cost": 0,
+    "estimatedCost": 1080000,
+    "margin": 1320000
+   },
+   {
+    "extraItemId": "b3a7a156-20c5-50b3-8962-20c09d9bec16",
+    "key": "beer",
+    "name": "Beer",
+    "icon": "beer",
+    "qtyMilli": 8000,
+    "revenue": 720000,
+    "cost": 0,
+    "estimatedCost": 480000,
+    "margin": 240000
+   },
+   {
+    "extraItemId": "a9cfd906-0226-5f37-bb7a-fb67a6687955",
+    "key": "water",
+    "name": "Water bottle",
+    "icon": "water",
+    "qtyMilli": 40000,
+    "revenue": 600000,
+    "cost": 0,
+    "estimatedCost": 320000,
+    "margin": 280000
+   },
+   {
+    "extraItemId": "1755651a-35b5-5ac9-bbe3-419b535e06f3",
+    "key": "laundry",
+    "name": "Laundry",
+    "icon": "laundry",
+    "qtyMilli": 1000,
+    "revenue": 120000,
+    "cost": 0,
+    "estimatedCost": 30000,
+    "margin": 90000
+   }
+  ],
+  "2026-11": [
+   {
+    "extraItemId": "d70043cb-dd4f-5332-92e3-450d2054c85b",
+    "key": "breakfast",
+    "name": "Breakfast",
+    "icon": "breakfast",
+    "qtyMilli": 96000,
+    "revenue": 14400000,
+    "cost": 0,
+    "estimatedCost": 5760000,
+    "margin": 8640000
+   },
+   {
+    "extraItemId": "4ea934e9-4c33-5e91-8f33-6f56e1e0a7b5",
+    "key": "meal",
+    "name": "Meal",
+    "icon": "meal",
+    "qtyMilli": 36000,
+    "revenue": 7200000,
+    "cost": 0,
+    "estimatedCost": 3240000,
+    "margin": 3960000
+   },
+   {
+    "extraItemId": "b3a7a156-20c5-50b3-8962-20c09d9bec16",
+    "key": "beer",
+    "name": "Beer",
+    "icon": "beer",
+    "qtyMilli": 43000,
+    "revenue": 3870000,
+    "cost": 450000,
+    "estimatedCost": 2040000,
+    "margin": 1380000
+   },
+   {
+    "extraItemId": "a9cfd906-0226-5f37-bb7a-fb67a6687955",
+    "key": "water",
+    "name": "Water bottle",
+    "icon": "water",
+    "qtyMilli": 77000,
+    "revenue": 1155000,
+    "cost": 48000,
+    "estimatedCost": 568000,
+    "margin": 539000
+   },
+   {
+    "extraItemId": "1755651a-35b5-5ac9-bbe3-419b535e06f3",
+    "key": "laundry",
+    "name": "Laundry",
+    "icon": "laundry",
+    "qtyMilli": 8000,
+    "revenue": 960000,
+    "cost": 0,
+    "estimatedCost": 240000,
+    "margin": 720000
+   },
+   {
+    "extraItemId": "3e2ec900-7636-4c48-ad38-1f9719edbbc1",
+    "key": null,
+    "name": "Cola",
+    "icon": "soft_drink",
+    "qtyMilli": 9000,
+    "revenue": 225000,
+    "cost": 945000,
+    "estimatedCost": 0,
+    "margin": -720000
+   },
+   {
+    "extraItemId": "179f71b1-4f3a-4a9f-af38-16ebed5a49a4",
+    "key": null,
+    "name": "Ginger beer",
+    "icon": "soft_drink",
+    "qtyMilli": 6000,
+    "revenue": 192000,
+    "cost": 84000,
+    "estimatedCost": 0,
+    "margin": 108000
+   },
+   {
+    "extraItemId": "b8c63df7-8d8d-43be-9784-45233670395f",
+    "key": null,
+    "name": "Kottu",
+    "icon": "meal",
+    "qtyMilli": 1000,
+    "revenue": 120000,
+    "cost": 0,
+    "estimatedCost": 45000,
+    "margin": 75000
+   }
+  ]
+ },
+ "channelPerformance": {
+  "2026-10": [
+   {
+    "channelId": "a9722dd3-e669-5822-8b47-f3186f63c1bf",
+    "key": "booking_com",
+    "name": "Booking.com",
+    "kind": "ota",
+    "revenue": 27765000,
+    "commission": 3022500,
+    "nights": 20,
+    "net": 24742500
+   },
+   {
+    "channelId": "f927d180-9a00-5c0d-9a3e-6db21291e721",
+    "key": "whatsapp",
+    "name": "WhatsApp",
+    "kind": "direct",
+    "revenue": 7320000,
+    "commission": 0,
+    "nights": 4,
+    "net": 7320000
+   },
+   {
+    "channelId": "5d7ddeff-c4c6-5959-8f0b-82faca8715b5",
+    "key": "direct",
+    "name": "Direct",
+    "kind": "direct",
+    "revenue": 4990000,
+    "commission": 0,
+    "nights": 4,
+    "net": 4990000
+   },
+   {
+    "channelId": "70905045-f4c5-5397-9214-08adf854a4f2",
+    "key": "walk_in",
+    "name": "Walk-in",
+    "kind": "direct",
+    "revenue": 2715000,
+    "commission": 0,
+    "nights": 2,
+    "net": 2715000
+   }
+  ],
+  "2026-11": [
+   {
+    "channelId": "a9722dd3-e669-5822-8b47-f3186f63c1bf",
+    "key": "booking_com",
+    "name": "Booking.com",
+    "kind": "ota",
+    "revenue": 53940000,
+    "commission": 5985000,
+    "nights": 38,
+    "net": 47955000
+   },
+   {
+    "channelId": "5d7ddeff-c4c6-5959-8f0b-82faca8715b5",
+    "key": "direct",
+    "name": "Direct",
+    "kind": "direct",
+    "revenue": 30005000,
+    "commission": 0,
+    "nights": 22,
+    "net": 30005000
+   },
+   {
+    "channelId": "f927d180-9a00-5c0d-9a3e-6db21291e721",
+    "key": "whatsapp",
+    "name": "WhatsApp",
+    "kind": "direct",
+    "revenue": 18515000,
+    "commission": 0,
+    "nights": 16,
+    "net": 18515000
+   },
+   {
+    "channelId": "70905045-f4c5-5397-9214-08adf854a4f2",
+    "key": "walk_in",
+    "name": "Walk-in",
+    "kind": "direct",
+    "revenue": 4260000,
+    "commission": 0,
+    "nights": 4,
+    "net": 4260000
+   },
+   {
+    "channelId": "0d0df298-c7ab-5461-9d0d-21e3b27022fb",
+    "key": "agoda",
+    "name": "Agoda",
+    "kind": "ota",
+    "revenue": 1600000,
+    "commission": 240000,
+    "nights": 2,
+    "net": 1360000
+   }
+  ]
+ },
+ "bookingProfit": {
+  "2026-10": [
+   {
+    "bookingId": "d7ce729c-64e7-4651-8304-97b4908b6a8e",
+    "guestId": "e76fd337-f188-4ec6-a32e-273841d68405",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Tom de Vries",
+    "roomName": "Family room",
+    "channelName": "WhatsApp",
+    "checkIn": "2026-10-23",
+    "checkOut": "2026-10-27",
+    "nights": 4,
+    "revenue": 7320000,
+    "commission": 0,
+    "extrasCost": 724000,
+    "utilities": 44000,
+    "contribution": 6552000,
+    "fixedShare": 1680000,
+    "profit": 4872000
+   },
+   {
+    "bookingId": "bc20a504-d132-414a-ad41-2df14c5a1cc1",
+    "guestId": "6524b91e-af30-4184-88b8-86d2d674593d",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Marco Rossi",
+    "roomName": "Family room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-29",
+    "checkOut": "2026-11-02",
+    "nights": 3,
+    "revenue": 5515000,
+    "commission": 630000,
+    "extrasCost": 548000,
+    "utilities": 33000,
+    "contribution": 4304000,
+    "fixedShare": 1260000,
+    "profit": 3044000
+   },
+   {
+    "bookingId": "2100cc82-92c2-44ac-84cb-a91d9ba34c1e",
+    "guestId": "c2f2740c-f50c-4f54-9bae-6f2a83f190e1",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Lena Fischer",
+    "roomName": "Sea view",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-21",
+    "checkOut": "2026-10-24",
+    "nights": 3,
+    "revenue": 4525000,
+    "commission": 472500,
+    "extrasCost": 580000,
+    "utilities": 33000,
+    "contribution": 3439500,
+    "fixedShare": 1260000,
+    "profit": 2179500
+   },
+   {
+    "bookingId": "e569b1d2-3f05-4ec4-b149-577a2f25a5ab",
+    "guestId": "b6d31f26-a05d-4a8d-8a1f-2cc609c3aee6",
+    "roomId": "3b7cfddc-f7be-40d7-91c3-3b25bfc76761",
+    "guestName": "Anna Schmidt",
+    "roomName": "Garden room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-23",
+    "checkOut": "2026-10-27",
+    "nights": 4,
+    "revenue": 5100000,
+    "commission": 540000,
+    "extrasCost": 664000,
+    "utilities": 44000,
+    "contribution": 3852000,
+    "fixedShare": 1680000,
+    "profit": 2172000
+   },
+   {
+    "bookingId": "fe96fd79-5ee5-47e2-ba29-ba0a936db8db",
+    "guestId": "5428d980-2f49-4f90-8277-f2c2f583fe79",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Priya Nair",
+    "roomName": "Family room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-27",
+    "checkOut": "2026-10-29",
+    "nights": 2,
+    "revenue": 3070000,
+    "commission": 420000,
+    "extrasCost": 168000,
+    "utilities": 22000,
+    "contribution": 2460000,
+    "fixedShare": 840000,
+    "profit": 1620000
+   },
+   {
+    "bookingId": "f4ef676d-42ca-469d-a810-8ccc7150ca48",
+    "guestId": "470be7b2-23e1-4da6-aa82-6180db47b354",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Sophie Martin",
+    "roomName": "Sea view",
+    "channelName": "Walk-in",
+    "checkIn": "2026-10-28",
+    "checkOut": "2026-10-30",
+    "nights": 2,
+    "revenue": 2715000,
+    "commission": 0,
+    "extrasCost": 248000,
+    "utilities": 22000,
+    "contribution": 2445000,
+    "fixedShare": 840000,
+    "profit": 1605000
+   },
+   {
+    "bookingId": "2b1fd6e4-7ce7-44fa-8a9f-6c31973367a4",
+    "guestId": "470be7b2-23e1-4da6-aa82-6180db47b354",
+    "roomId": "3b7cfddc-f7be-40d7-91c3-3b25bfc76761",
+    "guestName": "Sophie Martin",
+    "roomName": "Garden room",
+    "channelName": "Direct",
+    "checkIn": "2026-10-19",
+    "checkOut": "2026-10-21",
+    "nights": 2,
+    "revenue": 2860000,
+    "commission": 0,
+    "extrasCost": 452000,
+    "utilities": 22000,
+    "contribution": 2386000,
+    "fixedShare": 840000,
+    "profit": 1546000
+   },
+   {
+    "bookingId": "33bbcebb-5670-4073-8fe8-5ef2aa1471d6",
+    "guestId": "7614a41d-3e4e-43be-9f59-70cc9ecab289",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Emma Wilson",
+    "roomName": "Sea view",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-30",
+    "checkOut": "2026-11-02",
+    "nights": 2,
+    "revenue": 2910000,
+    "commission": 315000,
+    "extrasCost": 376000,
+    "utilities": 22000,
+    "contribution": 2197000,
+    "fixedShare": 840000,
+    "profit": 1357000
+   },
+   {
+    "bookingId": "04d5f761-1d53-43fd-a818-a282954a8095",
+    "guestId": "b878b2a6-fdf8-4e43-92a5-4562698bc234",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Ben Carter",
+    "roomName": "Budget room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-19",
+    "checkOut": "2026-10-22",
+    "nights": 3,
+    "revenue": 3650000,
+    "commission": 292500,
+    "extrasCost": 720000,
+    "utilities": 33000,
+    "contribution": 2604500,
+    "fixedShare": 1260000,
+    "profit": 1344500
+   },
+   {
+    "bookingId": "60b9b20f-ff78-4811-b116-a97f99c5e04e",
+    "guestId": "470be7b2-23e1-4da6-aa82-6180db47b354",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Sophie Martin",
+    "roomName": "Sea view",
+    "channelName": "Direct",
+    "checkIn": "2026-10-24",
+    "checkOut": "2026-10-26",
+    "nights": 2,
+    "revenue": 2130000,
+    "commission": 0,
+    "extrasCost": 16000,
+    "utilities": 22000,
+    "contribution": 2092000,
+    "fixedShare": 840000,
+    "profit": 1252000
+   },
+   {
+    "bookingId": "7f9c3e7e-f9b1-4990-b150-a8058e63dfc5",
+    "guestId": "b6d31f26-a05d-4a8d-8a1f-2cc609c3aee6",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Anna Schmidt",
+    "roomName": "Sea view",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-26",
+    "checkOut": "2026-10-27",
+    "nights": 1,
+    "revenue": 1350000,
+    "commission": 157500,
+    "extrasCost": 120000,
+    "utilities": 11000,
+    "contribution": 1061500,
+    "fixedShare": 420000,
+    "profit": 641500
+   },
+   {
+    "bookingId": "aab64821-8060-466c-8be3-572cfbb03a83",
+    "guestId": "7271ab57-1677-49e9-9ff2-bcf74078220f",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Kasun Silva",
+    "roomName": "Budget room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-30",
+    "checkOut": "2026-11-01",
+    "nights": 2,
+    "revenue": 1645000,
+    "commission": 195000,
+    "extrasCost": 174000,
+    "utilities": 22000,
+    "contribution": 1254000,
+    "fixedShare": 840000,
+    "profit": 414000
+   }
+  ],
+  "2026-11": [
+   {
+    "bookingId": "57fe6bda-c8d9-436f-9115-0df815dcd495",
+    "guestId": "470be7b2-23e1-4da6-aa82-6180db47b354",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Sophie Martin",
+    "roomName": "Family room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-21",
+    "checkOut": "2026-11-25",
+    "nights": 4,
+    "revenue": 7545000,
+    "commission": 840000,
+    "extrasCost": 834000,
+    "utilities": 71174,
+    "contribution": 5799826,
+    "fixedShare": 789744,
+    "profit": 5010082
+   },
+   {
+    "bookingId": "a108c687-8262-4cec-ae7a-b01edaa7fe1d",
+    "guestId": "9a76b2e4-273b-4ad3-a4b8-29613bfd1593",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Sara Lindqvist",
+    "roomName": "Sea view",
+    "channelName": "Direct",
+    "checkIn": "2026-11-07",
+    "checkOut": "2026-11-11",
+    "nights": 4,
+    "revenue": 6305000,
+    "commission": 0,
+    "extrasCost": 896000,
+    "utilities": 71173,
+    "contribution": 5337827,
+    "fixedShare": 789744,
+    "profit": 4548083
+   },
+   {
+    "bookingId": "f47a5519-e188-40f2-9bb1-efd6366005ed",
+    "guestId": "59799c39-e7e0-421e-9103-d132888912c2",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Julia Novak",
+    "roomName": "Family room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-05",
+    "checkOut": "2026-11-08",
+    "nights": 3,
+    "revenue": 5665000,
+    "commission": 630000,
+    "extrasCost": 594000,
+    "utilities": 53379,
+    "contribution": 4387621,
+    "fixedShare": 592308,
+    "profit": 3795313
+   },
+   {
+    "bookingId": "eb4754a3-87ec-4a52-8856-45f92e960685",
+    "guestId": "98e47672-9fa1-4c25-9237-bdee8f21e883",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Yuki Tanaka",
+    "roomName": "Family room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-26",
+    "checkOut": "2026-11-30",
+    "nights": 3,
+    "revenue": 5595000,
+    "commission": 630000,
+    "extrasCost": 638000,
+    "utilities": 53380,
+    "contribution": 4273620,
+    "fixedShare": 592308,
+    "profit": 3681312
+   },
+   {
+    "bookingId": "02f583ca-bb56-453b-93b0-4f5c31ee4c65",
+    "guestId": "b6d31f26-a05d-4a8d-8a1f-2cc609c3aee6",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Anna Schmidt",
+    "roomName": "Family room",
+    "channelName": "WhatsApp",
+    "checkIn": "2026-11-10",
+    "checkOut": "2026-11-13",
+    "nights": 3,
+    "revenue": 4230000,
+    "commission": 0,
+    "extrasCost": 16000,
+    "utilities": 53380,
+    "contribution": 4160620,
+    "fixedShare": 592308,
+    "profit": 3568312
+   },
+   {
+    "bookingId": "18b19a38-165a-4147-b87c-1114b8d91d74",
+    "guestId": "ae0d76cf-05d4-42cb-8a38-a4fdcebee831",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Daniel Kim",
+    "roomName": "Sea view",
+    "channelName": "Direct",
+    "checkIn": "2026-11-13",
+    "checkOut": "2026-11-16",
+    "nights": 3,
+    "revenue": 4895000,
+    "commission": 0,
+    "extrasCost": 744000,
+    "utilities": 53379,
+    "contribution": 4097621,
+    "fixedShare": 592308,
+    "profit": 3505313
+   },
+   {
+    "bookingId": "36075f41-ddf0-4ae0-9647-7a991d4ce98f",
+    "guestId": "470be7b2-23e1-4da6-aa82-6180db47b354",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Sophie Martin",
+    "roomName": "Sea view",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-21",
+    "checkOut": "2026-11-25",
+    "nights": 4,
+    "revenue": 5255000,
+    "commission": 630000,
+    "extrasCost": 520000,
+    "utilities": 71173,
+    "contribution": 4033827,
+    "fixedShare": 789744,
+    "profit": 3244083
+   },
+   {
+    "bookingId": "e0840ea2-2769-4f83-8da5-92df861b1abe",
+    "guestId": "470be7b2-23e1-4da6-aa82-6180db47b354",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Sophie Martin",
+    "roomName": "Family room",
+    "channelName": "Direct",
+    "checkIn": "2026-11-14",
+    "checkOut": "2026-11-16",
+    "nights": 2,
+    "revenue": 4115000,
+    "commission": 0,
+    "extrasCost": 578000,
+    "utilities": 35587,
+    "contribution": 3501413,
+    "fixedShare": 394872,
+    "profit": 3106541
+   },
+   {
+    "bookingId": "6dffe693-e504-416c-8c74-54ab33565b0c",
+    "guestId": "b6d31f26-a05d-4a8d-8a1f-2cc609c3aee6",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Anna Schmidt",
+    "roomName": "Family room",
+    "channelName": "WhatsApp",
+    "checkIn": "2026-11-08",
+    "checkOut": "2026-11-10",
+    "nights": 2,
+    "revenue": 4010000,
+    "commission": 0,
+    "extrasCost": 556000,
+    "utilities": 35587,
+    "contribution": 3418413,
+    "fixedShare": 394872,
+    "profit": 3023541
+   },
+   {
+    "bookingId": "5090a040-ac9d-469f-9120-2ea240f7015f",
+    "guestId": "9bebcda4-15dc-4e0b-832d-4cd0a978c01d",
+    "roomId": "69ef339a-d2d4-4a80-84be-8ff2eb2f1c6d",
+    "guestName": "Jonas Weber",
+    "roomName": "Garden hut",
+    "channelName": "WhatsApp",
+    "checkIn": "2026-11-25",
+    "checkOut": "2026-11-30",
+    "nights": 4,
+    "revenue": 4210000,
+    "commission": 0,
+    "extrasCost": 456000,
+    "utilities": 122367,
+    "contribution": 3631633,
+    "fixedShare": 789744,
+    "profit": 2841889
+   },
+   {
+    "bookingId": "cc73495f-0469-4ebe-8f16-3c6b3c73780f",
+    "guestId": "b086bb9c-a730-4bcd-97a3-db94ee550224",
+    "roomId": "3b7cfddc-f7be-40d7-91c3-3b25bfc76761",
+    "guestName": "Nimal Perera",
+    "roomName": "Garden room",
+    "channelName": "Direct",
+    "checkIn": "2026-11-15",
+    "checkOut": "2026-11-18",
+    "nights": 3,
+    "revenue": 3795000,
+    "commission": 0,
+    "extrasCost": 488000,
+    "utilities": 53380,
+    "contribution": 3253620,
+    "fixedShare": 592308,
+    "profit": 2661312
+   },
+   {
+    "bookingId": "faca6df7-24ce-476f-8ded-5e81c93aba08",
+    "guestId": "2c508451-5eb6-4d29-a936-bc5ed457f1d7",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "James Taylor",
+    "roomName": "Sea view",
+    "channelName": "Walk-in",
+    "checkIn": "2026-11-26",
+    "checkOut": "2026-11-30",
+    "nights": 3,
+    "revenue": 3210000,
+    "commission": 0,
+    "extrasCost": 32000,
+    "utilities": 53380,
+    "contribution": 3124620,
+    "fixedShare": 592308,
+    "profit": 2532312
+   },
+   {
+    "bookingId": "47d4a139-e445-4c04-9fc9-71b132c8e334",
+    "guestId": "a739f760-6133-492c-bb1d-02334d2d81b8",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Chloé Dubois",
+    "roomName": "Budget room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-09",
+    "checkOut": "2026-11-13",
+    "nights": 4,
+    "revenue": 4575000,
+    "commission": 390000,
+    "extrasCost": 850000,
+    "utilities": 71173,
+    "contribution": 3263827,
+    "fixedShare": 789744,
+    "profit": 2474083
+   },
+   {
+    "bookingId": "5c6f164a-2cc3-4bfc-a401-42f2b901871d",
+    "guestId": "0fbcf4d3-9d42-4ad0-a034-c5d184bbf5e7",
+    "roomId": "3b7cfddc-f7be-40d7-91c3-3b25bfc76761",
+    "guestName": "Hannah Becker",
+    "roomName": "Garden room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-12",
+    "checkOut": "2026-11-15",
+    "nights": 3,
+    "revenue": 3645000,
+    "commission": 405000,
+    "extrasCost": 384000,
+    "utilities": 53379,
+    "contribution": 2802621,
+    "fixedShare": 592308,
+    "profit": 2210313
+   },
+   {
+    "bookingId": "69dc2fad-91a8-46e5-b170-6184dad8a140",
+    "guestId": "470be7b2-23e1-4da6-aa82-6180db47b354",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Sophie Martin",
+    "roomName": "Sea view",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-19",
+    "checkOut": "2026-11-21",
+    "nights": 2,
+    "revenue": 3430000,
+    "commission": 315000,
+    "extrasCost": 586000,
+    "utilities": 35586,
+    "contribution": 2493414,
+    "fixedShare": 394872,
+    "profit": 2098542
+   },
+   {
+    "bookingId": "446b73a1-3e41-4109-97b1-66ee106a3466",
+    "guestId": "8e3492cf-c115-4e9b-9651-f373a827d0dc",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Ravi Kumar",
+    "roomName": "Budget room",
+    "channelName": "WhatsApp",
+    "checkIn": "2026-11-14",
+    "checkOut": "2026-11-17",
+    "nights": 3,
+    "revenue": 3185000,
+    "commission": 0,
+    "extrasCost": 640000,
+    "utilities": 53380,
+    "contribution": 2491620,
+    "fixedShare": 592308,
+    "profit": 1899312
+   },
+   {
+    "bookingId": "44b9a036-4cd7-46b8-88d0-1e062a5251f7",
+    "guestId": "3d200f8e-b34c-4325-b371-f38f8565e11c",
+    "roomId": "69ef339a-d2d4-4a80-84be-8ff2eb2f1c6d",
+    "guestName": "මායා වීරසිංහ",
+    "roomName": "Garden hut",
+    "channelName": "Direct",
+    "checkIn": "2026-11-19",
+    "checkOut": "2026-11-22",
+    "nights": 3,
+    "revenue": 2945000,
+    "commission": 0,
+    "extrasCost": 289000,
+    "utilities": 312496,
+    "contribution": 2343504,
+    "fixedShare": 592308,
+    "profit": 1751196
+   },
+   {
+    "bookingId": "21b0e0f4-162b-40ab-8946-868cb3850b97",
+    "guestId": "f0deb00e-1f39-4d59-b5c1-690a9a876d5d",
+    "roomId": "3b7cfddc-f7be-40d7-91c3-3b25bfc76761",
+    "guestName": "Mia Jansen",
+    "roomName": "Garden room",
+    "channelName": "Direct",
+    "checkIn": "2026-11-20",
+    "checkOut": "2026-11-22",
+    "nights": 2,
+    "revenue": 2430000,
+    "commission": 0,
+    "extrasCost": 256000,
+    "utilities": 35587,
+    "contribution": 2138413,
+    "fixedShare": 394872,
+    "profit": 1743541
+   },
+   {
+    "bookingId": "ec74daba-5e96-44a5-8790-bf153be44d1a",
+    "guestId": "191ff13e-780a-42d1-a87b-9293c41fee28",
+    "roomId": "3b7cfddc-f7be-40d7-91c3-3b25bfc76761",
+    "guestName": "Elena Petrova",
+    "roomName": "Garden room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-26",
+    "checkOut": "2026-11-30",
+    "nights": 3,
+    "revenue": 2700000,
+    "commission": 405000,
+    "extrasCost": 0,
+    "utilities": 53379,
+    "contribution": 2241621,
+    "fixedShare": 592308,
+    "profit": 1649313
+   },
+   {
+    "bookingId": "f8edd8fc-4855-4e71-9ae5-e1f3f0072bb6",
+    "guestId": "49e0879f-e531-4bcc-bec6-0007bb251239",
+    "roomId": "3b7cfddc-f7be-40d7-91c3-3b25bfc76761",
+    "guestName": "Liam Murphy",
+    "roomName": "Garden room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-07",
+    "checkOut": "2026-11-09",
+    "nights": 2,
+    "revenue": 2625000,
+    "commission": 270000,
+    "extrasCost": 384000,
+    "utilities": 35587,
+    "contribution": 1935413,
+    "fixedShare": 394872,
+    "profit": 1540541
+   },
+   {
+    "bookingId": "f3a27138-7745-4f0a-b88e-11219b96636e",
+    "guestId": "b086bb9c-a730-4bcd-97a3-db94ee550224",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Nimal Perera",
+    "roomName": "Budget room",
+    "channelName": "Direct",
+    "checkIn": "2026-11-01",
+    "checkOut": "2026-11-03",
+    "nights": 2,
+    "revenue": 2525000,
+    "commission": 0,
+    "extrasCost": 564000,
+    "utilities": 35587,
+    "contribution": 1925413,
+    "fixedShare": 394872,
+    "profit": 1530541
+   },
+   {
+    "bookingId": "6172e059-dd9e-41ed-bc4f-20a3ec913532",
+    "guestId": "c5a606f4-4192-4395-93b0-944f746cdd12",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Ishara Fernando",
+    "roomName": "Budget room",
+    "channelName": "WhatsApp",
+    "checkIn": "2026-11-23",
+    "checkOut": "2026-11-26",
+    "nights": 3,
+    "revenue": 2100000,
+    "commission": 0,
+    "extrasCost": 46000,
+    "utilities": 53381,
+    "contribution": 2000619,
+    "fixedShare": 592308,
+    "profit": 1408311
+   },
+   {
+    "bookingId": "13dbe43d-34db-4533-a726-de8552a83737",
+    "guestId": "b6d31f26-a05d-4a8d-8a1f-2cc609c3aee6",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Anna Schmidt",
+    "roomName": "Budget room",
+    "channelName": "Direct",
+    "checkIn": "2026-11-06",
+    "checkOut": "2026-11-08",
+    "nights": 2,
+    "revenue": 1930000,
+    "commission": 0,
+    "extrasCost": 256000,
+    "utilities": 35587,
+    "contribution": 1638413,
+    "fixedShare": 394872,
+    "profit": 1243541
+   },
+   {
+    "bookingId": "bc20a504-d132-414a-ad41-2df14c5a1cc1",
+    "guestId": "6524b91e-af30-4184-88b8-86d2d674593d",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Marco Rossi",
+    "roomName": "Family room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-29",
+    "checkOut": "2026-11-02",
+    "nights": 1,
+    "revenue": 1895000,
+    "commission": 210000,
+    "extrasCost": 248000,
+    "utilities": 17793,
+    "contribution": 1419207,
+    "fixedShare": 197436,
+    "profit": 1221771
+   },
+   {
+    "bookingId": "25dc5e77-9202-4ac2-9cd6-05296eba248f",
+    "guestId": "470be7b2-23e1-4da6-aa82-6180db47b354",
+    "roomId": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+    "guestName": "Sophie Martin",
+    "roomName": "Family room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-04",
+    "checkOut": "2026-11-05",
+    "nights": 1,
+    "revenue": 1445000,
+    "commission": 210000,
+    "extrasCost": 24000,
+    "utilities": 17794,
+    "contribution": 1193206,
+    "fixedShare": 197436,
+    "profit": 995770
+   },
+   {
+    "bookingId": "33bbcebb-5670-4073-8fe8-5ef2aa1471d6",
+    "guestId": "7614a41d-3e4e-43be-9f59-70cc9ecab289",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Emma Wilson",
+    "roomName": "Sea view",
+    "channelName": "Booking.com",
+    "checkIn": "2026-10-30",
+    "checkOut": "2026-11-02",
+    "nights": 1,
+    "revenue": 1545000,
+    "commission": 157500,
+    "extrasCost": 248000,
+    "utilities": 17793,
+    "contribution": 1121707,
+    "fixedShare": 197436,
+    "profit": 924271
+   },
+   {
+    "bookingId": "79cdb7bc-77a7-4b4e-b8bd-f0300a406028",
+    "guestId": "289e08e5-8fe2-4b8d-95be-e9aeee73324b",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Lucas Meyer",
+    "roomName": "Budget room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-21",
+    "checkOut": "2026-11-23",
+    "nights": 2,
+    "revenue": 1745000,
+    "commission": 195000,
+    "extrasCost": 204000,
+    "utilities": 35587,
+    "contribution": 1310413,
+    "fixedShare": 394872,
+    "profit": 915541
+   },
+   {
+    "bookingId": "5a69bde9-9d3f-4f25-aed1-28a3fe5e53e5",
+    "guestId": "b31b7672-a5b0-4b62-a18c-e3eae8153b55",
+    "roomId": "69ef339a-d2d4-4a80-84be-8ff2eb2f1c6d",
+    "guestName": "Tom Okafor",
+    "roomName": "Garden hut",
+    "channelName": "Agoda",
+    "checkIn": "2026-11-23",
+    "checkOut": "2026-11-25",
+    "nights": 2,
+    "revenue": 1600000,
+    "commission": 240000,
+    "extrasCost": 0,
+    "utilities": 162398,
+    "contribution": 1197602,
+    "fixedShare": 394872,
+    "profit": 802730
+   },
+   {
+    "bookingId": "ca44620a-ddff-4fba-84bd-07b245712eac",
+    "guestId": "c7e99e55-6428-4647-9a54-0f64933507ca",
+    "roomId": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+    "guestName": "Noah Hansen",
+    "roomName": "Sea view",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-25",
+    "checkOut": "2026-11-26",
+    "nights": 1,
+    "revenue": 1260000,
+    "commission": 157500,
+    "extrasCost": 136000,
+    "utilities": 17793,
+    "contribution": 948707,
+    "fixedShare": 197436,
+    "profit": 751271
+   },
+   {
+    "bookingId": "a7af6313-77e7-4358-ab10-2f2dfbfa9bcb",
+    "guestId": "eabad8db-da72-468a-9224-703964fddc1e",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Amelia Clarke",
+    "roomName": "Budget room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-27",
+    "checkOut": "2026-11-28",
+    "nights": 1,
+    "revenue": 1350000,
+    "commission": 97500,
+    "extrasCost": 300000,
+    "utilities": 17794,
+    "contribution": 934706,
+    "fixedShare": 197436,
+    "profit": 737270
+   },
+   {
+    "bookingId": "ee19b6d0-32fb-4e97-a2ef-6e7538f3eb06",
+    "guestId": "eb501d24-dc2e-467d-b4ed-52e8ced01e50",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Olivia Brown",
+    "roomName": "Budget room",
+    "channelName": "Booking.com",
+    "checkIn": "2026-11-13",
+    "checkOut": "2026-11-14",
+    "nights": 1,
+    "revenue": 1365000,
+    "commission": 97500,
+    "extrasCost": 338000,
+    "utilities": 17794,
+    "contribution": 911706,
+    "fixedShare": 197436,
+    "profit": 714270
+   },
+   {
+    "bookingId": "481fd62b-29b4-41fb-be84-488a15023ddb",
+    "guestId": "e65fd345-7b5d-4070-b7dd-0e2fc79ffe97",
+    "roomId": "eb701967-b983-4c1c-b873-7ef699aaf464",
+    "guestName": "Arjun Mehta",
+    "roomName": "Budget room",
+    "channelName": "Direct",
+    "checkIn": "2026-11-08",
+    "checkOut": "2026-11-09",
+    "nights": 1,
+    "revenue": 965000,
+    "commission": 0,
+    "extrasCost": 128000,
+    "utilities": 17793,
+    "contribution": 819207,
+    "fixedShare": 197436,
+    "profit": 621771
+   },
+   {
+    "bookingId": "cfdd53c9-0af2-4b94-9bdd-a3c366cd0052",
+    "guestId": "fe4891dd-3954-4934-a941-60f067c6333e",
+    "roomId": "69ef339a-d2d4-4a80-84be-8ff2eb2f1c6d",
+    "guestName": "Lena Fischer",
+    "roomName": "Garden hut",
+    "channelName": "Direct",
+    "checkIn": "2026-12-05",
+    "checkOut": "2026-12-08",
+    "nights": 0,
+    "revenue": 100000,
+    "commission": 0,
+    "extrasCost": 0,
+    "utilities": 0,
+    "contribution": 100000,
+    "fixedShare": 0,
+    "profit": 100000
+   }
+  ]
+ },
+ "profitBy": {
+  "guest": {
+   "from": "2026-10-01",
+   "to": "2026-11-28",
+   "by": "guest",
+   "rows": [
+    {
+     "id": "470be7b2-23e1-4da6-aa82-6180db47b354",
+     "label": "Sophie Martin",
+     "count": 19,
+     "revenue": 29495000,
+     "costs": 10476242,
+     "profit": 19018758
+    },
+    {
+     "id": "b6d31f26-a05d-4a8d-8a1f-2cc609c3aee6",
+     "label": "Anna Schmidt",
+     "count": 12,
+     "revenue": 16620000,
+     "costs": 5600166,
+     "profit": 11019834
+    },
+    {
+     "id": "e76fd337-f188-4ec6-a32e-273841d68405",
+     "label": "Tom de Vries",
+     "count": 4,
+     "revenue": 7320000,
+     "costs": 1805037,
+     "profit": 5514963
+    },
+    {
+     "id": "6524b91e-af30-4184-88b8-86d2d674593d",
+     "label": "Marco Rossi",
+     "count": 4,
+     "revenue": 7410000,
+     "costs": 2723830,
+     "profit": 4686170
+    },
+    {
+     "id": "9a76b2e4-273b-4ad3-a4b8-29613bfd1593",
+     "label": "Sara Lindqvist",
+     "count": 4,
+     "revenue": 6305000,
+     "costs": 2004210,
+     "profit": 4300790
+    },
+    {
+     "id": "b086bb9c-a730-4bcd-97a3-db94ee550224",
+     "label": "Nimal Perera",
+     "count": 5,
+     "revenue": 6320000,
+     "costs": 2437264,
+     "profit": 3882736
+    },
+    {
+     "id": "59799c39-e7e0-421e-9103-d132888912c2",
+     "label": "Julia Novak",
+     "count": 3,
+     "revenue": 5665000,
+     "costs": 2055157,
+     "profit": 3609843
+    },
+    {
+     "id": "98e47672-9fa1-4c25-9237-bdee8f21e883",
+     "label": "Yuki Tanaka",
+     "count": 3,
+     "revenue": 5595000,
+     "costs": 2099158,
+     "profit": 3495842
+    },
+    {
+     "id": "ae0d76cf-05d4-42cb-8a38-a4fdcebee831",
+     "label": "Daniel Kim",
+     "count": 3,
+     "revenue": 4895000,
+     "costs": 1575157,
+     "profit": 3319843
+    },
+    {
+     "id": "c2f2740c-f50c-4f54-9bae-6f2a83f190e1",
+     "label": "Lena Fischer",
+     "count": 3,
+     "revenue": 4525000,
+     "costs": 1863278,
+     "profit": 2661722
+    },
+    {
+     "id": "9bebcda4-15dc-4e0b-832d-4cd0a978c01d",
+     "label": "Jonas Weber",
+     "count": 4,
+     "revenue": 4210000,
+     "costs": 1615404,
+     "profit": 2594596
+    },
+    {
+     "id": "7614a41d-3e4e-43be-9f59-70cc9ecab289",
+     "label": "Emma Wilson",
+     "count": 3,
+     "revenue": 4455000,
+     "costs": 1914071,
+     "profit": 2540929
+    },
+    {
+     "id": "2c508451-5eb6-4d29-a936-bc5ed457f1d7",
+     "label": "James Taylor",
+     "count": 3,
+     "revenue": 3210000,
+     "costs": 863158,
+     "profit": 2346842
+    },
+    {
+     "id": "a739f760-6133-492c-bb1d-02334d2d81b8",
+     "label": "Chloé Dubois",
+     "count": 4,
+     "revenue": 4575000,
+     "costs": 2348210,
+     "profit": 2226790
+    },
+    {
+     "id": "0fbcf4d3-9d42-4ad0-a034-c5d184bbf5e7",
+     "label": "Hannah Becker",
+     "count": 3,
+     "revenue": 3645000,
+     "costs": 1620157,
+     "profit": 2024843
+    },
+    {
+     "id": "5428d980-2f49-4f90-8277-f2c2f583fe79",
+     "label": "Priya Nair",
+     "count": 2,
+     "revenue": 3070000,
+     "costs": 1128519,
+     "profit": 1941481
+    },
+    {
+     "id": "b878b2a6-fdf8-4e43-92a5-4562698bc234",
+     "label": "Ben Carter",
+     "count": 3,
+     "revenue": 3650000,
+     "costs": 1823278,
+     "profit": 1826722
+    },
+    {
+     "id": "8e3492cf-c115-4e9b-9651-f373a827d0dc",
+     "label": "Ravi Kumar",
+     "count": 3,
+     "revenue": 3185000,
+     "costs": 1471158,
+     "profit": 1713842
+    },
+    {
+     "id": "f0deb00e-1f39-4d59-b5c1-690a9a876d5d",
+     "label": "Mia Jansen",
+     "count": 2,
+     "revenue": 2430000,
+     "costs": 810106,
+     "profit": 1619894
+    },
+    {
+     "id": "3d200f8e-b34c-4325-b371-f38f8565e11c",
+     "label": "මායා වීරසිංහ",
+     "count": 3,
+     "revenue": 2945000,
+     "costs": 1379274,
+     "profit": 1565726
+    },
+    {
+     "id": "191ff13e-780a-42d1-a87b-9293c41fee28",
+     "label": "Elena Petrova",
+     "count": 3,
+     "revenue": 2700000,
+     "costs": 1236157,
+     "profit": 1463843
+    },
+    {
+     "id": "49e0879f-e531-4bcc-bec6-0007bb251239",
+     "label": "Liam Murphy",
+     "count": 2,
+     "revenue": 2625000,
+     "costs": 1208106,
+     "profit": 1416894
+    },
+    {
+     "id": "c5a606f4-4192-4395-93b0-944f746cdd12",
+     "label": "Ishara Fernando",
+     "count": 3,
+     "revenue": 2100000,
+     "costs": 877159,
+     "profit": 1222841
+    },
+    {
+     "id": "289e08e5-8fe2-4b8d-95be-e9aeee73324b",
+     "label": "Lucas Meyer",
+     "count": 2,
+     "revenue": 1745000,
+     "costs": 953106,
+     "profit": 791894
+    },
+    {
+     "id": "7271ab57-1677-49e9-9ff2-bcf74078220f",
+     "label": "Kasun Silva",
+     "count": 2,
+     "revenue": 1645000,
+     "costs": 909519,
+     "profit": 735481
+    },
+    {
+     "id": "c7e99e55-6428-4647-9a54-0f64933507ca",
+     "label": "Noah Hansen",
+     "count": 1,
+     "revenue": 1260000,
+     "costs": 570552,
+     "profit": 689448
+    },
+    {
+     "id": "b31b7672-a5b0-4b62-a18c-e3eae8153b55",
+     "label": "Tom Okafor",
+     "count": 2,
+     "revenue": 1600000,
+     "costs": 920917,
+     "profit": 679083
+    },
+    {
+     "id": "eabad8db-da72-468a-9224-703964fddc1e",
+     "label": "Amelia Clarke",
+     "count": 1,
+     "revenue": 1350000,
+     "costs": 674553,
+     "profit": 675447
+    },
+    {
+     "id": "eb501d24-dc2e-467d-b4ed-52e8ced01e50",
+     "label": "Olivia Brown",
+     "count": 1,
+     "revenue": 1365000,
+     "costs": 712553,
+     "profit": 652447
+    },
+    {
+     "id": "e65fd345-7b5d-4070-b7dd-0e2fc79ffe97",
+     "label": "Arjun Mehta",
+     "count": 1,
+     "revenue": 965000,
+     "costs": 405052,
+     "profit": 559948
+    },
+    {
+     "id": "fe4891dd-3954-4934-a941-60f067c6333e",
+     "label": "Lena Fischer",
+     "count": 0,
+     "revenue": 100000,
+     "costs": 0,
+     "profit": 100000
+    }
+   ],
+   "total": {
+    "revenue": 146980000,
+    "costs": 56080508,
+    "profit": 90899492
+   }
+  },
+  "room": {
+   "from": "2026-10-01",
+   "to": "2026-11-28",
+   "by": "room",
+   "rows": [
+    {
+     "id": "b5254db6-a7b6-43be-8341-3528c29a3b12",
+     "label": "Family room",
+     "count": 28,
+     "revenue": 50405000,
+     "costs": 16194335,
+     "profit": 34210665
+    },
+    {
+     "id": "371a3cdc-cbdc-4801-8a32-892f649700b4",
+     "label": "Sea view",
+     "count": 28,
+     "revenue": 39530000,
+     "costs": 14396538,
+     "profit": 25133462
+    },
+    {
+     "id": "3b7cfddc-f7be-40d7-91c3-3b25bfc76761",
+     "label": "Garden room",
+     "count": 19,
+     "revenue": 23155000,
+     "costs": 9471240,
+     "profit": 13683760
+    },
+    {
+     "id": "eb701967-b983-4c1c-b873-7ef699aaf464",
+     "label": "Budget room",
+     "count": 24,
+     "revenue": 25035000,
+     "costs": 12102800,
+     "profit": 12932200
+    },
+    {
+     "id": "69ef339a-d2d4-4a80-84be-8ff2eb2f1c6d",
+     "label": "Garden hut",
+     "count": 9,
+     "revenue": 8855000,
+     "costs": 3915595,
+     "profit": 4939405
+    }
+   ],
+   "total": {
+    "revenue": 146980000,
+    "costs": 56080508,
+    "profit": 90899492
+   }
+  },
+  "extra": {
+   "from": "2026-10-01",
+   "to": "2026-11-28",
+   "by": "extra",
+   "rows": [
+    {
+     "id": "d70043cb-dd4f-5332-92e3-450d2054c85b",
+     "label": "Breakfast",
+     "key": "breakfast",
+     "icon": "breakfast",
+     "count": 144,
+     "revenue": 21600000,
+     "costs": 8640000,
+     "profit": 12960000
+    },
+    {
+     "id": "4ea934e9-4c33-5e91-8f33-6f56e1e0a7b5",
+     "label": "Meal",
+     "key": "meal",
+     "icon": "meal",
+     "count": 48,
+     "revenue": 9600000,
+     "costs": 4320000,
+     "profit": 5280000
+    },
+    {
+     "id": "b3a7a156-20c5-50b3-8962-20c09d9bec16",
+     "label": "Beer",
+     "key": "beer",
+     "icon": "beer",
+     "count": 51,
+     "revenue": 4590000,
+     "costs": 2970000,
+     "profit": 1620000
+    },
+    {
+     "id": "a9cfd906-0226-5f37-bb7a-fb67a6687955",
+     "label": "Water bottle",
+     "key": "water",
+     "icon": "water",
+     "count": 117,
+     "revenue": 1755000,
+     "costs": 936000,
+     "profit": 819000
+    },
+    {
+     "id": "1755651a-35b5-5ac9-bbe3-419b535e06f3",
+     "label": "Laundry",
+     "key": "laundry",
+     "icon": "laundry",
+     "count": 9,
+     "revenue": 1080000,
+     "costs": 270000,
+     "profit": 810000
+    },
+    {
+     "id": "179f71b1-4f3a-4a9f-af38-16ebed5a49a4",
+     "label": "Ginger beer",
+     "key": null,
+     "icon": "soft_drink",
+     "count": 6,
+     "revenue": 192000,
+     "costs": 84000,
+     "profit": 108000
+    },
+    {
+     "id": "b8c63df7-8d8d-43be-9784-45233670395f",
+     "label": "Kottu",
+     "key": null,
+     "icon": "meal",
+     "count": 1,
+     "revenue": 120000,
+     "costs": 45000,
+     "profit": 75000
+    },
+    {
+     "id": "3e2ec900-7636-4c48-ad38-1f9719edbbc1",
+     "label": "Cola",
+     "key": null,
+     "icon": "soft_drink",
+     "count": 9,
+     "revenue": 225000,
+     "costs": 945000,
+     "profit": -720000
+    }
+   ],
+   "total": {
+    "revenue": 39162000,
+    "costs": 18210000,
+    "profit": 20952000
+   }
+  },
+  "month": {
+   "from": "2026-10-01",
+   "to": "2026-11-28",
+   "by": "month",
+   "rows": [
+    {
+     "id": "2026-10",
+     "label": "2026-10",
+     "count": 30,
+     "revenue": 42790000,
+     "costs": 17412500,
+     "profit": 25377500
+    },
+    {
+     "id": "2026-11",
+     "label": "2026-11",
+     "count": 78,
+     "revenue": 104941886,
+     "costs": 27878000,
+     "profit": 77063886
+    }
+   ],
+   "total": {
+    "revenue": 147731886,
+    "costs": 45290500,
+    "profit": 102441386
+   }
+  }
+ },
+ "balanceSheet": {
+  "asOf": "2026-11-28",
+  "assets": [
+   {
+    "accountId": "56bebb0f-97e0-5d95-83f3-0224e0fc2323",
+    "code": 1000,
+    "key": "cash_lkr",
+    "name": null,
+    "type": "asset",
+    "balance": 34298122,
+    "debit": 34298122,
+    "credit": 0
+   },
+   {
+    "accountId": "ca84fa77-ddf2-5a0a-8d47-630158cd62ee",
+    "code": 1010,
+    "key": "cash_usd",
+    "name": null,
+    "type": "asset",
+    "balance": 29564100,
+    "debit": 29564100,
+    "credit": 0
+   },
+   {
+    "accountId": "4061704d-22ad-5231-b27e-d310bad43b82",
+    "code": 1020,
+    "key": "cash_eur",
+    "name": null,
+    "type": "asset",
+    "balance": 1650000,
+    "debit": 1650000,
+    "credit": 0
+   },
+   {
+    "accountId": "5d115aa9-02f1-5b5d-ab47-8fa3e5f317bd",
+    "code": 1100,
+    "key": "bank",
+    "name": null,
+    "type": "asset",
+    "balance": 3000550,
+    "debit": 3000550,
+    "credit": 0
+   },
+   {
+    "accountId": "114d8c60-89a8-590a-b4bd-f819c4e18889",
+    "code": 1150,
+    "key": "card_clearing",
+    "name": null,
+    "type": "asset",
+    "balance": 43356090,
+    "debit": 43356090,
+    "credit": 0
+   },
+   {
+    "accountId": "5ed46196-8a3f-5e81-8345-f3cccceb2c60",
+    "code": 1200,
+    "key": "guest_receivable",
+    "name": null,
+    "type": "asset",
+    "balance": 12206000,
+    "debit": 12206000,
+    "credit": 0
+   },
+   {
+    "accountId": "c03f5c97-5749-5e8f-a4b9-2dcbb58ab09b",
+    "code": 1300,
+    "key": "inventory",
+    "name": null,
+    "type": "asset",
+    "balance": 2619000,
+    "debit": 2619000,
+    "credit": 0
+   },
+   {
+    "accountId": "a997034e-b649-58f5-b704-5593158d2f5f",
+    "code": 1450,
+    "key": "tax_reclaim",
+    "name": null,
+    "type": "asset",
+    "balance": 18000,
+    "debit": 18000,
+    "credit": 0
+   }
+  ],
+  "liabilities": [
+   {
+    "accountId": "39da6f6a-7162-5127-a1d4-f1537c7e0fd5",
+    "code": 2100,
+    "key": "tips_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -650000,
+    "debit": 0,
+    "credit": 650000
+   },
+   {
+    "accountId": "3629e070-342c-57a0-9b15-327161c8c847",
+    "code": 2110,
+    "key": "service_charge_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -943700,
+    "debit": 0,
+    "credit": 943700
+   },
+   {
+    "accountId": "b333f848-1906-51dd-a621-09d3bbcaa8bc",
+    "code": 2200,
+    "key": "taxes_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -1868526,
+    "debit": 0,
+    "credit": 1868526
+   },
+   {
+    "accountId": "a273051e-d12b-586f-9537-896a15bde645",
+    "code": 2400,
+    "key": "supplier_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -2295000,
+    "debit": 0,
+    "credit": 2295000
+   },
+   {
+    "accountId": "7fda7080-36c4-585d-9f18-ee421728e704",
+    "code": 2500,
+    "key": "commission_payable",
+    "name": null,
+    "type": "liability",
+    "balance": -5261250,
+    "debit": 0,
+    "credit": 5261250
+   }
+  ],
+  "equity": [
+   {
+    "accountId": "d4a98b08-2357-528c-b07a-d648ef749098",
+    "code": 3000,
+    "key": "owner_capital",
+    "name": null,
+    "type": "equity",
+    "balance": -15252000,
+    "debit": 0,
+    "credit": 15252000
+   },
+   {
+    "accountId": "0c0ac1d8-24c7-5317-bc93-420d77ee14c2",
+    "code": 3100,
+    "key": "owner_drawings",
+    "name": null,
+    "type": "equity",
+    "balance": 2000000,
+    "debit": 2000000,
+    "credit": 0
+   }
+  ],
+  "retainedEarnings": 102441386,
+  "totalAssets": 126711862,
+  "totalLiabilities": 11018476,
+  "totalEquity": 115693386
+ },
+ "moneyBalances": [
+  {
+   "accountId": "56bebb0f-97e0-5d95-83f3-0224e0fc2323",
+   "key": "cash_lkr",
+   "name": null,
+   "currency": "LKR",
+   "amount": 34298122,
+   "base": 34298122
+  },
+  {
+   "accountId": "ca84fa77-ddf2-5a0a-8d47-630158cd62ee",
+   "key": "cash_usd",
+   "name": null,
+   "currency": "USD",
+   "amount": 98547,
+   "base": 29564100
+  },
+  {
+   "accountId": "4061704d-22ad-5231-b27e-d310bad43b82",
+   "key": "cash_eur",
+   "name": null,
+   "currency": "EUR",
+   "amount": 5000,
+   "base": 1650000
+  },
+  {
+   "accountId": "5d115aa9-02f1-5b5d-ab47-8fa3e5f317bd",
+   "key": "bank",
+   "name": null,
+   "currency": "LKR",
+   "amount": 3000550,
+   "base": 3000550
+  },
+  {
+   "accountId": "114d8c60-89a8-590a-b4bd-f819c4e18889",
+   "key": "card_clearing",
+   "name": null,
+   "currency": "LKR",
+   "amount": 43356090,
+   "base": 43356090
+  }
+ ],
+ "openBills": [
+  {
+   "bookingId": "5090a040-ac9d-469f-9120-2ea240f7015f",
+   "lines": 9,
+   "balances": [
+    {
+     "currency": "LKR",
+     "txn": 389400,
+     "base": 389400
+    }
+   ],
+   "deposits": []
+  },
+  {
+   "bookingId": "ec74daba-5e96-44a5-8790-bf153be44d1a",
+   "lines": 4,
+   "balances": [
+    {
+     "currency": "LKR",
+     "txn": 3600000,
+     "base": 3600000
+    }
+   ],
+   "deposits": []
+  },
+  {
+   "bookingId": "faca6df7-24ce-476f-8ded-5e81c93aba08",
+   "lines": 7,
+   "balances": [
+    {
+     "currency": "LKR",
+     "txn": 60000,
+     "base": 60000
+    },
+    {
+     "currency": "USD",
+     "txn": 14000,
+     "base": 4200000
+    }
+   ],
+   "deposits": []
+  },
+  {
+   "bookingId": "eb4754a3-87ec-4a52-8856-45f92e960685",
+   "lines": 11,
+   "balances": [
+    {
+     "currency": "LKR",
+     "txn": 6995000,
+     "base": 6995000
+    }
+   ],
+   "deposits": []
+  },
+  {
+   "bookingId": "a7af6313-77e7-4358-ab10-2f2dfbfa9bcb",
+   "lines": 3,
+   "balances": [
+    {
+     "currency": "LKR",
+     "txn": 1350000,
+     "base": 1350000
+    }
+   ],
+   "deposits": []
+  }
+ ],
+ "unpaidExpenses": [
+  {
+   "id": "b36de7fc-3e04-4753-8e19-d944322fd370",
+   "property_id": "05776836-1107-4594-8d07-1005adbad825",
+   "expense_date": "2026-11-28",
+   "account_id": "b9a6d534-926c-5955-b036-24c8d49e94fe",
+   "amount_minor": 845000,
+   "currency": "LKR",
+   "fx_rate_e6": 1000000,
+   "supplier_id": null,
+   "memo": "CEB",
+   "photo_uri": null,
+   "status": "posted",
+   "recurring_id": null,
+   "period": null,
+   "entry_id": "6381f853-9741-4658-b22d-963fd1302053",
+   "created_at": "2026-11-28T05:00:00.000Z",
+   "tax_minor": null,
+   "updated_at": "2026-11-28T05:00:00.000Z",
+   "updated_by_device": "85d3ecc7-61c8-4688-b3f2-a1ce6b2af921",
+   "account_key": "exp_electricity",
+   "account_name": null,
+   "supplier_name": null,
+   "open_minor": 845000
+  },
+  {
+   "id": "8ae71d02-7eac-4279-87b9-f4e29a8b02ed",
+   "property_id": "05776836-1107-4594-8d07-1005adbad825",
+   "expense_date": "2026-11-16",
+   "account_id": "44484981-8bb9-5b0e-a8fd-dec17abbfb53",
+   "amount_minor": 450000,
+   "currency": "LKR",
+   "fx_rate_e6": 1000000,
+   "supplier_id": "4365f834-b0d1-4e95-9334-dc8a5cd01494",
+   "memo": "Plumber",
+   "photo_uri": null,
+   "status": "posted",
+   "recurring_id": null,
+   "period": null,
+   "entry_id": "ff3315b7-8398-4a4a-b19b-5bb309f61533",
+   "created_at": "2026-11-16T05:00:00.000Z",
+   "tax_minor": null,
+   "updated_at": "2026-11-16T05:00:00.000Z",
+   "updated_by_device": "85d3ecc7-61c8-4688-b3f2-a1ce6b2af921",
+   "account_key": "exp_repairs",
+   "account_name": null,
+   "supplier_name": "Lanka Wholesale",
+   "open_minor": 250000
+  }
+ ],
+ "platformOpen": {
+  "agoda": [],
+  "airbnb": []
+ },
+ "inventory": [
+  {
+   "id": "84abea12-1a74-4bfc-b701-cf15e1f529e8",
+   "property_id": "05776836-1107-4594-8d07-1005adbad825",
+   "name": "Cola 330ml",
+   "unit": "can",
+   "low_stock_milli": 6000,
+   "archived": 0,
+   "updated_at": "2026-11-27T06:02:00.000Z",
+   "updated_by_device": "85d3ecc7-61c8-4688-b3f2-a1ce6b2af921",
+   "qtyMilli": 13000,
+   "valueMinor": 1365000,
+   "avgCostMinor": 105000,
+   "low": false,
+   "refillMilli": 24000
+  },
+  {
+   "id": "38c4194b-d1d7-4794-a6d4-fe000730d0ef",
+   "property_id": "05776836-1107-4594-8d07-1005adbad825",
+   "name": "Ginger beer",
+   "unit": "bottle",
+   "low_stock_milli": 0,
+   "archived": 0,
+   "updated_at": "2026-11-27T06:05:00.000Z",
+   "updated_by_device": "85d3ecc7-61c8-4688-b3f2-a1ce6b2af921",
+   "qtyMilli": 12000,
+   "valueMinor": 168000,
+   "avgCostMinor": 14000,
+   "low": false,
+   "refillMilli": 18000
+  },
+  {
+   "id": "095f85e8-e0a5-4361-ba3d-98fdb6398ae2",
+   "property_id": "05776836-1107-4594-8d07-1005adbad825",
+   "name": "Lion lager",
+   "unit": "bottle",
+   "low_stock_milli": 12000,
+   "archived": 0,
+   "updated_at": "2026-11-15T05:00:00.000Z",
+   "updated_by_device": "85d3ecc7-61c8-4688-b3f2-a1ce6b2af921",
+   "qtyMilli": 15000,
+   "valueMinor": 750000,
+   "avgCostMinor": 50000,
+   "low": false,
+   "refillMilli": 24000
+  },
+  {
+   "id": "f79f2ef3-4c01-4198-bdbc-0ae6be99bcd7",
+   "property_id": "05776836-1107-4594-8d07-1005adbad825",
+   "name": "Water 1L",
+   "unit": "bottle",
+   "low_stock_milli": 6000,
+   "archived": 0,
+   "updated_at": "2026-11-15T05:00:00.000Z",
+   "updated_by_device": "85d3ecc7-61c8-4688-b3f2-a1ce6b2af921",
+   "qtyMilli": 42000,
+   "valueMinor": 336000,
+   "avgCostMinor": 8000,
+   "low": false,
+   "refillMilli": 48000
+  }
+ ],
+ "today_overview": {
+  "date": "2026-11-28",
+  "arrivals": [],
+  "inHouse": [
+   {
+    "id": "ec74daba-5e96-44a5-8790-bf153be44d1a",
+    "guest_name": "Elena Petrova",
+    "room_name": "Garden room",
+    "channel_name": "Booking.com",
+    "check_in": "2026-11-26",
+    "check_out": "2026-11-30",
+    "status": "checked_in",
+    "dueBase": 3600000
+   },
+   {
+    "id": "faca6df7-24ce-476f-8ded-5e81c93aba08",
+    "guest_name": "James Taylor",
+    "room_name": "Sea view",
+    "channel_name": "Walk-in",
+    "check_in": "2026-11-26",
+    "check_out": "2026-11-30",
+    "status": "checked_in",
+    "dueBase": 4260000
+   },
+   {
+    "id": "eb4754a3-87ec-4a52-8856-45f92e960685",
+    "guest_name": "Yuki Tanaka",
+    "room_name": "Family room",
+    "channel_name": "Booking.com",
+    "check_in": "2026-11-26",
+    "check_out": "2026-11-30",
+    "status": "checked_in",
+    "dueBase": 6995000
+   },
+   {
+    "id": "5090a040-ac9d-469f-9120-2ea240f7015f",
+    "guest_name": "Jonas Weber",
+    "room_name": "Garden hut",
+    "channel_name": "WhatsApp",
+    "check_in": "2026-11-25",
+    "check_out": "2026-11-30",
+    "status": "checked_in",
+    "dueBase": 389400
+   }
+  ],
+  "departures": [
+   {
+    "id": "a7af6313-77e7-4358-ab10-2f2dfbfa9bcb",
+    "guest_name": "Amelia Clarke",
+    "room_name": "Budget room",
+    "channel_name": "Booking.com",
+    "check_in": "2026-11-27",
+    "check_out": "2026-11-28",
+    "status": "checked_in",
+    "dueBase": 1350000
+   }
+  ],
+  "unpaid": [],
+  "draftExpenses": 1,
+  "unpaidBills": 2295000,
+  "lowStock": 0
+ },
+ "dashboard": {
+  "month": "2026-11",
+  "earned": 104941886,
+  "received": 105373112,
+  "paid": 25443250,
+  "fixedCosts": 15400000,
+  "variableCosts": 12467000,
+  "otherCosts": 11000,
+  "totalCosts": 27878000,
+  "netProfit": 77063886,
+  "roomNights": 78,
+  "availableNights": 140,
+  "occupancyBps": 5571,
+  "roomsRevenue": 76750000,
+  "tips": 69886,
+  "adr": 983974,
+  "revpar": 548214,
+  "upcoming": 4150000,
+  "previous": {
+   "month": "2026-10",
+   "earned": 42790000,
+   "received": 32720000,
+   "paid": 14390000,
+   "fixedCosts": 12600000,
+   "variableCosts": 4812500,
+   "otherCosts": 0,
+   "totalCosts": 17412500,
+   "netProfit": 25377500,
+   "roomNights": 30,
+   "availableNights": 155,
+   "occupancyBps": 1935,
+   "roomsRevenue": 31750000,
+   "tips": 0,
+   "adr": 1058333,
+   "revpar": 204839
+  },
+  "lastYear": {
+   "month": "2025-11",
+   "earned": 0,
+   "received": 0,
+   "paid": 0,
+   "fixedCosts": 0,
+   "variableCosts": 0,
+   "otherCosts": 0,
+   "totalCosts": 0,
+   "netProfit": 0,
+   "roomNights": 0,
+   "availableNights": 150,
+   "occupancyBps": 0,
+   "roomsRevenue": 0,
+   "tips": 0,
+   "adr": 0,
+   "revpar": 0
+  },
+  "asOf": "2026-11-28",
+  "outstandingGuests": 16594400,
+  "advancesFromGuests": 0,
+  "outstandingPlatforms": [],
+  "unpaidBills": 2295000,
+  "heldForOthers": 3700626,
+  "extras": [
+   {
+    "extraItemId": "d70043cb-dd4f-5332-92e3-450d2054c85b",
+    "key": "breakfast",
+    "name": "Breakfast",
+    "icon": "breakfast",
+    "qtyMilli": 96000,
+    "revenue": 14400000,
+    "cost": 0,
+    "estimatedCost": 5760000,
+    "margin": 8640000
+   },
+   {
+    "extraItemId": "4ea934e9-4c33-5e91-8f33-6f56e1e0a7b5",
+    "key": "meal",
+    "name": "Meal",
+    "icon": "meal",
+    "qtyMilli": 36000,
+    "revenue": 7200000,
+    "cost": 0,
+    "estimatedCost": 3240000,
+    "margin": 3960000
+   },
+   {
+    "extraItemId": "b3a7a156-20c5-50b3-8962-20c09d9bec16",
+    "key": "beer",
+    "name": "Beer",
+    "icon": "beer",
+    "qtyMilli": 43000,
+    "revenue": 3870000,
+    "cost": 450000,
+    "estimatedCost": 2040000,
+    "margin": 1380000
+   },
+   {
+    "extraItemId": "a9cfd906-0226-5f37-bb7a-fb67a6687955",
+    "key": "water",
+    "name": "Water bottle",
+    "icon": "water",
+    "qtyMilli": 77000,
+    "revenue": 1155000,
+    "cost": 48000,
+    "estimatedCost": 568000,
+    "margin": 539000
+   },
+   {
+    "extraItemId": "1755651a-35b5-5ac9-bbe3-419b535e06f3",
+    "key": "laundry",
+    "name": "Laundry",
+    "icon": "laundry",
+    "qtyMilli": 8000,
+    "revenue": 960000,
+    "cost": 0,
+    "estimatedCost": 240000,
+    "margin": 720000
+   },
+   {
+    "extraItemId": "3e2ec900-7636-4c48-ad38-1f9719edbbc1",
+    "key": null,
+    "name": "Cola",
+    "icon": "soft_drink",
+    "qtyMilli": 9000,
+    "revenue": 225000,
+    "cost": 945000,
+    "estimatedCost": 0,
+    "margin": -720000
+   },
+   {
+    "extraItemId": "179f71b1-4f3a-4a9f-af38-16ebed5a49a4",
+    "key": null,
+    "name": "Ginger beer",
+    "icon": "soft_drink",
+    "qtyMilli": 6000,
+    "revenue": 192000,
+    "cost": 84000,
+    "estimatedCost": 0,
+    "margin": 108000
+   },
+   {
+    "extraItemId": "b8c63df7-8d8d-43be-9784-45233670395f",
+    "key": null,
+    "name": "Kottu",
+    "icon": "meal",
+    "qtyMilli": 1000,
+    "revenue": 120000,
+    "cost": 0,
+    "estimatedCost": 45000,
+    "margin": 75000
+   }
+  ],
+  "channels": [
+   {
+    "channelId": "a9722dd3-e669-5822-8b47-f3186f63c1bf",
+    "key": "booking_com",
+    "name": "Booking.com",
+    "kind": "ota",
+    "revenue": 51640000,
+    "commission": 5640000,
+    "nights": 36,
+    "net": 46000000
+   },
+   {
+    "channelId": "5d7ddeff-c4c6-5959-8f0b-82faca8715b5",
+    "key": "direct",
+    "name": "Direct",
+    "kind": "direct",
+    "revenue": 30005000,
+    "commission": 0,
+    "nights": 22,
+    "net": 30005000
+   },
+   {
+    "channelId": "f927d180-9a00-5c0d-9a3e-6db21291e721",
+    "key": "whatsapp",
+    "name": "WhatsApp",
+    "kind": "direct",
+    "revenue": 17715000,
+    "commission": 0,
+    "nights": 15,
+    "net": 17715000
+   },
+   {
+    "channelId": "70905045-f4c5-5397-9214-08adf854a4f2",
+    "key": "walk_in",
+    "name": "Walk-in",
+    "kind": "direct",
+    "revenue": 3210000,
+    "commission": 0,
+    "nights": 3,
+    "net": 3210000
+   },
+   {
+    "channelId": "0d0df298-c7ab-5461-9d0d-21e3b27022fb",
+    "key": "agoda",
+    "name": "Agoda",
+    "kind": "ota",
+    "revenue": 1600000,
+    "commission": 240000,
+    "nights": 2,
+    "net": 1360000
+   }
+  ],
+  "breakEven": {
+   "fixedCosts": 15400000,
+   "contributionPerNight": 1185575,
+   "nightsNeeded": 13,
+   "nightsSold": 78
+  },
+  "cash": [
+   {
+    "accountId": "56bebb0f-97e0-5d95-83f3-0224e0fc2323",
+    "key": "cash_lkr",
+    "name": null,
+    "currency": "LKR",
+    "amount": 34298122,
+    "base": 34298122
+   },
+   {
+    "accountId": "ca84fa77-ddf2-5a0a-8d47-630158cd62ee",
+    "key": "cash_usd",
+    "name": null,
+    "currency": "USD",
+    "amount": 98547,
+    "base": 29564100
+   },
+   {
+    "accountId": "4061704d-22ad-5231-b27e-d310bad43b82",
+    "key": "cash_eur",
+    "name": null,
+    "currency": "EUR",
+    "amount": 5000,
+    "base": 1650000
+   },
+   {
+    "accountId": "5d115aa9-02f1-5b5d-ab47-8fa3e5f317bd",
+    "key": "bank",
+    "name": null,
+    "currency": "LKR",
+    "amount": 3000550,
+    "base": 3000550
+   },
+   {
+    "accountId": "114d8c60-89a8-590a-b4bd-f819c4e18889",
+    "key": "card_clearing",
+    "name": null,
+    "currency": "LKR",
+    "amount": 43356090,
+    "base": 43356090
+   }
+  ],
+  "tax": {
+   "from": "2026-11-01",
+   "to": "2026-11-28",
+   "show": true,
+   "charged": 1868526,
+   "onPurchases": 18000,
+   "toPay": 1850526
+  }
+ },
+ "forecast": {
+  "basis": {
+   "from": "2026-10-19",
+   "to": "2026-11-27",
+   "days": 40,
+   "nights": 104,
+   "occupancyBps": 5200,
+   "ratePerNight": 1003365,
+   "commissionBps": 820,
+   "extrasPerNight": 367692,
+   "variablePerNight": 66356
+  },
+  "months": [
+   {
+    "month": "2026-11",
+    "running": true,
+    "seasonal": false,
+    "availableNights": 150,
+    "bookedNights": 82,
+    "expectedNights": 83,
+    "rooms": 81903365,
+    "extras": 29358745,
+    "variableCosts": 13226056,
+    "fixedCosts": 15400000,
+    "profit": 82625054,
+    "profitIfNoMoreBookings": 81402629
+   },
+   {
+    "month": "2026-12",
+    "running": false,
+    "seasonal": false,
+    "availableNights": 155,
+    "bookedNights": 41,
+    "expectedNights": 81,
+    "rooms": 79834600,
+    "extras": 29792789,
+    "variableCosts": 10180873,
+    "fixedCosts": 14100000,
+    "profit": 85346516,
+    "profitIfNoMoreBookings": 36449513
+   },
+   {
+    "month": "2027-01",
+    "running": false,
+    "seasonal": false,
+    "availableNights": 155,
+    "bookedNights": 0,
+    "expectedNights": 81,
+    "rooms": 81272565,
+    "extras": 29783052,
+    "variableCosts": 12039186,
+    "fixedCosts": 14100000,
+    "profit": 84916431,
+    "profitIfNoMoreBookings": -14100000
+   },
+   {
+    "month": "2027-02",
+    "running": false,
+    "seasonal": false,
+    "availableNights": 140,
+    "bookedNights": 0,
+    "expectedNights": 73,
+    "rooms": 73245645,
+    "extras": 26841516,
+    "variableCosts": 10850131,
+    "fixedCosts": 14100000,
+    "profit": 75137030,
+    "profitIfNoMoreBookings": -14100000
+   }
+  ]
+ },
+ "receipts": [
+  {
+   "id": "cf36b580-3b66-4f5b-8cdc-d5a39ca8febd",
+   "sha256": "d84d482193cb01946621ff763598cae87c8a5973ee1ad47a4e97099ae36600ba",
+   "valid": true
+  },
+  {
+   "id": "d7116747-37a6-497d-9870-b6ab5b08345f",
+   "sha256": "25f0d47ec0080df2a72b3d67a694552958f10ba1782df6e50c55b3ce30976a6f",
+   "valid": true
+  },
+  {
+   "id": "04bd83fa-34cb-483a-994c-7548c90d5a4c",
+   "sha256": "4837a21411101608826531be3d60bbc5708358019fba77ffdb4efbce65e56a30",
+   "valid": true
+  },
+  {
+   "id": "fa2398b4-3cfe-4ce0-9b38-2089ecae1f78",
+   "sha256": "62db04e85856108bc41bd1db5a57eaed7d12536efbea1f067d495604d5ffca1d",
+   "valid": true
+  },
+  {
+   "id": "d5c51214-9d60-4604-8796-cd1b22ea52b3",
+   "sha256": "ffeb7de03d594189673b97a842cf741de8c52fcac8fe7f3df2ff5468287f918b",
+   "valid": true
+  },
+  {
+   "id": "d5e973ec-2bad-494b-883e-e09bb8b1f056",
+   "sha256": "199490ec8a4a0e55efbc92ea31e6370e7a7b4ebcdb4e87da03864100f2ea7c1e",
+   "valid": true
+  },
+  {
+   "id": "02ce2be4-04a9-4bdc-809c-31e22883fc79",
+   "sha256": "fbe8f7ace71b6b92ef32979650a22aa1af9206ea77cc1cb057cc9a8d5f397d68",
+   "valid": true
+  },
+  {
+   "id": "a2539401-376b-4407-9aef-d34c0846a9a9",
+   "sha256": "529f38c95c06fcb3d196323bdccdcf040c6a90fa8b5a2f0d65bc9cfff1ef61a4",
+   "valid": true
+  },
+  {
+   "id": "ab39d54f-2549-49f9-8964-6f9bbfe49b8c",
+   "sha256": "2a0cd5348bf53ed7f4ee4e5f315d35795ec0688654ac7842f4b13f236fd52f60",
+   "valid": true
+  },
+  {
+   "id": "88daf151-0dfe-4648-b6b4-307df01142d5",
+   "sha256": "76f0dc20c18ef2d7bbb2248ba8503f5f3b0d6e61db58559118b73446ae806055",
+   "valid": true
+  },
+  {
+   "id": "a3139275-2a60-41ee-a475-68643fb67607",
+   "sha256": "b14d9d351d4bdbb9759d8265ab36ca9d974a5c850f227f8eda6d6c00933f36e6",
+   "valid": true
+  },
+  {
+   "id": "e92662f8-b81e-464b-b60d-9bb8f3294b71",
+   "sha256": "38bebb6f0eb4b66f2d4e2ccc7816f9577e6cbcfad23d6abe4949bf25dd1c2c7c",
+   "valid": true
+  },
+  {
+   "id": "89061337-5683-4904-bf46-07ec9d244334",
+   "sha256": "9adc371d935505d0f6e4b584eaeb1fda4f6294d0cf63b01f8fcb717b26153365",
+   "valid": true
+  },
+  {
+   "id": "6887eee1-f85a-407d-b966-22c31d985fcd",
+   "sha256": "0c4a2a0b495e9f2bdcc97f8fc2724b160f4c419c375652409aeaeab40ca36f9c",
+   "valid": true
+  },
+  {
+   "id": "5c527b96-ec69-4243-a4e3-291726be346a",
+   "sha256": "0244edb47099d8e7a2967ef545d736f1c43bf84fc7c931d5619fa3c876094141",
+   "valid": true
+  },
+  {
+   "id": "59d7beb0-067f-4fb5-b18b-1522ec9dbf00",
+   "sha256": "eb5814be88ef1e4e6c96c43345947017b796d2d51c6960fc7c814fd720ae0e95",
+   "valid": true
+  },
+  {
+   "id": "b1be78e5-655c-4bba-8fc6-491265f11c7e",
+   "sha256": "7c17ef3e1f6d3e42a9e47af7f34a98fbd6a653e1ae76694d4f99858cee6cea10",
+   "valid": true
+  },
+  {
+   "id": "c51295b1-b70e-409d-9ebe-f01098bf0020",
+   "sha256": "13f27e818b4058d0062de145690d405771bd526a4c6fccb054af47e4facca801",
+   "valid": true
+  },
+  {
+   "id": "2c4bd244-061d-463f-a970-30f9b79b844d",
+   "sha256": "be6ca3f2db24561ffa6b21454f60216d5dcdf9ab4338bb76a508b595b922c943",
+   "valid": true
+  },
+  {
+   "id": "1498f652-21b9-4371-94a2-3ed94aa1a85c",
+   "sha256": "02514f2f2f65167f089a1fcd00b01dc9f87f23072bc1690c6359ea7a0a9d1b52",
+   "valid": true
+  },
+  {
+   "id": "3ad257d0-0416-4b56-bfdb-262d91137294",
+   "sha256": "9d9235fc9c5c058549a1c4f91e3803d2de32a423201af1321df6f28e8a49fe6d",
+   "valid": true
+  },
+  {
+   "id": "a670c73b-f46d-4d83-a532-c3847c1dcdef",
+   "sha256": "4ef51eb88bdde1f8c6f53c04964c7d21065f511301a0dfeaa640839ff593e4de",
+   "valid": true
+  },
+  {
+   "id": "775fceb6-c515-4ae6-8d0b-5e4cd7747c44",
+   "sha256": "a17ef6140bf35ceb854896f9bea953d496d08b558a170415a367c54c75e690b2",
+   "valid": true
+  },
+  {
+   "id": "d77d0f5f-89dd-43a8-b0aa-ced2aa04aa4d",
+   "sha256": "ceca8dd9c7bce171570ab04a8661e36e8c27451964620c134a536c991dbb61d0",
+   "valid": true
+  },
+  {
+   "id": "33bfe739-a466-49c7-ab1d-456050d865d2",
+   "sha256": "f2d7f951f0fe0189e039b9f894f4f354776a76a14aa08c9163c54dc205a03a93",
+   "valid": true
+  },
+  {
+   "id": "408fc271-1d3b-447c-91fb-c0b47ee67b62",
+   "sha256": "e582f104d1fc5720fbfdd23605441633c0d05b5761f72564f8da7c5a9edc6202",
+   "valid": true
+  },
+  {
+   "id": "c0d95666-c233-46ef-bbc7-06e7bb420958",
+   "sha256": "db26dbf8b7ec8569b710583dfb0d08fd6c0c2eb8d27062b0ccb138c56bddb250",
+   "valid": true
+  },
+  {
+   "id": "5fef5182-65c7-4ade-b17f-41e714b806d2",
+   "sha256": "b8e3f2e835002165cf0ac5dce19db4955ff0d0c74332f209e8e5c5b83135a13c",
+   "valid": true
+  },
+  {
+   "id": "a7b63457-b467-49b9-8881-911cc7a9f40d",
+   "sha256": "8df1ecd5df76fda445ef41a6e699663b2f379399768405317064a0ec2ec03d66",
+   "valid": true
+  },
+  {
+   "id": "549cfbdb-7dc5-4f8f-9a82-346f0e9631d0",
+   "sha256": "b7e3a827e0b201fd0b9de7fa1afb3382ff5d0cde2af25fe0ee97ae82b85d12a3",
+   "valid": true
+  },
+  {
+   "id": "8a2aad57-fd24-4f2e-a2e6-4fac78dc05d9",
+   "sha256": "f624649f8c8e5ce0bc2b7d99b666834bf3bb323e405ec776c660719508a7b30f",
+   "valid": true
+  },
+  {
+   "id": "cfcd7172-a888-466f-9917-457ccb11ca87",
+   "sha256": "689b372cfe7241d2081715bd2bc25c379ebb7d552325630e75e4f4ad00cbd6ef",
+   "valid": true
+  },
+  {
+   "id": "9b6d0db7-1e18-4287-8dac-d936382fb942",
+   "sha256": "a359be72833b10276ab05bdb3a0ebab3b24e5c199e6a968b97d0e12414fb4ab4",
+   "valid": true
+  },
+  {
+   "id": "41e3ece8-191a-4867-baa5-89fc7d45c674",
+   "sha256": "b90464553fb94841c6f2fe2c419885ac3584e1808efa17cf462d51d66ddc56f9",
+   "valid": true
+  },
+  {
+   "id": "e913761e-bf05-43b7-bfec-cc6628ff62ae",
+   "sha256": "d03fd7eb239ac86ea991611d6591445c6572776134809f3bc28bdf9e6ffdee74",
+   "valid": true
+  },
+  {
+   "id": "d92d49f6-0905-49f2-bb9d-1442af1953e4",
+   "sha256": "1d4e7c58ea1a95052060e3ce626316b4bf72f8d1694513bb40fe1a3e143ff790",
+   "valid": true
+  },
+  {
+   "id": "a10a7a8a-7961-41f4-8540-00c4177f5b0c",
+   "sha256": "fa5e7a597aa900faa32f4dfff13590f9306a581dcdb1c9a2e22da1dac27251fa",
+   "valid": true
+  },
+  {
+   "id": "55bf2a4e-e8e5-470a-a3ab-2bdd8aca40cf",
+   "sha256": "80d7cb4eefd7571d6a7ef669405a378a6d0138f354a9bb6b957334f674a0185c",
+   "valid": true
+  }
+ ]
+}

@@ -6,6 +6,8 @@
  *   git worktree add /tmp/homey-v0.1.2 v0.1.2 && ln -s "$PWD/../../node_modules" /tmp/homey-v0.1.2/node_modules
  *   node --experimental-transform-types --no-warnings --import ./test/fixtures/old-code-hooks.mjs test/fixtures/make-fixture.ts /tmp/homey-v0.1.2/packages/core v0.1.2
  * then add the version to RELEASED in test/upgrade.test.ts and remove the worktree (git worktree remove /tmp/homey-v0.1.2).
+ * What a release added goes in its own block in buildGuesthouse, behind a `typeof api.<new function>` check, so the older
+ * releases still make the same file; its new figures go in facts.ts the same way. v0.1.2 is made with the line above, unchanged.
  * Run it with the code of the release, never with the current code: the point is what the released app wrote.
  *
  * Writes test/fixtures/<version>.sql (the database as SQL text), <version>.facts.json and <version>.hbk.
@@ -64,7 +66,7 @@ export function dumpSql(db: Api, header: string): string {
 
 /**
  * A guesthouse as an owner of `api`'s version would have it: the example guesthouse with six weeks
- * of stays, plus what the example lacks. Only functions that v0.1.0/v0.1.1 have are used.
+ * of stays, plus what the example lacks. Functions of v0.1.0/v0.1.1 are used throughout; the block "What v0.1.2 added" runs only on code that has `sellBasket`.
  */
 export async function buildGuesthouse(api: Api, node: Api): Promise<{ db: Api; ctx: Api; at: { now: Date } }> {
   const random = seededRandom(20261128);
@@ -202,6 +204,73 @@ export async function buildGuesthouse(api: Api, node: Api): Promise<{ db: Api; c
   api.transferMoney(ctx, { fromAccountId: acct('cash_usd'), toAccountId: acct('cash_lkr'), amountMinor: 5_000, receivedMinor: 1_490_000, memo: 'Changed dollars' });
   const cashNow = (api.moneyBalances(ctx) as Array<{ accountId: string; amount: number }>).find((m) => m.accountId === acct('cash_lkr'));
   api.countCash(ctx, { accountId: acct('cash_lkr'), countedMinor: (cashNow?.amount ?? 0) - 1_000 });
+
+  // What v0.1.2 added (only when the code has it): product groups, tax on purchases, electricity and
+  // water, walk-in basket sales with a tip, a changed and a cancelled sale, "now / at last refill" stock.
+  if (typeof api.sellBasket === 'function') {
+    // Each action has its own instant, as on a phone (stock "at the last refill" orders its movements by time).
+    let minute = 0;
+    const tick = (d = '2026-11-27') => day(d, `${d === '2026-11-27' ? '06' : '03'}:${String(++minute).padStart(2, '0')}`);
+    tick();
+    const drinks = api.addExtraItem(ctx, { name: 'Soft drinks', icon: 'soft_drink', priceMinor: 0, isGroup: true });
+    tick();
+    const colaStock = api.addInventoryItem(ctx, { name: 'Cola 330ml', unit: 'can', lowStockMilli: 6_000 });
+    api.purchaseStock(ctx, { itemId: colaStock, qtyMilli: 12_000, totalCostMinor: 1_200_000, paid: 'cash' });
+    tick();
+    api.purchaseStock(ctx, { itemId: colaStock, qtyMilli: 12_000, totalCostMinor: 1_320_000, paid: 'cash' });
+    tick();
+    const cola = api.addExtraItem(ctx, { name: 'Cola', icon: 'soft_drink', priceMinor: 25_000, revenueAccountKey: 'rev_meals', cogsAccountKey: 'exp_cogs_food', estCostMinor: 10_500, parentId: drinks, inventoryItemId: colaStock });
+    tick();
+    const ginger = api.addExtraItem(ctx, { name: 'Ginger beer', icon: 'soft_drink', priceMinor: 32_000, revenueAccountKey: 'rev_meals', cogsAccountKey: 'exp_cogs_food', estCostMinor: 14_000, parentId: drinks, openingStockMilli: 18_000, stockUnit: 'bottle' });
+
+    // Tax on purchases: switched on; one cost carries the tax inside its amount, the older costs stay as they were.
+    tick();
+    api.setInputTax(ctx, true);
+    tick();
+    api.recordExpense(ctx, { accountId: acct('exp_repairs'), amountMinor: 118_000, taxMinor: 18_000, memo: 'Door lock, VAT in the price', paid: 'cash' });
+
+    // Electricity and water: a contract and what three stays used.
+    tick();
+    api.setUtilityContract(ctx, 'electricity', { fixedMinor: 250_000, unitMinor: 6_500 });
+    api.setUtilityContract(ctx, 'water', { fixedMinor: 80_000, unitMinor: 12_000 });
+    api.setStayUsage(ctx, a, { electricityMilli: 38_500, waterMilli: 4_200 });
+    api.setStayUsage(ctx, d, { electricityMilli: 21_000, waterMilli: 1_500 });
+    api.setStayUsage(ctx, b, { electricityMilli: 20_000 });
+
+    // Walk-in sales: one with a tip in rupees, one paid in dollars with a rounding rest, one changed, one cancelled.
+    const total = (lines: Array<{ extraItemId: string; qty: number }>) => api.priceBasket(ctx, lines).totalBase as number;
+    const basket1 = [{ extraItemId: cola, qty: 3 }, { extraItemId: ginger, qty: 2 }, { extraItemId: extra('water'), qty: 1 }];
+    tick();
+    const sale1 = api.sellBasket(ctx, { lines: basket1, tenders: [{ amountMinor: total(basket1) + 31_000, currency: 'LKR', method: 'cash' }] });
+    tick();
+    api.issueSaleReceipt(ctx, sale1.saleId, { language: 'en' });
+    const basket2 = [{ extraItemId: cola, qty: 2 }, { extraItemId: extra('beer'), qty: 2 }];
+    tick();
+    const sale2 = api.sellBasket(ctx, { lines: basket2, tenders: [{ amountMinor: total(basket2), currency: 'LKR', method: 'card' }] });
+    tick();
+    api.correctSale(ctx, sale2.saleId, { lines: [{ extraItemId: cola, qty: 1 }, { extraItemId: extra('beer'), qty: 2 }], reason: 'One cola less' });
+    const basket3 = [{ extraItemId: ginger, qty: 3 }];
+    tick();
+    const sale3 = api.sellBasket(ctx, { lines: basket3, tenders: [{ amountMinor: total(basket3), currency: 'LKR', method: 'cash' }] });
+    tick();
+    api.cancelSale(ctx, sale3.saleId, 'The guest left');
+    tick('2026-11-28');
+    const basket4 = [{ extraItemId: cola, qty: 4 }, { extraItemId: ginger, qty: 3 }, { extraItemId: extra('beer'), qty: 1 }];
+    api.sellBasket(ctx, { lines: basket4, tenders: [{ amountMinor: Math.ceil(total(basket4) / 30_000) * 100, currency: 'USD', method: 'cash' }], rates: { USD: 300_000_000 } });
+    // The same in dollars to the cent ("rest in USD"): the few rupees above the basket were a tip in v0.1.2.
+    tick('2026-11-28');
+    const basket5 = [{ extraItemId: cola, qty: 1 }, { extraItemId: ginger, qty: 1 }];
+    api.sellBasket(ctx, { lines: basket5, tenders: [{ amountMinor: Math.ceil(total(basket5) / 300), currency: 'USD', method: 'cash' }], rates: { USD: 300_000_000 } });
+    // A guest in the house pays more than the bill and the rest is a tip.
+    tick();
+    const due = owed(b, 'LKR');
+    if (due > 0) api.takePayment(ctx, { bookingId: b, tenders: [{ amountMinor: due + 20_000, currency: 'LKR', method: 'cash' }], overpaidAsTip: true });
+
+    // A stock count: two cans fewer than the book says. Cola reads "now / at last refill".
+    const book = (api.listInventory(ctx) as Array<{ id: string; qtyMilli: number }>).find((i) => i.id === colaStock);
+    tick();
+    api.countStock(ctx, { itemId: colaStock, countedMilli: (book?.qtyMilli ?? 0) - 2_000 });
+  }
 
   // Calendar link of a platform, with one night it closed.
   api.setIcalFeed(ctx, { channelId: channel('booking_com'), roomId: hut, url: 'https://ical.booking.com/v1/export?t=fixture-not-real' });

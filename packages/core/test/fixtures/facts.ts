@@ -91,6 +91,21 @@ export interface Facts {
   dashboard: unknown;
   forecast: unknown;
   receipts: unknown;
+  /** Since schema 4 (v0.1.2); absent in the facts of older versions. */
+  sales?: Record<string, unknown>;
+  taxSummary?: Record<string, unknown>;
+  taxesOwed?: unknown;
+  utilityContracts?: unknown;
+  utilityShares?: Record<string, unknown>;
+}
+
+/** The days from the first journal entry to today, for figures that are asked per day. */
+function daysWithData(ctx: CtxLike): string[] {
+  const first = ctx.db.all<{ d: string | null }>('SELECT MIN(entry_date) AS d FROM journal_entries')[0]?.d;
+  const out: string[] = [];
+  if (!first) return out;
+  for (let d = first; d <= ctx.today(); d = new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) out.push(d);
+  return out;
 }
 
 export function computeFacts(api: Api, ctx: CtxLike, version: string): Facts {
@@ -110,7 +125,16 @@ export function computeFacts(api: Api, ctx: CtxLike, version: string): Facts {
     Object.fromEntries(months.map((m) => [m, fn(`${m}-01`, monthEnd(m), m)]));
   const inHouse = api.listBookings(ctx, { status: ['checked_in'] }) as Array<{ id: string }>;
   const channels = api.listChannels(ctx) as Array<{ id: string; key: string; default_payment_model: string }>;
+  // Only the versions that have these functions (v0.1.2 and later) report them.
+  const since4: Partial<Facts> = typeof api.listSales !== 'function' ? {} : {
+    sales: Object.fromEntries(daysWithData(ctx).map((d) => [d, api.listSales(ctx, d)]).filter(([, s]) => (s as unknown[]).length > 0)),
+    taxSummary: per((from, to) => api.taxSummary(ctx, from, to)),
+    taxesOwed: api.taxesOwed(ctx),
+    utilityContracts: api.utilityContracts(ctx),
+    utilityShares: per((from, to) => Object.fromEntries(api.utilityShares(ctx, from, to) as Map<string, unknown>)),
+  };
   return {
+    ...since4,
     version,
     today,
     columns,
