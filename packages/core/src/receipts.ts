@@ -308,13 +308,21 @@ export function verifyReceipt(row: Pick<ReceiptRow, 'payload_json' | 'sha256'>):
 
 // ---------------------------------------------------------------- rendering
 
+/**
+ * The reason of a discount line, or null when it has none of its own: a discount typed without a reason is
+ * stored under the word "Discount" (in the app's language), which the bill and the receipt say once.
+ */
+export function discountReason(description: string | null | undefined): string | null {
+  const text = description?.trim();
+  return !text || LANGS.some((x) => t(x, 'receipt.discount') === text) ? null : text;
+}
+
 /** The name of a receipt line as the receipt prints it ("Room night", "Breakfast", "Discount (reason)"). */
 export function receiptLineLabel(l: ReceiptLine, lang: Lang): string {
   if (l.kind === 'night') return t(lang, 'receipt.night');
   if (l.kind === 'discount') {
-    // A discount typed without a reason is stored under the word "Discount" (in the app's language): print it once.
-    const plain = !l.description || LANGS.some((x) => t(x, 'receipt.discount') === l.description);
-    return `${t(lang, 'receipt.discount')}${plain ? '' : ` (${l.description})`}`;
+    const reason = discountReason(l.description);
+    return `${t(lang, 'receipt.discount')}${reason ? ` (${reason})` : ''}`;
   }
   if (l.kind === 'fee') return t(lang, `receipt.${l.description === 'no_show_fee' ? 'no_show_fee' : 'cancellation_fee'}`);
   if (l.kind === 'ride') {

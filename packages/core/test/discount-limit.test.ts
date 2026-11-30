@@ -85,3 +85,15 @@ describe('a discount is never more than the bill', () => {
     expect(previewCheckout(w.ctx, id)).toMatchObject({ due: -1_056_000, credit: 1_056_000, discountTooLarge: false });
   });
 });
+
+describe('a discount without a reason is called "Discount" once', () => {
+  it('the word itself, in any language, is no reason; a typed reason is', async () => {
+    const { discountReason } = await import('../src');
+    expect(discountReason('Discount')).toBeNull();
+    expect(discountReason('වට්ටම')).toBeNull();
+    expect(discountReason('தள்ளுபடி')).toBeNull();
+    expect(discountReason('  ')).toBeNull();
+    expect(discountReason(null)).toBeNull();
+    expect(discountReason('Returning guest')).toBe('Returning guest');
+  });
+});

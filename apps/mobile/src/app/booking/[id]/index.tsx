@@ -16,6 +16,7 @@ import {
   defaultExtraName,
   diffDays,
   discountLimit,
+  discountReason,
   getFolio,
   getRate,
   guestStayCount,
@@ -100,7 +101,11 @@ export default function FolioScreen() {
   const [waterUsed, setWaterUsed] = useState('');
 
   const lineName = (l: FolioLineView): string => {
-    if (l.kind === 'discount') return `${t('receipt.discount')}${l.description ? ` · ${l.description}` : ''}`;
+    if (l.kind === 'discount') {
+      // Typed without a reason, a discount is stored under the word "Discount": said once, as on the receipt.
+      const reason = discountReason(l.description);
+      return `${t('receipt.discount')}${reason ? ` · ${reason}` : ''}`;
+    }
     if (l.kind === 'fee') return t(`receipt.${l.description === 'no_show_fee' ? 'no_show_fee' : 'cancellation_fee'}`);
     if (l.kind === 'ride') {
       try {
