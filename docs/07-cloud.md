@@ -188,8 +188,8 @@ event needs to wait for another). Stripe or the database not answering: 500, log
 | paid (also 100 % code) | `active`, true | true | plan cloud, `paidUntil` = period end | "Cloud is on, paid until <period end>." Manage payment | On, "Paid", Paid until, Manage payment |
 | renewed | `active`, new period end | true | as above | as above | as above |
 | monthly ↔ yearly in the portal | `active`, plan cloud, new period end | true | as above | as above | as above |
-| renewal failed, Stripe retrying | `past_due`, true | true | plan cloud, status past_due | "The payment could not be taken; Cloud keeps working while you fix it in Manage payment." | On, "Payment due", the same sentence, Manage payment |
-| Stripe gave up, "mark as unpaid" | `unpaid`, false | false | plan free, status unpaid | "The payment could not be taken, so Cloud has stopped; fix it in Manage payment." | Off, "Payment due", the same sentence, Manage payment, no Start Cloud |
+| renewal failed, Stripe retrying | `past_due`, true | true | plan cloud, status past_due | "The payment could not be taken; Cloud keeps working while you fix it in Manage payment." | On, "Payment due" (no "Paid until"), the same sentence, Manage payment |
+| Stripe gave up, "mark as unpaid" | `unpaid`, false | false | plan free, status unpaid | "The payment could not be taken, so Cloud has stopped; fix it in Manage payment." | Off, "Payment due" (no "Paid until"), the same sentence, Manage payment, no Start Cloud |
 | first payment waiting (3-D Secure, slow method) | `incomplete`, false | false | plan free | "Cloud is off." | Off, "Waiting for payment", Manage payment, no Start Cloud |
 | stopped "at the end of the period" | `active`, `cancel_at` set, true | true | plan cloud, `stopsAt` | "Cloud is on until <date>, then it stops." | On, "Paid", "Cloud stops on <date> and keeps working until then." |
 | period ended, or Stripe gave up with "cancel" | `canceled`, false | false | plan free | "Cloud has stopped." Start Cloud | Off, "Stopped", Start Cloud, Manage payment (invoices) |

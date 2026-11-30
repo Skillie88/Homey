@@ -200,7 +200,8 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
               <dd>{live ? t.plan_cloud : t.plan_free}</dd>
               <dt>{t.status}</dt>
               <dd>{statusName(p.status)}</dd>
-              {p.currentPeriodEnd ? (
+              {/* Not while a payment is due or open: that period end is the end of the period that was not paid. */}
+              {p.currentPeriodEnd && p.status !== 'past_due' && standing(p.status) !== 'fixable' ? (
                 <>
                   <dt>{t.renews}</dt>
                   <dd>{p.currentPeriodEnd.slice(0, 10)}</dd>
