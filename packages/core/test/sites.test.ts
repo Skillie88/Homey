@@ -1,6 +1,8 @@
+import { randomBytes } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
-import { MAP_LINK_MAX, guesthouseSlug, mapLink, phoneDigits, phoneDisplay, slugCandidates, slugify, stripJpegMetadata, whatsappNumber } from '../src';
+import { MAP_LINK_MAX, RESERVED_SLUGS, guesthouseSlug, mapLink, phoneDigits, phoneDisplay, romanize, slugCandidates, slugify, stripJpegMetadata, whatsappNumber } from '../src';
 
 describe('address of a guesthouse page', () => {
   const taken = (...slugs: string[]) => (slug: string) => slugs.includes(slug);
@@ -22,15 +24,48 @@ describe('address of a guesthouse page', () => {
   it('never hands out an address of the site itself, and copes with other scripts', () => {
     expect(guesthouseSlug('Demo', 'Kandy', taken())).toBe('demo-kandy');
     expect(guesthouseSlug('API', null, taken())).toBe('api-2');
-    expect(guesthouseSlug('නිවස', 'Galle', taken())).toBe('galle');
-    expect(guesthouseSlug('நிலா', null, taken())).toBe('guesthouse');
+    // Sinhala and Tamil names get their own address in latin letters.
+    expect(guesthouseSlug('නිවස', 'Galle', taken())).toBe('nivasa');
+    expect(guesthouseSlug('නිවස', 'Galle', taken('nivasa'))).toBe('nivasa-galle');
+    expect(guesthouseSlug('நிலா', null, taken())).toBe('nila');
+    expect(guesthouseSlug('🌴🌴', 'ඇල්ල', taken())).toBe('ella');
+    expect(guesthouseSlug('🌴🌴', null, taken())).toBe('guesthouse');
   });
 });
 
 describe('my website', () => {
+  it('writes Sinhala and Tamil in latin letters for the address', () => {
+    expect(['සන්සෙට් ගෙස්ට් හවුස්', 'ශ්‍රී ලංකා නිවාසය', 'නුවරඑළිය', 'මල් ගෙදර', 'யாழ்ப்பாணம்', 'கடற்கரை விடுதி', 'Sunset නිවස'].map((n) => slugify(romanize(n)))).toEqual([
+      'sanset-gest-havus',
+      'shri-lanka-nivasaya',
+      'nuvaraeliya',
+      'mal-gedara',
+      'yazhppanam',
+      'katarkarai-vituthi',
+      'sunset-nivasa',
+    ]);
+  });
+
+  it('always has a free address, however many guesthouses share a name', () => {
+    // As the server does it (save_my_site): the first candidate that is valid, not reserved and not taken.
+    const valid = /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/;
+    const taken = new Set<string>();
+    const random = (n: number) => new Uint8Array(randomBytes(n));
+    for (const name of ['ගෙස්ට් හවුස්', '🌴', 'நிலா']) {
+      for (let i = 0; i < 40; i++) {
+        const candidates = slugCandidates(name, null, { random });
+        expect(candidates.length).toBeLessThanOrEqual(20);
+        const pick = candidates.find((c) => valid.test(c) && !/--/.test(c) && !RESERVED_SLUGS.includes(c) && !taken.has(c));
+        expect(pick, `${name} #${i + 1}`).toBeTruthy();
+        taken.add(pick!);
+      }
+    }
+    expect(taken.size).toBe(120);
+  });
+
   it('offers the server addresses in the order guesthouseSlug would pick them', () => {
-    expect(slugCandidates('Palm Rest', 'Ella', 4)).toEqual(['palm-rest', 'palm-rest-ella', 'palm-rest-ella-2', 'palm-rest-ella-3']);
-    expect(slugCandidates('Home', null, 3)).toEqual(['home', 'home-2', 'home-3']);
+    expect(slugCandidates('Palm Rest', 'Ella', { count: 4 })).toEqual(['palm-rest', 'palm-rest-ella', 'palm-rest-ella-2', 'palm-rest-ella-3']);
+    expect(slugCandidates('Home', null, { count: 3 })).toEqual(['home', 'home-2', 'home-3']);
   });
 
   it('writes a WhatsApp number the way wa.me wants it', () => {

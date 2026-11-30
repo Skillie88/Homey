@@ -104,8 +104,10 @@ Two separate environments (set-up follows the AppjeBoekhouding site):
   facts, and a button that stays in reach to book direct on WhatsApp. Filled today with the example
   guesthouse (`apps/web/src/sites/example.ts`, drawn stand-ins for photos, marked as an example);
   a guesthouse's own page is filled from My website (part of the Cloud plan, shown only while the plan is active) with the owner's own photos. The
-  address is the name, or name plus place when the name is taken (`guesthouseSlug` in
-  `packages/core/src/sites.ts`).
+  address is the name, or name plus place when the name is taken, then with a number, and last
+  with a short random ending, so an address is always found (`slugCandidates` in
+  `packages/core/src/sites.ts`). A name in Sinhala or Tamil is written in latin letters for it
+  (`romanize`: “නිවස” → `nivasa`, “நிலா” → `nila`).
 * **The app in the browser** (`/app?account=1`; signing in on the site lands here): the same build as
   the demo, with the visitor's own guesthouse. The sign-in is the website's (magic link or Google), so
   there is nothing to sign in to twice. Each account keeps its own copy in the browser. An account

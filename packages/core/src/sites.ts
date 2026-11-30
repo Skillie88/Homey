@@ -8,11 +8,11 @@
 /** Addresses that belong to the site itself and can never be a guesthouse. */
 export const RESERVED_SLUGS = ['www', 'app', 'api', 'admin', 'demo', 'demo-app', 'stay', 'login', 'account', 'dashboard', 'legal', 'help', 'support', 'mail', 'homesty', 'en', 'si', 'ta'];
 
-/** Lower-case latin letters, digits and single hyphens; accents are dropped, other scripts leave nothing. */
+/** Lower-case latin letters, digits and single hyphens; accents are dropped, other scripts leave nothing (see `romanize`). */
 export function slugify(text: string): string {
   return text
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-')
@@ -21,24 +21,88 @@ export function slugify(text: string): string {
     .replace(/-+$/g, '');
 }
 
+/**
+ * Sinhala and Tamil letters in latin letters, the way people write them in a web address or a text
+ * message ("නිවස" → "nivasa", "ඇල්ල" → "ella", "நிலா" → "nila"): one table per script, a consonant
+ * carries its "a" unless a vowel sign or the virama follows. Long vowels are written short, as is
+ * usual in addresses. Other characters are left as they are. Only for addresses: not a scholarly
+ * transliteration, and never shown as the guesthouse's name.
+ */
+const SINHALA: Record<string, string> = {
+  අ: 'a', ආ: 'a', ඇ: 'e', ඈ: 'e', ඉ: 'i', ඊ: 'i', උ: 'u', ඌ: 'u', ඍ: 'ru', ඎ: 'ru', ඏ: 'lu', ඐ: 'lu', එ: 'e', ඒ: 'e', ඓ: 'ai', ඔ: 'o', ඕ: 'o', ඖ: 'au',
+  'ං': 'n', 'ඃ': 'h',
+};
+const SINHALA_CONSONANTS: Record<string, string> = {
+  ක: 'k', ඛ: 'kh', ග: 'g', ඝ: 'gh', ඞ: 'ng', ඟ: 'ng', ච: 'ch', ඡ: 'chh', ජ: 'j', ඣ: 'jh', ඤ: 'ny', ඥ: 'gn', ඦ: 'nj',
+  ට: 't', ඨ: 'th', ඩ: 'd', ඪ: 'dh', ණ: 'n', ඬ: 'nd', ත: 'th', ථ: 'th', ද: 'd', ධ: 'dh', න: 'n', ඳ: 'nd',
+  ප: 'p', ඵ: 'ph', බ: 'b', භ: 'bh', ම: 'm', ඹ: 'mb', ය: 'y', ර: 'r', ල: 'l', ව: 'v', ශ: 'sh', ෂ: 'sh', ස: 's', හ: 'h', ළ: 'l', ෆ: 'f',
+};
+const SINHALA_SIGNS: Record<string, string> = {
+  'ා': 'a', 'ැ': 'e', 'ෑ': 'e', 'ි': 'i', 'ී': 'i', 'ු': 'u', 'ූ': 'u', 'ෘ': 'ru', 'ෲ': 'ru', 'ෟ': 'lu', 'ෳ': 'lu',
+  'ෙ': 'e', 'ේ': 'e', 'ෛ': 'ai', 'ො': 'o', 'ෝ': 'o', 'ෞ': 'au', '්': '',
+};
+const TAMIL: Record<string, string> = { அ: 'a', ஆ: 'a', இ: 'i', ஈ: 'i', உ: 'u', ஊ: 'u', எ: 'e', ஏ: 'e', ஐ: 'ai', ஒ: 'o', ஓ: 'o', ஔ: 'au', 'ஃ': 'h' };
+const TAMIL_CONSONANTS: Record<string, string> = {
+  க: 'k', ங: 'ng', ச: 's', ஞ: 'ny', ட: 't', ண: 'n', த: 'th', ந: 'n', ப: 'p', ம: 'm', ய: 'y', ர: 'r', ல: 'l', வ: 'v', ழ: 'zh', ள: 'l', ற: 'r', ன: 'n',
+  ஜ: 'j', ஷ: 'sh', ஸ: 's', ஹ: 'h', ஶ: 'sh',
+};
+const TAMIL_SIGNS: Record<string, string> = { 'ா': 'a', 'ி': 'i', 'ீ': 'i', 'ு': 'u', 'ூ': 'u', 'ெ': 'e', 'ே': 'e', 'ை': 'ai', 'ொ': 'o', 'ோ': 'o', 'ௌ': 'au', 'ௗ': '', '்': '' };
+
+export function romanize(text: string): string {
+  let out = '';
+  let pending: string | null = null;
+  const flush = () => {
+    if (pending !== null) out += `${pending}a`;
+    pending = null;
+  };
+  for (const ch of text) {
+    const consonant = SINHALA_CONSONANTS[ch] ?? TAMIL_CONSONANTS[ch];
+    const sign = SINHALA_SIGNS[ch] ?? TAMIL_SIGNS[ch];
+    if (consonant !== undefined) {
+      flush();
+      pending = consonant;
+    } else if (sign !== undefined) {
+      if (pending !== null) out += pending + sign;
+      pending = null;
+    } else if (ch === '\u200d' || ch === '\u200c') {
+      // Joiners only change how letters are drawn.
+    } else {
+      flush();
+      out += SINHALA[ch] ?? TAMIL[ch] ?? ch;
+    }
+  }
+  flush();
+  return out;
+}
+
+const slug = (text: string | null | undefined) => slugify(romanize(text ?? ''));
+
 export function guesthouseSlug(name: string, place: string | null | undefined, isTaken: (slug: string) => boolean): string {
-  const free = (slug: string) => slug.length >= 3 && !RESERVED_SLUGS.includes(slug) && !isTaken(slug);
-  // A name in Sinhala or Tamil script has no latin form of its own: the place then carries the address.
-  const base = slugify(name) || slugify(place ?? '') || 'guesthouse';
+  const free = (candidate: string) => candidate.length >= 3 && !RESERVED_SLUGS.includes(candidate) && !isTaken(candidate);
+  // Sinhala and Tamil are written in latin letters first (`romanize`); a name with no letters at all leaves the place.
+  const base = slug(name) || slug(place) || 'guesthouse';
   if (free(base)) return base;
-  const where = slugify(place ?? '');
+  const where = slug(place);
   const withPlace = where && !base.endsWith(where) ? `${base}-${where}`.slice(0, 48).replace(/-+$/g, '') : base;
   if (free(withPlace)) return withPlace;
   for (let n = 2; ; n++) if (free(`${withPlace}-${n}`)) return `${withPlace}-${n}`;
 }
 
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
 /**
  * The addresses to offer the server on the first publish, best first: name, name + place, then
- * with a number. The server takes the first one that is free and not reserved (save_my_site).
+ * with a number, and last a few with a random ending, so there is always a free one however many
+ * guesthouses share the name (the server takes at most 20 and picks the first free one that is not
+ * reserved, save_my_site). `random(n)` gives n random bytes; without it no random endings.
  */
-export function slugCandidates(name: string, place: string | null | undefined, count = 12): string[] {
+export function slugCandidates(name: string, place: string | null | undefined, opts: { count?: number; random?: (n: number) => Uint8Array } = {}): string[] {
   const out: string[] = [];
-  while (out.length < count) out.push(guesthouseSlug(name, place, (slug) => out.includes(slug)));
+  while (out.length < (opts.count ?? 12)) out.push(guesthouseSlug(name, place, (candidate) => out.includes(candidate)));
+  if (opts.random) {
+    const base = out[0].slice(0, 40).replace(/-+$/g, '');
+    for (let i = 0; i < 4; i++) out.push(`${base}-${Array.from(opts.random(5), (b) => LETTERS[b % LETTERS.length]).join('')}`);
+  }
   return out;
 }
 

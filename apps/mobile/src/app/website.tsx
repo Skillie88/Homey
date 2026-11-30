@@ -312,7 +312,7 @@ export default function WebsiteScreen() {
     setBusy('publish');
     setDone(null);
     try {
-      const saved = await saveMySite(cfg, { propertyId: ctx.propertyId, design, content: c, publish, slugCandidates: slugCandidates(c.name, c.place) });
+      const saved = await saveMySite(cfg, { propertyId: ctx.propertyId, design, content: c, publish, slugCandidates: slugCandidates(c.name, c.place, { random }) });
       setSite(saved);
       // What is stored: the map link without its tracking part.
       setForm((f) => ({ ...f, map: c.map }));
