@@ -1,4 +1,5 @@
--- Accounts: who may link a guesthouse, and deleting while a payment runs. Safe to apply more than once.
+-- Accounts: who may link a guesthouse, deleting while a payment runs, and staff added before they
+-- have an account. Safe to apply more than once.
 --
 -- 1. claim_property(p_property_id, p_again default false) replaces claim_property(p_property_id).
 --    A guesthouse id that nobody is a member of may be claimed only when nothing of someone else
@@ -14,6 +15,8 @@
 -- 2. delete_my_data refuses with `subscription_active` while a payment can still charge the owner
 --    (private.subscription_running): otherwise the owner loses access to it (the membership is
 --    deleted, the account page lists nothing, the payment portal says owner_only) and keeps paying.
+-- 3. add_member for an e-mail without an account keeps an invitation (public.member_invites); a
+--    trigger on auth.users lets that person in when the account is made (their first sign-in).
 
 -- ------------------------------------------------------------------ helpers
 
@@ -80,7 +83,7 @@ grant execute on function public.claim_property(text, boolean) to authenticated,
 
 -- ------------------------------------------------------------ delete_my_data
 
--- Same as 0004_sync.sql, plus: refused while a payment runs.
+-- Same as 0004_sync.sql, plus: refused while a payment runs, and the invitations go too.
 create or replace function public.delete_my_data(p_property_id text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -114,9 +117,92 @@ begin
   delete from public.backups where property_id = p_property_id;
   delete from public.import_drafts where property_id = p_property_id;
   delete from public.inbound_addresses where property_id = p_property_id;
+  delete from public.member_invites where property_id = p_property_id;
   delete from public.property_members where property_id = p_property_id;
 
   update public.deletion_requests set completed_at = now(), rows_deleted = v_total where id = v_id;
   return jsonb_build_object('request_id', v_id, 'rows_deleted', v_total, 'storage_paths', v_paths);
 end;
 $$;
+
+-- --------------------------------------------------------------- invitations
+
+-- Staff the owner added before they had an account. Server only: RLS on, no policies, no grants.
+create table if not exists public.member_invites (
+  property_id text not null,
+  email text not null check (email = lower(btrim(email)) and email <> ''),
+  role text not null check (role in ('manager', 'staff')),
+  app_user_id text,
+  invited_by uuid,
+  created_at timestamptz not null default now(),
+  primary key (property_id, email)
+);
+create index if not exists member_invites_email_idx on public.member_invites (email);
+alter table public.member_invites enable row level security;
+revoke all on public.member_invites from public, anon, authenticated;
+
+-- Same contract as 0002_cloud.sql; an e-mail without an account becomes an invitation instead of
+-- `user_not_found`. Answer: {user_id, role} or, for an invitation, {user_id: null, role, invited: true}.
+create or replace function public.add_member(p_property_id text, p_email text, p_role text, p_app_user_id text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_user uuid;
+  v_email text := lower(btrim(coalesce(p_email, '')));
+begin
+  if private.require_member(p_property_id) <> 'owner' then
+    raise exception 'owner_only' using errcode = 'PT403';
+  end if;
+  if p_role not in ('manager', 'staff') then
+    raise exception 'invalid_role' using errcode = 'PT400';
+  end if;
+  if v_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' or length(v_email) > 254 then
+    raise exception 'invalid_email' using errcode = 'PT400';
+  end if;
+  select u.id into v_user from auth.users u where lower(u.email) = v_email;
+  if v_user is null then
+    insert into public.member_invites (property_id, email, role, app_user_id, invited_by)
+    values (p_property_id, v_email, p_role, p_app_user_id, (select auth.uid()))
+    on conflict (property_id, email) do update
+      set role = excluded.role, app_user_id = excluded.app_user_id, invited_by = excluded.invited_by, created_at = now();
+    return jsonb_build_object('user_id', null, 'role', p_role, 'invited', true);
+  end if;
+  insert into public.property_members (property_id, user_id, role, app_user_id)
+  values (p_property_id, v_user, p_role, p_app_user_id)
+  on conflict (property_id, user_id) do update set role = excluded.role, app_user_id = excluded.app_user_id
+    where public.property_members.role <> 'owner';
+  delete from public.member_invites where property_id = p_property_id and email = v_email;
+  return jsonb_build_object('user_id', v_user, 'role', p_role);
+end;
+$$;
+
+-- A new account (Supabase makes it when the person first asks for a sign-in code): the guesthouses
+-- that invited this e-mail let it in. Signing in still needs the code sent to that e-mail. Never
+-- stops the account from being made: a failure here only leaves the invitation waiting.
+create or replace function private.accept_member_invites() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_email text := lower(btrim(coalesce(new.email, '')));
+begin
+  if v_email = '' then
+    return new;
+  end if;
+  begin
+    insert into public.property_members (property_id, user_id, role, app_user_id)
+    select i.property_id, new.id, i.role, i.app_user_id
+      from public.member_invites i
+     where i.email = v_email
+       and exists (select 1 from public.property_members o where o.property_id = i.property_id and o.role = 'owner')
+    on conflict (property_id, user_id) do nothing;
+    delete from public.member_invites where email = v_email;
+  exception when others then
+    raise warning 'accept_member_invites: % (%)', sqlerrm, sqlstate;
+  end;
+  return new;
+end;
+$$;
+revoke execute on function private.accept_member_invites() from public;
+
+drop trigger if exists homey_accept_member_invites on auth.users;
+create trigger homey_accept_member_invites
+  after insert or update of email on auth.users
+  for each row execute function private.accept_member_invites();

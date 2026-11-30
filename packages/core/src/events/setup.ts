@@ -920,6 +920,20 @@ export function addUser(ctx: Ctx, input: { name: string; role: UserRow['role'] }
   return id;
 }
 
+/**
+ * The app user for a staff member the owner lets in through Cloud: the active user with this name
+ * (any case, outer spaces ignored) and role when there is one, else a new one. Adding the same person
+ * again, for instance after a failed attempt, never makes a second user.
+ */
+export function staffUser(ctx: Ctx, input: { name: string; role: UserRow['role'] }): string {
+  const existing = ctx.db.scalar<string | null>(
+    'SELECT id FROM users WHERE property_id = ? AND role = ? AND active = 1 AND lower(trim(name)) = lower(?) ORDER BY updated_at, id LIMIT 1',
+    [ctx.propertyId, input.role, input.name.trim()],
+    null,
+  );
+  return existing ?? addUser(ctx, input);
+}
+
 // ---------------------------------------------------------------- accounts
 
 export function updateAccount(ctx: Ctx, id: string, patch: { name?: string | null; cost_behavior?: 'fixed' | 'variable' | null; archived?: number }): void {

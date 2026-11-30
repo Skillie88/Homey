@@ -551,9 +551,10 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
   /**
    * Accounts (0016): a guesthouse id is linked only to the account it belongs to. After "Delete my
    * Cloud data" nothing re-links it by itself, nobody else can take it over (with its paid
-   * subscription), and the data cannot be deleted while the payment still runs.
+   * subscription), and the data cannot be deleted while the payment still runs. Staff can be added
+   * before they have an account and are let in at their first sign-in.
    */
-  it('accounts: deletion waits for the payment, a deleted guesthouse stays the owner\'s', () => {
+  it('accounts: deletion waits for the payment, a deleted guesthouse stays the owner\'s, staff are let in later', () => {
     const own = randomUUID();
     const kamal = randomUUID();
     const other = randomUUID();
@@ -564,8 +565,19 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
     expect(claim(own)).toEqual({ property_id: H, role: 'owner' });
     asService(`insert into public.subscriptions (property_id, stripe_customer_id, plan, status) values (${lit(H)}, 'cus_nimal', 'cloud', 'active')`);
-    psql(`insert into auth.users (id, email) values (${lit(kamal)}, 'kamal@example.test')`);
-    asUser(own, `select public.add_member(${lit(H)}, 'kamal@example.test', 'staff', 'app-kamal')`);
+
+    // Staff without an account yet: an invitation, not "user_not_found"; added twice, still one.
+    expect(JSON.parse(asUser(own, `select public.add_member(${lit(H)}, ' Kamal@Example.test ', 'staff', 'app-kamal')`))).toEqual({ user_id: null, role: 'staff', invited: true });
+    expect(JSON.parse(asUser(own, `select public.add_member(${lit(H)}, 'kamal@example.test', 'staff', 'app-kamal')`))).toMatchObject({ invited: true });
+    expect(psql(`select count(*) from public.member_invites where property_id = ${lit(H)}`)).toBe('1');
+    expect(() => asUser(own, `select * from public.member_invites`)).toThrow(/permission denied/);
+    expect(() => asUser(own, `select public.add_member(${lit(H)}, 'not an e-mail', 'staff', null)`)).toThrow(/invalid_email/);
+    expect(() => asUser(other, `select public.add_member(${lit(H)}, 'x@example.test', 'staff', null)`)).toThrow(/not_a_member/);
+    // Kamal asks for a sign-in code: Supabase makes the account, and he is let in as the owner said.
+    psql(`insert into auth.users (id, email) values (${lit(kamal)}, 'KAMAL@example.test')`);
+    expect(members()).toBe('owner:-,staff:app-kamal');
+    expect(psql(`select count(*) from public.member_invites where property_id = ${lit(H)}`)).toBe('0');
+    expect(JSON.parse(asUser(kamal, 'select coalesce(jsonb_agg(property_id), \'[]\') from public.property_members'))).toEqual([H]);
 
     // The payment runs: nothing is deleted, everything stays as it was.
     expect(() => asUser(own, `select public.delete_my_data(${lit(H)})`)).toThrow(/subscription_active/);
@@ -582,7 +594,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     expect(members()).toBe('');
     expect(psql(`select status from public.subscriptions where property_id = ${lit(H)}`)).toBe('canceled');
 
-    // A staff phone that knows the id, or anyone else, cannot become owner of it, also not later.
+    // The staff phone that knows the id, or anyone else, cannot become owner of it, also not later.
     expect(() => claim(kamal)).toThrow(/property_unavailable/);
     expect(() => claim(other, true)).toThrow(/property_unavailable/);
     // The owner's own app or browser linking by itself (an older app, the 5-minute timer): refused.
