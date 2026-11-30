@@ -180,6 +180,15 @@ platforms' calendars, is block 1 and needs no Cloud).
   at most three redirects by hand, checks each one against the same list, connects only to public
   addresses (checked on the address it really connects to), stops after 2 MB and 15 s, and answers
   only with a whole calendar (`BEGIN:VCALENDAR` … `END:VCALENDAR`).
+* **Reservation or closed night** (`blockKind`, `packages/core/src/ical.ts`). A platform calendar
+  has dates and a SUMMARY only. Airbnb writes `Reserved` for a reservation (with the reservation
+  link in DESCRIPTION) and `Airbnb (Not available)` for nights the host or Airbnb closed.
+  Booking.com writes `CLOSED - Not available` for every taken night, a reservation as well, so its
+  nights are never taken for a reservation. Agoda (not confirmed with a real feed): `Booked` or
+  `Reserved` and the like count as a reservation, `Blocked` or `Not available` as closed. Anything
+  else is "not said". Only a reservation of at most 28 nights (`LONG_STAY_NIGHTS`) becomes a booking
+  without a question (`bookingFromBlock` refuses the others unless `deliberate`); every kind blocks
+  the room on the calendar, in the double-booking warnings and in the feed the other platforms read.
 * **Link.** `<site>/ical/<token>.ics`. `ensure_calendar_link(p_property_id, p_room_id)` (migration
   `0007_calendar_links.sql`, owner or manager, room must have synced) returns the room's token and
   creates it on first use: 64 random hex characters, one per room, the same on every call. Table

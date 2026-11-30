@@ -1,7 +1,7 @@
 import { acct, ensurePlatformReceivable, platformReceivableKey } from '../accounts';
 import { type Ctx, DomainError, audit, stamp } from '../db';
 import { addDays, assertDate, diffDays, nightsOf } from '../dates';
-import { type BookingSpan, type IcalBlockRow, explainIcalBlocks, matchBlocks } from '../ical';
+import { type BlockKind, type BookingSpan, type IcalBlockRow, LONG_STAY_NIGHTS, blockKind, explainIcalBlocks, matchBlocks } from '../ical';
 import { stableId } from '../ids';
 import { cr, dr, post, reverse } from '../ledger';
 import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, isCurrency } from '../money';
@@ -298,20 +298,48 @@ export function createBooking(ctx: Ctx, input: BookingInput): string {
   return id;
 }
 
+/** What "Add as booking" would make of a platform calendar block, shown to the owner before saving. */
+export interface BlockOffer {
+  nights: number;
+  rateMinor: number;
+  currency: string;
+  /** Nights × the room's rate: the income the booking would bring. */
+  totalMinor: number;
+  kind: BlockKind;
+  /** May be added without a question: a reservation (`stay`) of at most LONG_STAY_NIGHTS nights. */
+  plain: boolean;
+}
+
+function loadBlock(ctx: Ctx, blockId: string) {
+  const block = ctx.db.get<IcalBlockRow & { channel_name: string; channel_key: string }>(
+    'SELECT b.*, c.name AS channel_name, c.key AS channel_key FROM ical_blocks b JOIN channels c ON c.id = b.channel_id WHERE b.id = ? AND b.property_id = ? AND b.archived = 0',
+    [blockId, ctx.propertyId],
+  );
+  if (!block) throw new DomainError('block_not_found');
+  return block;
+}
+
+export function blockOffer(ctx: Ctx, blockId: string): BlockOffer {
+  const block = loadBlock(ctx, blockId);
+  const nights = diffDays(block.start_date, block.end_date);
+  const rate = rateFor(ctx, block.room_id, block.start_date);
+  const kind = blockKind(block.summary, block.channel_key);
+  return { nights, rateMinor: rate.rateMinor, currency: rate.currency, totalMinor: rate.rateMinor * nights, kind, plain: kind === 'stay' && nights <= LONG_STAY_NIGHTS };
+}
+
 /**
- * One tap from a platform calendar night to a booking: that room, those dates, that platform as the
- * channel (its commission and payment model) and the room's own rate, for a guest named after the
- * platform. A calendar carries no name and no price, so both stay editable like any booking.
+ * From a platform calendar night to a booking: that room, those dates, that platform as the channel
+ * (its commission and payment model) and the room's own rate, for a guest named after the platform.
+ * A calendar carries no name and no price, so both stay editable like any booking.
+ * Without `deliberate` only a plain reservation is booked (`BlockOffer.plain`); nights the platform
+ * closed, nights it does not say anything about and very long stays need the owner's own yes
+ * (`deliberate: true`, after showing `blockOffer`), so "Add all" never turns them into income.
  * Safe to call twice: when a booking with exactly these dates is already there it is returned, and
  * when another booking overlaps these nights nothing is made (`stay_overlaps`).
  */
-export function bookingFromBlock(ctx: Ctx, blockId: string, opts: { guestName?: string } = {}): string {
+export function bookingFromBlock(ctx: Ctx, blockId: string, opts: { guestName?: string; deliberate?: boolean } = {}): string {
   return ctx.db.tx(() => {
-    const block = ctx.db.get<IcalBlockRow & { channel_name: string }>(
-      'SELECT b.*, c.name AS channel_name FROM ical_blocks b JOIN channels c ON c.id = b.channel_id WHERE b.id = ? AND b.property_id = ? AND b.archived = 0',
-      [blockId, ctx.propertyId],
-    );
-    if (!block) throw new DomainError('block_not_found');
+    const block = loadBlock(ctx, blockId);
     const spans = ctx.db.all<BookingSpan>('SELECT id, room_id, check_in, check_out, status FROM bookings WHERE property_id = ? AND room_id = ?', [ctx.propertyId, block.room_id]);
     const match = matchBlocks([{ uid: block.uid, start: block.start_date, end: block.end_date, summary: block.summary }], spans, block.room_id);
     const stay = { roomId: block.room_id, checkIn: block.start_date, checkOut: block.end_date };
@@ -321,6 +349,7 @@ export function bookingFromBlock(ctx: Ctx, blockId: string, opts: { guestName?: 
       return id;
     }
     if (match.conflicts.length > 0) throw new DomainError('stay_overlaps', 'Another booking already has some of these nights');
+    if (!opts.deliberate && !blockOffer(ctx, blockId).plain) throw new DomainError('block_needs_owner', 'These nights may not be a reservation; add them one by one');
     const guestId = addGuest(ctx, { name: opts.guestName?.trim() || `${block.channel_name} guest` });
     return createBooking(ctx, { guestId, channelId: block.channel_id, ...stay });
   });

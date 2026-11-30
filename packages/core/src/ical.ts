@@ -75,6 +75,40 @@ export function parseIcal(text: string, opts: { tzOffsetMin?: number } = {}): Ic
   return blocks.sort((a, b) => a.start.localeCompare(b.start) || a.uid.localeCompare(b.uid));
 }
 
+// ------------------------------------------------------------- what a block is
+
+/**
+ * What a platform calendar says about some nights. A platform feed has dates and a SUMMARY only:
+ *  - `stay`: a guest's reservation ("Reserved" from Airbnb; "Booked", "Reservation" and the like).
+ *  - `closed`: nights the owner or the platform closed, no guest ("Airbnb (Not available)",
+ *    "Blocked", "Not available").
+ *  - `unclear`: the feed does not tell. Booking.com writes "CLOSED - Not available" for every taken
+ *    night, a reservation as well as a night the owner closed, so its nights are always unclear;
+ *    so is an event without a summary or with words we do not know.
+ * Only a `stay` may become a booking without asking: an unclear or closed night never turns into
+ * income by itself. All three block the room alike.
+ */
+export type BlockKind = 'stay' | 'closed' | 'unclear';
+
+/** A stay longer than this is never added without asking the owner (a long "stay" is usually a closed period). */
+export const LONG_STAY_NIGHTS = 28;
+
+const STAY_WORDS = /\b(reserved|reservation|booked|booking|confirmed)\b|\bHM[A-Z0-9]{8}\b/i;
+const CLOSED_WORDS = /\b(not available|unavailable|blocked|closed)\b/i;
+
+export function blockKind(summary: string | null, channelKey?: string | null): BlockKind {
+  // The platform's own name is no word about the nights ("Booking.com" is not "booking").
+  const text = (summary ?? '').replace(/booking\.com/gi, ' ').trim();
+  if (!text) return 'unclear';
+  const stay = STAY_WORDS.test(text);
+  const closed = CLOSED_WORDS.test(text);
+  // Booking.com: the same words for a reservation and for a closed night.
+  if (channelKey === 'booking_com' && !stay) return 'unclear';
+  if (stay && !closed) return 'stay';
+  if (closed && !stay) return 'closed';
+  return 'unclear';
+}
+
 // ------------------------------------------------------------------- links
 
 /**
@@ -340,7 +374,11 @@ export function explainIcalBlocks(ctx: Ctx, booking: { id: string; roomId: strin
 
 export interface IcalBlockView extends IcalBlockRow {
   channel_name: string;
+  /** booking_com, airbnb, agoda, or the key of another platform. */
+  channel_key: string;
   room_name: string;
+  /** What the platform says these nights are (`blockKind`). */
+  kind: BlockKind;
 }
 
 /** Live blocks overlapping a date range, for the calendar. `unknownOnly` = blocks with no booking behind them. */
@@ -350,10 +388,12 @@ export function listIcalBlocks(ctx: Ctx, opts: { from?: string; to?: string; unk
   if (opts.from) (where.push('b.end_date > ?'), params.push(opts.from));
   if (opts.to) (where.push('b.start_date <= ?'), params.push(opts.to));
   if (opts.unknownOnly) where.push('b.matched_booking_id IS NULL');
-  return ctx.db.all<IcalBlockView>(
-    `SELECT b.*, c.name AS channel_name, r.name AS room_name
-       FROM ical_blocks b JOIN channels c ON c.id = b.channel_id JOIN rooms r ON r.id = b.room_id
-      WHERE ${where.join(' AND ')} ORDER BY b.start_date, r.sort`,
-    params,
-  );
+  return ctx.db
+    .all<Omit<IcalBlockView, 'kind'>>(
+      `SELECT b.*, c.name AS channel_name, c.key AS channel_key, r.name AS room_name
+         FROM ical_blocks b JOIN channels c ON c.id = b.channel_id JOIN rooms r ON r.id = b.room_id
+        WHERE ${where.join(' AND ')} ORDER BY b.start_date, r.sort`,
+      params,
+    )
+    .map((b) => ({ ...b, kind: blockKind(b.summary, b.channel_key) }));
 }
