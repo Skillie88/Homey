@@ -236,6 +236,7 @@
     "delete_cancel_first": "Stop Cloud first (Manage payment), then delete.",
     "error": "That did not work. Please try again.",
     "email_required": "Enter your e-mail address.",
+    "email_invalid": "That is not an e-mail address.",
     "loading": "Loading…",
     "no_account": "New here? The app is free and needs no account.",
     "google": "Continue with Google",

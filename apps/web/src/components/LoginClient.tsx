@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import type { Dict } from '@/i18n';
+import { emailProblem } from '@/lib/email';
 import { nextPath } from '@/lib/next-path';
 import { type PublicCloudConfig, useCloudSession } from '@/lib/supabase-browser';
 
@@ -33,8 +34,9 @@ export function LoginClient({ lang, t, cloud, google }: Props) {
 
   const sendLink = async () => {
     const address = email.trim();
-    // Nothing typed, or not an address: say what is needed, not that something failed.
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return setMessage({ tone: 'danger', text: t.email_required });
+    // Nothing typed, or not an address: say which, not that something failed.
+    const problem = emailProblem(address);
+    if (problem) return setMessage({ tone: 'danger', text: t[problem] });
     if (!client) return setMessage({ tone: 'danger', text: t.error });
     setBusy(true);
     const { error } = await client.auth.signInWithOtp({ email: address, options: { emailRedirectTo: `${window.location.origin}${destination()}` } });
