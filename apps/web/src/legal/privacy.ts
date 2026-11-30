@@ -120,7 +120,7 @@ export const privacy: LegalDocument = {
         'Cloud records: for as long as the guesthouse has a Cloud account, plus up to 30 days in backups.',
         'The guesthouse website: public while it is online and Cloud is active, hidden while Cloud is not active; kept until the owner removes its texts and photos in the app, deletes the Cloud records or deletes the account (section 6).',
         'Export: the owner can download all Cloud records of a guesthouse as one file from the account page on this website at any time.',
-        'Delete Cloud records: the owner can permanently delete all Cloud records of a guesthouse from the account page. They are removed from the live systems at once and from backups within 30 days. Records on your own devices stay there until you remove the app or clear the browser.',
+        'Delete Cloud records: the owner can permanently delete all Cloud records of a guesthouse from the account page. They are removed from the live systems at once, and so are our own daily backup files of the guesthouse; copies inside our hosting provider\'s own backups disappear within 30 days. Records on your own devices stay there until you remove the app or clear the browser.',
         `Delete your account: write to ${site.supportEmail} from the e-mail address of the account. We delete the account, including the name, e-mail address and profile picture received from Google, within 30 days. The steps are also on ${SITE_URL}/en/legal/delete-account.`,
         'After a subscription ends, the records stay readable and exportable. We delete them after 12 months without a subscription, and tell the owner by e-mail beforehand.',
         'Passport details: deleted automatically after the owner\'s retention period.',

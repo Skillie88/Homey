@@ -21,7 +21,7 @@ export function GET() {
   const lines: string[] = [
     `# ${site.name}`,
     '',
-    `> ${site.name} is a bookkeeping and accounting app for small places to stay: guesthouses, homestays, villas and small hotels with 1 to 15 rooms. It runs on Android phones and in the browser, works without internet, and shows the owner what was earned, what was actually received and what is left after costs. Offered in: ${texts.ui.list(countries)}.`,
+    `> ${site.name} is a bookkeeping and accounting app for small places to stay: guesthouses, homestays, villas and small hotels with 1 to 15 rooms. It runs on Android phones (with Cloud, also on a computer in your browser), works without internet, and shows the owner what was earned, what was actually received and what is left after costs. Offered in: ${texts.ui.list(countries)}.`,
     '',
     `Last updated: ${SEO_UPDATED}. Everything below describes the app as it is today.`,
     '',

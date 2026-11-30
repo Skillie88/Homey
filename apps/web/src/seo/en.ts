@@ -22,7 +22,7 @@ export const en: SeoTexts = {
   facts: (f) => [
     ['What it is', `${name} is a bookkeeping and accounting app for small places to stay: guesthouses, homestays, villas and small hotels.`],
     ['Made for', `Owners with 1 to 15 rooms in ${f.country} who do the administration themselves.`],
-    ['Runs on', 'Android phones (Android 8 or newer), and in a web browser on other devices.'],
+    ['Runs on', 'Android phones (Android 8 or newer). With Cloud, also on a computer in your browser.'],
     ['Internet', 'Not needed. Everything works offline on the phone.'],
     ['Languages', f.languages],
     ['Money', `${f.currency} as the home currency; payments also in ${f.foreign}, mixed on one bill.`],
@@ -72,7 +72,7 @@ export const en: SeoTexts = {
             'It does not file taxes and gives no tax advice. It gives you and your accountant the figures.',
             'It is not a channel manager: it does not change your prices on the booking platforms. It reads their calendar links, so their bookings show in your calendar; with Cloud, its own calendar link blocks the nights booked with you on the platforms.',
             'It does not take card payments from guests. You record how the guest paid.',
-            'There is no iPhone app. Other devices use the browser version; sharing one guesthouse between devices needs Cloud.',
+            'There is no iPhone app. With Cloud, also on a computer in your browser.',
           ],
         },
         {
@@ -309,7 +309,7 @@ export const en: SeoTexts = {
         { q: 'What happens if I lose my phone?', a: 'Without Cloud your records are only on the phone and in the backup files you made; without a backup they are gone. With Cloud you sign in on a new phone and your guesthouse is back.' },
         { q: 'Can two phones work at the same time without internet?', a: 'Yes, with Cloud. Each phone keeps working on its own and they exchange their changes when they are online again.' },
         { q: 'Which phones does it run on?', a: 'Android 8 or newer. It is kept small so that it also runs on older and cheaper phones.' },
-        { q: 'Does it work on a computer?', a: 'Yes, in the browser: sign in on the website. Sharing one guesthouse between the browser and a phone needs Cloud. There is no iPhone app.' },
+        { q: 'Does it work on a computer?', a: 'With Cloud, yes: the same guesthouse also opens on a computer in your browser (sign in on the website). Without Cloud, the app runs on your phone only. There is no iPhone app.' },
       ],
     }),
   },

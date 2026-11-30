@@ -23,14 +23,14 @@ export const site = {
     cloudMonthly: 600,
     cloudYearly: 6000,
   },
-  /** Sub-processors named in the privacy notice and the DPA template. */
+  /** Sub-processors named in the privacy notice and the DPA. */
   subProcessors: [
     { name: 'Supabase', purpose: 'Database, sign-in and file storage for Cloud', location: 'Mumbai, India (AWS ap-south-1)' },
     { name: 'Vercel', purpose: 'Hosting of this website and its API', location: 'Functions in Mumbai, India; pages through a global network' },
     { name: 'Stripe', purpose: 'Subscription billing (owner billing details only, no guest data)', location: 'USA / EU' },
     { name: 'Resend', purpose: 'Delivery of sign-in and service e-mails (e-mail address of the account only)', location: 'USA' },
     { name: 'Google (only if the user signs in with Google)', purpose: 'Confirming who signs in', location: 'USA / global' },
-    { name: 'LLM provider (only if the owner uses e-mail or screenshot import)', purpose: 'Extracting booking details from forwarded confirmations', location: 'As named in the current sub-processor list' },
+    { name: 'Language-model provider (none today)', purpose: 'Would extract booking details from forwarded confirmations', location: 'Booking import is not offered yet and no such provider is used today. A provider will be added to this list, with its location, before one is used.' },
   ],
 } as const;
 

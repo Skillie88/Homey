@@ -38,7 +38,7 @@ export const deleteAccount: LegalDocument = {
     {
       h: '4. What is kept, and for how long',
       li: [
-        'Backups: deleted records disappear from our backups within 30 days.',
+        'Backups: our own daily backup files of the guesthouse are deleted at once. Copies inside our hosting provider\'s own backups disappear within 30 days.',
         'Invoices and payment records of the Cloud service fee: kept for as long as tax and accounting law requires (seven years in the Netherlands), by us and by our payment provider.',
         'Server logs: up to 30 days.',
       ],

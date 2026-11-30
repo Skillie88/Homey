@@ -3,7 +3,7 @@ import { site } from '@/config';
 import type { LegalDocument } from './types';
 
 export const dpa: LegalDocument = {
-  title: 'Data processing agreement (template)',
+  title: 'Data processing agreement',
   updated: '2026-11-29',
   intro: [
     `This agreement forms part of the Cloud service terms between the guesthouse or homestay that subscribes (the "Controller") and ${site.operator} (the "Processor"). It applies when the Processor handles personal data for the Controller through the ${site.name} Cloud service.`,
@@ -29,8 +29,7 @@ export const dpa: LegalDocument = {
         'Storing records and keeping them in step between the Controller\'s devices.',
         'Daily backups and restore points for 30 days.',
         'Staff accounts with roles set by the Controller.',
-        'Extracting booking details from confirmations the Controller forwards (only if the Controller uses import).',
-        'Sending receipts by e-mail at the Controller\'s request.',
+        'Extracting booking details from confirmations the Controller forwards: not offered yet. If it is offered later, it applies only to a Controller who uses it, and only after the provider is named in the sub-processor list.',
         'Support, at the Controller\'s request.',
       ],
     },
@@ -98,7 +97,7 @@ export const dpa: LegalDocument = {
       h: '11. Return and deletion',
       li: [
         'The Controller can export all its data at any time, also after the subscription has ended.',
-        'The Controller can delete all its Cloud data at any time from the account page. Live data is deleted at once; backups expire within 30 days.',
+        'The Controller can delete all its Cloud data at any time from the account page. Live data and our own daily backup files of the guesthouse are deleted at once; copies inside our hosting provider\'s own backups disappear within 30 days.',
         'When the Cloud service ends, the Processor keeps the data readable and exportable for the Controller and deletes it after 12 months without a subscription, with prior notice by e-mail, unless the law requires longer storage.',
       ],
     },
@@ -109,9 +108,12 @@ export const dpa: LegalDocument = {
       ],
     },
     {
-      h: '13. Liability, term and law',
+      h: '13. Liability, order of precedence, term and law',
       p: [
-        '[To be completed by counsel: allocation of liability between the parties, the order of precedence between this agreement and the terms of use, governing law and venue.]',
+        'Liability: as in section 11 of the terms of use. The limits and exclusions there apply to this agreement as well, and nothing in this agreement limits liability that cannot be limited by law.',
+        'Order of precedence: this agreement forms part of the terms of use (section 5 of the terms). On the processing of personal data, this agreement prevails over the terms; on everything else, the terms prevail.',
+        'Term: this agreement applies from activation of the Cloud service until all Controller data has been deleted or returned under section 11.',
+        'Law and courts: as in section 14 of the terms of use. This agreement is governed by the law of the Netherlands, and disputes that the parties cannot solve together are put before the competent court in the Netherlands. Mandatory rules that protect the Controller, including those of the Act that apply to the processing, continue to apply, and the Controller may bring a claim before the courts of the country where those rules allow it.',
       ],
     },
   ],

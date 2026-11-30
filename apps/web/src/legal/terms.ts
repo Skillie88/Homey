@@ -25,7 +25,7 @@ export const terms: LegalDocument = {
       li: [
         'You must be at least 18 years old and able to enter into an agreement.',
         'You may use the app for your own guesthouse or for one you work for with the owner\'s permission.',
-        'The app needs no account. For the Cloud service and for your own guesthouse in the browser you need an account.',
+        'The app needs no account. For the Cloud service you need an account. With Cloud, your guesthouse also opens on a computer in your browser: you sign in on the website.',
       ],
     },
     {
@@ -87,7 +87,7 @@ export const terms: LegalDocument = {
     {
       h: '9. The app, updates and our rights',
       li: [
-        `Install the app only from ${SITE_URL} or from Google Play. Files from this website are published with their SHA-256 checksums, and the app checks the checksum before it installs an update.`,
+        `Install the app only from ${SITE_URL} (or from Google Play once it is offered there). Files from this website are published with their SHA-256 checksums, and the app checks the checksum before it installs an update.`,
         'We may change and improve the app. Some updates are needed to keep it safe or working; an old version may stop receiving Cloud features.',
         `The app, the website, the name ${site.name} and the logo belong to us. We give you a personal, non-transferable right to use them for your guesthouse for as long as these terms apply. You may not resell the service or present it as your own.`,
       ],
