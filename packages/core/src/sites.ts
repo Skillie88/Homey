@@ -46,18 +46,76 @@ export function slugCandidates(name: string, place: string | null | undefined, c
 export const SITE_DESIGNS = ['coast', 'garden', 'evening'] as const;
 export type SiteDesign = (typeof SITE_DESIGNS)[number];
 
+/** How phone numbers are written in a country: its calling code, the trunk prefix of local numbers and their length without it. */
+export interface DialPlan {
+  code: string;
+  trunk: string;
+  /** Digits of a national number without the trunk prefix (Sri Lanka: 77 123 4567 = 9). */
+  digits: number;
+  /** How the national number is grouped for reading (Sri Lanka: 77 123 4567). */
+  groups: number[];
+}
+
+export const DIAL_PLANS: Record<string, DialPlan> = {
+  LK: { code: '94', trunk: '0', digits: 9, groups: [2, 3, 4] },
+};
+
 /**
- * A WhatsApp number as wa.me wants it: country code and number, digits only. A local number
- * (starting with 0) gets the country code of Sri Lanka unless another is given.
- *   "077 123 4567" → "94771234567"   "+94 77 123 4567" → "94771234567"   "0044 20 7946 0000" → "442079460000"
+ * The country of the guesthouses: Sri Lanka, the only country the app is for today. The one place
+ * to change once a property has a country of its own (then pass that country instead).
  */
-export function whatsappNumber(input: string, countryCode = '94'): string {
-  const digits = input.replace(/[^0-9+]/g, '');
+export const HOME_COUNTRY = 'LK';
+
+/**
+ * A phone number as the owner types it, in international form, digits only (what wa.me and tel:
+ * want): "077 123 4567", "77 123 4567", "+94 77 123 4567", "+94 (0)77 123 4567", "0094 77-123-4567"
+ * and "94771234567" all give "94771234567". A number with another country code ("+44 20 7946 0000",
+ * "0044 …") is kept as it is. '' for an empty field; null for what cannot be a phone number
+ * (letters, too short or too long, a local number of the wrong length, or one without a country
+ * code that is not a local number).
+ */
+export function phoneDigits(input: string, country = HOME_COUNTRY): string | null {
+  const plan = DIAL_PLANS[country] ?? DIAL_PLANS[HOME_COUNTRY];
+  const typed = input.trim();
+  if (!typed) return '';
+  if (/[^0-9+\s\-().\/]/.test(typed)) return null;
+  // "+94 (0)77 …": the (0) is the trunk prefix, not dialled from abroad.
+  const text = typed.replace(/\(\s*0\s*\)/g, ' ');
+  if (text.indexOf('+') > 0 || (text.match(/\+/g) ?? []).length > 1) return null;
+  const digits = text.replace(/\D/g, '');
+  let intl: string;
+  if (text.startsWith('+')) intl = digits;
+  else if (digits.startsWith('00')) intl = digits.slice(2);
+  else if (plan.trunk && digits.startsWith(plan.trunk)) intl = plan.code + digits.slice(plan.trunk.length);
+  else if (digits.length === plan.digits) intl = plan.code + digits;
+  else if (digits.startsWith(plan.code) && digits.length === plan.code.length + plan.digits) intl = digits;
+  else return null;
+  if (intl.startsWith(plan.code)) {
+    let national = intl.slice(plan.code.length);
+    if (plan.trunk && national.startsWith(plan.trunk) && national.length === plan.digits + plan.trunk.length) national = national.slice(plan.trunk.length);
+    return national.length === plan.digits && /^[1-9]/.test(national) ? plan.code + national : null;
+  }
+  return /^[1-9][0-9]{7,14}$/.test(intl) ? intl : null;
+}
+
+/** The number as guests dial it: "+94 77 123 4567"; a number of another country as "+442079460000". */
+export function phoneDisplay(digits: string, country = HOME_COUNTRY): string {
+  const plan = DIAL_PLANS[country] ?? DIAL_PLANS[HOME_COUNTRY];
   if (!digits) return '';
-  if (digits.startsWith('+')) return digits.slice(1).replace(/\D/g, '');
-  if (digits.startsWith('00')) return digits.slice(2);
-  if (digits.startsWith('0')) return countryCode + digits.slice(1);
-  return digits;
+  const national = digits.startsWith(plan.code) ? digits.slice(plan.code.length) : null;
+  if (national === null || national.length !== plan.digits) return `+${digits}`;
+  const parts: string[] = [];
+  let at = 0;
+  for (const n of plan.groups) {
+    parts.push(national.slice(at, at + n));
+    at += n;
+  }
+  return `+${plan.code} ${parts.join(' ')}`;
+}
+
+/** A WhatsApp number as wa.me wants it (`phoneDigits`): '' when empty, null when it is not a phone number. */
+export function whatsappNumber(input: string, country = HOME_COUNTRY): string | null {
+  return phoneDigits(input, country);
 }
 
 /**

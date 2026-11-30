@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { guesthouseSlug, slugCandidates, slugify, stripJpegMetadata, whatsappNumber } from '../src';
+import { guesthouseSlug, phoneDigits, phoneDisplay, slugCandidates, slugify, stripJpegMetadata, whatsappNumber } from '../src';
 
 describe('address of a guesthouse page', () => {
   const taken = (...slugs: string[]) => (slug: string) => slugs.includes(slug);
@@ -38,7 +38,27 @@ describe('my website', () => {
     expect(whatsappNumber('+94 77-123-4567')).toBe('94771234567');
     expect(whatsappNumber('0044 20 7946 0000')).toBe('442079460000');
     expect(whatsappNumber('94771234567')).toBe('94771234567');
+    // Typed without 0 and without +94: still Sri Lanka, not country code 77.
+    expect(whatsappNumber('77 123 4567')).toBe('94771234567');
     expect(whatsappNumber('  ')).toBe('');
+  });
+
+  it('reads a Sri Lankan number however it is typed, keeps other countries, refuses what is no number', () => {
+    for (const typed of ['77 123 4567', '771234567', '077 123 4567', '077-123-4567', '+94 77 123 4567', '+94771234567', '+94 (0)77 123 4567', '+94 077 123 4567', '0094 77 123 4567', '0094771234567', '94771234567', ' 077.123.4567 ']) {
+      expect(phoneDigits(typed), typed).toBe('94771234567');
+    }
+    expect(phoneDigits('011 234 5678')).toBe('94112345678');
+    expect(phoneDisplay('94771234567')).toBe('+94 77 123 4567');
+    expect(phoneDisplay('94112345678')).toBe('+94 11 234 5678');
+    // Another country, written with its code.
+    expect(phoneDigits('+44 20 7946 0000')).toBe('442079460000');
+    expect(phoneDigits('0049 151 1234567')).toBe('491511234567');
+    expect(phoneDisplay('442079460000')).toBe('+442079460000');
+    // Not a number guests can dial.
+    for (const bad of ['+94 77 12', '77 12', 'call me', '0771234567890', '7712345678', '447911123456', '+0 77 123', '77+123', '+94 1234567890123', '++94771234567']) {
+      expect(phoneDigits(bad), bad).toBeNull();
+    }
+    expect(phoneDigits('')).toBe('');
   });
 
   it('removes where a photo was taken, and keeps the picture', () => {

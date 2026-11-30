@@ -149,6 +149,9 @@ The app's own offline licence check (30 days) is separate; this is the server-si
   guesthouse with `claim_property`. Publishing, adding photos and showing the page need an active
   plan (section 4); saving a draft does not. `site_row` returns the real `plan_active`.
   Table `sites` (server only) holds the design, what the owner typed, the photo paths and the rooms;
+  WhatsApp as international digits (`94771234567`, what wa.me wants) and the phone as guests dial it
+  (`+94 77 123 4567`), both read by `phoneDigits` in `packages/core/src/sites.ts` with the dialling
+  plan of `HOME_COUNTRY` (Sri Lanka, the one place that names the country);
   `save_my_site` (owner or manager) checks every field, gives the address on the first publish (first
   free one of the app's `slugCandidates`, never a reserved one, kept from then on). The rooms are not
   read from the synced table `rooms` (since 0010; it may lag behind the phone): the app sends

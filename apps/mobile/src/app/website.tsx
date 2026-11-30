@@ -1,4 +1,4 @@
-import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, slugCandidates, whatsappNumber } from '@homey/core';
+import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, phoneDigits, phoneDisplay, slugCandidates } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, Switch, View } from 'react-native';
@@ -50,8 +50,11 @@ type Out = 'loading' | 'ready' | 'sign_in' | 'needs_cloud' | 'plan_ended' | 'oth
 type Form = Omit<SiteContent, 'photos' | 'show_prices' | 'rooms'>;
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-/** Phone numbers as people type them ("077-123 4567") in the one shape the server accepts. */
-const tidyPhone = (v: string) => v.replace(/[-().\/]/g, ' ').replace(/\s+/g, ' ').trim();
+/** A typed phone number as guests will dial it ("+94 77 123 4567"), '' when empty, null when it is no number. */
+const dialled = (v: string) => {
+  const digits = phoneDigits(v);
+  return digits === null ? null : phoneDisplay(digits);
+};
 
 /**
  * The rooms as the website shows them, from the rooms in the app: the names, and the price per
@@ -136,7 +139,7 @@ export default function WebsiteScreen() {
         const c = mine.content;
         setSite(mine);
         setDesign(mine.design);
-        setForm({ name: c.name ?? property.name, place: c.place ?? '', tagline: c.tagline ?? '', about: c.about ?? '', whatsapp: c.whatsapp ? `+${c.whatsapp}` : '', phone: c.phone ?? '', email: c.email ?? '', map: c.map ?? '' });
+        setForm({ name: c.name ?? property.name, place: c.place ?? '', tagline: c.tagline ?? '', about: c.about ?? '', whatsapp: c.whatsapp ? phoneDisplay(c.whatsapp) : '', phone: c.phone ?? '', email: c.email ?? '', map: c.map ?? '' });
         setPrices(c.show_prices ?? true);
         setPhotos(c.photos ?? []);
       }
@@ -272,13 +275,15 @@ export default function WebsiteScreen() {
   const online = !!site?.published && site.plan_active;
   const set = (key: keyof Form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
+  const whatsapp = phoneDigits(form.whatsapp);
+  const phone = dialled(form.phone);
   const content = (): SiteContent => ({
     name: form.name.trim(),
     place: form.place.trim(),
     tagline: form.tagline.trim(),
     about: form.about.trim(),
-    whatsapp: whatsappNumber(form.whatsapp),
-    phone: tidyPhone(form.phone),
+    whatsapp: whatsapp ?? '',
+    phone: phone ?? '',
     email: form.email.trim(),
     show_prices: prices,
     photos,
@@ -298,6 +303,9 @@ export default function WebsiteScreen() {
   const save = async (publish: boolean) => {
     const c = content();
     if (!c.name) return void notify(t('cloud.site_err_name'));
+    // Never published as something else than what was typed: a number that cannot be dialled is refused here.
+    if (whatsapp === null) return void notify(t('cloud.site_err_whatsapp'));
+    if (phone === null) return void notify(t('cloud.site_err_phone'));
     setBusy('publish');
     setDone(null);
     try {
@@ -398,8 +406,19 @@ export default function WebsiteScreen() {
 
       <Section title={t('cloud.site_contact_title')}>
         <Card>
-          <Field testID="site-whatsapp" label={t('cloud.site_whatsapp')} hint={t('cloud.site_whatsapp_hint')} value={form.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" maxLength={24} placeholder="+94 77 123 4567" />
+          <Field testID="site-whatsapp" label={t('cloud.site_whatsapp')} hint={t('cloud.site_whatsapp_hint')} value={form.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" maxLength={24} placeholder="077 123 4567" />
+          {/* The number exactly as guests will reach it, so a wrong country code shows before publishing. */}
+          {whatsapp ? (
+            <Txt variant="small" testID="site-whatsapp-as">
+              {t('cloud.site_whatsapp_as', { number: phoneDisplay(whatsapp) })}
+            </Txt>
+          ) : null}
           <Field testID="site-phone" label={t('cloud.site_phone')} value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" maxLength={24} />
+          {phone ? (
+            <Txt variant="small" testID="site-phone-as">
+              {t('cloud.site_phone_as', { number: phone })}
+            </Txt>
+          ) : null}
           <Field testID="site-email" label={t('cloud.site_email')} value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={120} />
           <Field
             testID="site-map"
