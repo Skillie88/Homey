@@ -36,10 +36,16 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
   const [properties, setProperties] = useState<PropertyView[] | null>(null);
   const [confirmText, setConfirmText] = useState<Record<string, string>>({});
   const [highlight, setHighlight] = useState<string | null>(null);
+  // Back from a paid Checkout: the guesthouse paid for, and until when to look again for its webhook.
+  const [waitFor, setWaitFor] = useState<{ id: string; until: number } | null>(null);
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    if (query.get('checkout') === 'success') setMessage({ tone: 'ok', text: t.checkout_success });
+    if (query.get('checkout') === 'success') {
+      setMessage({ tone: 'ok', text: t.checkout_success });
+      const paid = query.get('property');
+      if (paid) setWaitFor({ id: paid, until: Date.now() + 60_000 });
+    }
     if (query.get('checkout') === 'cancelled') setMessage({ tone: '', text: t.checkout_cancelled });
     setHighlight(query.get('interval'));
   }, [t]);
@@ -75,6 +81,15 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The webhook usually lands within seconds of the payment: look again every 3 s for a minute, so the
+  // owner sees Cloud on without reloading (and is not offered Start Cloud a second time meanwhile).
+  useEffect(() => {
+    if (!waitFor || !properties) return;
+    if (properties.some((p) => p.id === waitFor.id && p.grantsCloud) || Date.now() > waitFor.until) return setWaitFor(null);
+    const timer = setTimeout(() => void load(), 3000);
+    return () => clearTimeout(timer);
+  }, [waitFor, properties, load]);
 
   if (!cloud) return <div className="notice">{t.not_configured}</div>;
   if (loading) return <p className="muted">{t.loading}</p>;
@@ -176,7 +191,7 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
         const owner = p.role === 'owner';
         const live = p.grantsCloud;
         // Start Cloud only when nothing of this guesthouse can still be paid or fixed (billing.ts, standing).
-        const canStart = standing(p.status) === null || standing(p.status) === 'ended';
+        const canStart = (standing(p.status) === null || standing(p.status) === 'ended') && waitFor?.id !== p.id;
         return (
           <div className="card stack" key={p.id}>
             <h2>{p.name}</h2>

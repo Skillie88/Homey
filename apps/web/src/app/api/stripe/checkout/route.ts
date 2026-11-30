@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       metadata: { property_id: propertyId },
       subscription_data: { metadata: { property_id: propertyId } },
       ...(existing?.stripe_customer_id ? { customer: existing.stripe_customer_id } : user.email ? { customer_email: user.email } : {}),
-      success_url: `${back}?checkout=success`,
+      success_url: `${back}?checkout=success&property=${propertyId}`,
       cancel_url: `${back}?checkout=cancelled`,
       allow_promotion_codes: true,
     });
