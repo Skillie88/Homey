@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const lang = typeof body?.lang === 'string' && isLang(body.lang) ? body.lang : site.defaultLanguage;
   if (!isUuid(propertyId) || !interval) return fail(400, 'invalid_request');
   const price = priceFor(interval);
-  if (!price) return fail(503, 'not_configured', 'No price is configured for this plan.');
+  if (!price) return fail(503, 'not_configured', 'No price is configured for Cloud.');
 
   const token = bearer(request);
   if (!token) return fail(401, 'not_signed_in');

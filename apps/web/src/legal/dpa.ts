@@ -6,21 +6,21 @@ export const dpa: LegalDocument = {
   title: 'Data processing agreement (template)',
   updated: '2026-11-29',
   intro: [
-    `This agreement forms part of the Cloud plan terms between the guesthouse or homestay that subscribes (the "Controller") and ${site.operator} (the "Processor"). It applies when the Processor handles personal data for the Controller through the ${site.name} Cloud plan.`,
+    `This agreement forms part of the Cloud service terms between the guesthouse or homestay that subscribes (the "Controller") and ${site.operator} (the "Processor"). It applies when the Processor handles personal data for the Controller through the ${site.name} Cloud service.`,
     "It is drafted with the Sri Lanka Personal Data Protection Act, No. 9 of 2022, as amended, in mind (the \"Act\"), in particular its provisions on controllers and processors and on processing outside Sri Lanka. Section references and the instruments the Data Protection Authority requires must be checked by counsel against the Act, the commencement orders and the Authority's directives in force at the time of signing.",
   ],
   sections: [
     {
       h: '1. Parties and roles',
       p: [
-        'The Controller decides which personal data is recorded in the app and for what purpose. The Processor stores and processes that data only to provide the Cloud plan. For its own account, billing and website data the Processor is a controller in its own right; that processing is described in the privacy notice, not here.',
+        'The Controller decides which personal data is recorded in the app and for what purpose. The Processor stores and processes that data only to provide the Cloud service. For its own account, billing and website data the Processor is a controller in its own right; that processing is described in the privacy notice, not here.',
       ],
     },
     {
       h: '2. Subject matter and duration',
       p: [
         'Subject matter: hosting, synchronisation, backup and import of the Controller\'s bookkeeping and guest records.',
-        'Duration: from activation of the Cloud plan until all Controller data has been deleted or returned under section 11.',
+        'Duration: from activation of the Cloud service until all Controller data has been deleted or returned under section 11.',
       ],
     },
     {
@@ -63,7 +63,7 @@ export const dpa: LegalDocument = {
     {
       h: '7. Sub-processors',
       p: [
-        'The Controller authorises the sub-processors listed below. The Processor binds each of them by written contract to data protection duties equivalent to this agreement and remains responsible for them. The Processor gives at least 30 days\' notice by e-mail before adding or replacing a sub-processor; the Controller may object and, if the objection cannot be resolved, cancel the Cloud plan with a refund of the unused period.',
+        'The Controller authorises the sub-processors listed below. The Processor binds each of them by written contract to data protection duties equivalent to this agreement and remains responsible for them. The Processor gives at least 30 days\' notice by e-mail before adding or replacing a sub-processor; the Controller may object and, if the objection cannot be resolved, cancel the Cloud service with a refund of the unused period.',
       ],
     },
     {
@@ -73,7 +73,7 @@ export const dpa: LegalDocument = {
         'The Processor transfers personal data outside Sri Lanka only (a) in compliance with the Act\'s rules on cross-border data flows, and (b) on the basis of binding and enforceable commitments from the recipient that give the data protection substantially the same as the Act requires, using the instruments specified by the Data Protection Authority (such as approved contractual clauses) once these are in force, and equivalent contractual clauses until then.',
         'The Processor keeps a written assessment of each transfer (recipient, country, data, safeguards, access by authorities) and the signed instruments, and gives the Controller a copy on request.',
         'The Processor does not rely on a data subject\'s consent as the basis for routine transfers.',
-        'If the law or a directive of the Authority changes so that a transfer is no longer permitted, the Processor tells the Controller without delay and the parties agree a remedy, which may include a different hosting region or ending the Cloud plan.',
+        'If the law or a directive of the Authority changes so that a transfer is no longer permitted, the Processor tells the Controller without delay and the parties agree a remedy, which may include a different hosting region or ending the Cloud service.',
       ],
     },
     {
@@ -99,7 +99,7 @@ export const dpa: LegalDocument = {
       li: [
         'The Controller can export all its data at any time, also after the subscription has ended.',
         'The Controller can delete all its Cloud data at any time from the account page. Live data is deleted at once; backups expire within 30 days.',
-        'When the Cloud plan ends, the Processor keeps the data readable and exportable for the Controller and deletes it after 12 months without a subscription, with prior notice by e-mail, unless the law requires longer storage.',
+        'When the Cloud service ends, the Processor keeps the data readable and exportable for the Controller and deletes it after 12 months without a subscription, with prior notice by e-mail, unless the law requires longer storage.',
       ],
     },
     {

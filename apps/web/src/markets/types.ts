@@ -27,7 +27,7 @@ export interface Market {
   languages: readonly Lang[];
   /** ISO 4217 code of the local money. */
   currency: string;
-  /** Price of the Cloud plan in the local money. */
+  /** The Cloud service fee in the local money. */
   prices: { cloudMonthly: number; cloudYearly: number };
   /** Locale used to write amounts: "en-LK". */
   numberLocale: string;

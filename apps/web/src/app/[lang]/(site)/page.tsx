@@ -178,44 +178,51 @@ export default async function Home({ params }: { params: LangParams }) {
       <section className="band" id="prices">
         <div className="wrap">
           <h2 data-reveal>{p.title}</h2>
+          {/* The free app is the product; Cloud is an optional extra on top of it ("+"), paid for what our servers do. */}
           <div className="plans">
-            <div className="plan" data-reveal data-testid="plan-free">
-              <h3>{p.free_name}</h3>
-              <p className="price">{amount(0)}</p>
+            <div className="plan" data-reveal data-testid="plan-app">
+              <h3>{p.app_name}</h3>
+              <p className="price">{p.app_price}</p>
+              <p className="plan-line">{p.app_line}</p>
               <ul className="checks">
-                {p.free_items.map((item) => (
+                {p.app_items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-              <DownloadButton label={h.cta_short} demoLabel={h.cta_demo} demoHref={demoHref} available={available} className="btn ghost wide" testId="plan-download" />
+              <DownloadButton label={h.cta_short} demoLabel={h.cta_demo} demoHref={demoHref} available={available} className="btn wide" testId="plan-download" />
             </div>
-            <div className="plan best" data-reveal data-testid="plan-cloud">
-              <span className="badge">{p.popular}</span>
-              <h3>{p.cloud_name}</h3>
+            <span className="plan-plus" aria-hidden="true">
+              +
+            </span>
+            <div className="plan extra" data-reveal data-testid="plan-cloud">
+              <h3>
+                {p.cloud_name} <span className="tag">{p.optional}</span>
+              </h3>
               <p className="price">
-                {amount(market.prices.cloudMonthly)} <small>{p.per_month}</small>
+                {amount(market.prices.cloudMonthly)} <small>{p.fee_month}</small>
               </p>
-              <p className="price-alt">
-                {p.or} {amount(market.prices.cloudYearly)} {p.per_year}
-              </p>
+              <p className="price-alt">{p.fee_year.replace('{{amount}}', amount(market.prices.cloudYearly))}</p>
               {about ? (
                 <p className="price-alt" data-testid="price-about">
                   {p.approx.replace('{{amount}}', about).replace('{{currency}}', market.currency)}
                 </p>
               ) : null}
+              <p className="plan-line">{p.cloud_line}</p>
               <ul className="checks">
                 {p.cloud_items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-              <Link className="btn wide" href={`/${lang}/account`} data-testid="start-cloud">
+              <Link className="btn secondary wide" href={`/${lang}/account`} data-testid="start-cloud">
                 {p.start_cloud}
               </Link>
             </div>
           </div>
-          <p className="reassure center" data-reveal>
-            {p.lapse}
-          </p>
+          <div className="why-fee" data-reveal data-testid="why-fee">
+            <h3>{p.why_title}</h3>
+            <p>{p.why_text}</p>
+            <p className="muted">{p.lapse}</p>
+          </div>
         </div>
       </section>
 

@@ -27,7 +27,7 @@ export const en: SeoTexts = {
     ['Languages', f.languages],
     ['Money', `${f.currency} as the home currency; payments also in ${f.foreign}, mixed on one bill.`],
     ['Booking platforms', `${f.platforms}: bookings, commission and payouts are kept apart from direct bookings.`],
-    ['Price', `Free on one phone with all bookkeeping features. Cloud (automatic backup online, one guesthouse on several devices, your booked nights blocked on the platforms, and your own website): ${f.monthly} a month or ${f.yearly} a year.`],
+    ['Price', `The app is free, with all bookkeeping features. Cloud is optional: a service fee of ${f.monthly} a month or ${f.yearly} a year for what runs on our servers: a daily backup, your devices in sync, your own website, logins for your staff and your booked nights blocked on the platforms.`],
     ['Made by', `${site.operator}, the Netherlands.`],
   ],
 
@@ -38,7 +38,7 @@ export const en: SeoTexts = {
       description: `What the best accounting app for a guesthouse or homestay in ${f.country} must do, and how ${name} does it: offline, in ${f.languages}, with ${f.money} next to ${f.foreign}.`,
       h1: `What is the best accounting app for a small accommodation in ${f.country}?`,
       lead: `The best accounting app is the one you really keep up to date. For a guesthouse or homestay with 1 to 15 rooms that means: it lives on your phone, it works without internet, it speaks your language, it takes ${f.money} next to ${f.foreign}, and it knows that a booking platform keeps a commission. ${name} is built for exactly that.`,
-      points: [`For 1 to 15 rooms in ${f.country}`, `Works without internet, in ${f.languages}`, `Free on one phone · Cloud from ${f.monthly} a month`],
+      points: [`For 1 to 15 rooms in ${f.country}`, `Works without internet, in ${f.languages}`, `The app is free · Cloud is optional`],
       sections: [
         {
           h: 'What to look for',
@@ -70,25 +70,27 @@ export const en: SeoTexts = {
           h: `What ${name} does not do`,
           li: [
             'It does not file taxes and gives no tax advice. It gives you and your accountant the figures.',
-            'It is not a channel manager: it does not change your prices on the booking platforms. It reads their calendar links, so their bookings show in your calendar; with the Cloud plan, its own calendar link blocks the nights booked with you on the platforms.',
+            'It is not a channel manager: it does not change your prices on the booking platforms. It reads their calendar links, so their bookings show in your calendar; with Cloud, its own calendar link blocks the nights booked with you on the platforms.',
             'It does not take card payments from guests. You record how the guest paid.',
-            'There is no iPhone app. Other devices use the browser version; sharing one guesthouse between devices needs the Cloud plan.',
+            'There is no iPhone app. Other devices use the browser version; sharing one guesthouse between devices needs Cloud.',
           ],
         },
         {
           h: 'What it costs',
           p: [
-            `Free: one phone, all bookkeeping features, offline, with your own backup file. Cloud: ${f.monthly} a month or ${f.yearly} a year for automatic backup online, one guesthouse on several devices (more phones for family and staff, and the browser), your booked nights blocked on the booking platforms, and your own website for your guesthouse. You can stop at any time; the app keeps working on your phone, your records stay yours, and your website goes offline until you subscribe again.`,
+            'The app is free: all bookkeeping features, offline, on your phone, with your own backup file, for as long as you like. It runs on your phone, so it costs us nothing.',
+            `Cloud is optional, for more ease and safety. It runs on our servers every day: a backup every day, kept safe online; one guesthouse on several devices (more phones for family and staff, and the browser); your own website, hosted for you; staff with their own login; and your booked nights blocked on the booking platforms. Servers cost money every month, so for Cloud we ask a service fee: ${f.monthly} a month or ${f.yearly} a year.`,
+            'You can stop Cloud at any time. Nothing is locked: the app stays free and keeps working on your phone, and your records stay yours. What ran on our servers stops: the backup, syncing and your website, until you start Cloud again.',
           ],
         },
       ],
       faq: [
-        { q: `Is ${name} free?`, a: `Yes, on one phone, with all bookkeeping features and without a time limit. The paid Cloud plan (${f.monthly} a month or ${f.yearly} a year) adds automatic backup online, lets several devices share one guesthouse, blocks the nights booked with you on the platforms and gives you your own website.` },
+        { q: `Is ${name} free?`, a: `Yes. The app is free, with all bookkeeping features and no time limit. Cloud is optional: a service fee of ${f.monthly} a month or ${f.yearly} a year for what runs on our servers: a daily backup, your devices in sync, your own website, logins for your staff and your booked nights blocked on the platforms.` },
         { q: 'Do I need to know accounting?', a: 'No. You enter what happens in the guesthouse. The books behind it are kept for you, and your accountant can export them.' },
-        { q: 'Does it work without internet?', a: 'Yes. Everything is stored on the phone and works offline. Internet is only used for an update, the daily exchange rates, the calendar links of the booking platforms, and the Cloud plan, with your website.' },
+        { q: 'Does it work without internet?', a: 'Yes. Everything is stored on the phone and works offline. Internet is only used for an update, the daily exchange rates, the calendar links of the booking platforms, and Cloud, with your website.' },
         { q: 'Which languages does it speak?', a: `${f.languages}. Each phone chooses its own language, and you can switch at any time.` },
         { q: 'Can I use it for a homestay with two rooms?', a: `Yes. ${name} is made for 1 to 15 rooms; a homestay with one or two rooms sets it up in about three minutes.` },
-        { q: 'Where is my data?', a: 'On your phone, in an encrypted database. With the Cloud plan a copy is kept on our servers so that it is backed up and shared with your other devices. You can export or delete it at any time.' },
+        { q: 'Where is my data?', a: 'On your phone, in an encrypted database. With Cloud a copy is kept on our servers, backed up every day and shared with your other devices. You can export or delete it at any time.' },
       ],
     }),
 
@@ -149,7 +151,7 @@ export const en: SeoTexts = {
         { q: 'What is the difference between earned and received?', a: 'Earned is what guests owe you for nights and extras. Received is the money that has actually come in. The difference is unpaid bills and platform payouts that are still on their way.' },
         { q: 'Can I correct a mistake?', a: 'Yes. A wrong entry is cancelled with a new entry, so the old one stays visible and the books stay honest. Every change is logged with who made it and when.' },
         { q: 'Can I record taxes and a service charge?', a: 'Yes. Taxes and a service charge are switched off unless you turn them on; once on, they are added to the bill and kept apart in the books.' },
-        { q: 'Can my staff enter things too?', a: 'Yes. With the Cloud plan each member of staff uses the app on their own phone with their own role; an owner sees everything, staff see what they need.' },
+        { q: 'Can my staff enter things too?', a: 'Yes. With Cloud each member of staff has their own login and uses the app on their own phone with their own role; an owner sees everything, staff see what they need.' },
       ],
     }),
 
@@ -284,8 +286,8 @@ export const en: SeoTexts = {
             'Looking for a new version of the app.',
             'Fetching the exchange rates of the day. You can also type a rate yourself.',
             'Reading the calendar links of the booking platforms.',
-            'Your website, with the Cloud plan: saving it and adding photos.',
-            'The Cloud plan: backup and sharing with your other devices. Changes made offline are sent when the connection is back.',
+            'Your website, with Cloud: saving it and adding photos.',
+            'Cloud: the daily backup and syncing with your other devices. Changes made offline are sent when the connection is back.',
           ],
         },
         {
@@ -298,16 +300,16 @@ export const en: SeoTexts = {
           h: 'Your records stay with you',
           li: [
             'The database on the phone is encrypted, and the app can be locked with a PIN or fingerprint.',
-            'On the free plan your records are not sent to us. You make your own backup file, protected with a password.',
-            'With the Cloud plan a copy is kept on our servers, and your website if you make one, with what you put on it. If you stop paying, nothing is locked: the app keeps working on your phone and you can export everything.',
+            'Without Cloud your records are not sent to us. You make your own backup file, protected with a password.',
+            'With Cloud a copy is kept on our servers, and your website if you make one, with what you put on it. If you stop Cloud, nothing is locked: the app keeps working on your phone and you can export everything.',
           ],
         },
       ],
       faq: [
-        { q: 'What happens if I lose my phone?', a: 'On the free plan your records are only on the phone and in the backup files you made; without a backup they are gone. With the Cloud plan you sign in on a new phone and your guesthouse is back.' },
-        { q: 'Can two phones work at the same time without internet?', a: 'Yes, with the Cloud plan. Each phone keeps working on its own and they exchange their changes when they are online again.' },
+        { q: 'What happens if I lose my phone?', a: 'Without Cloud your records are only on the phone and in the backup files you made; without a backup they are gone. With Cloud you sign in on a new phone and your guesthouse is back.' },
+        { q: 'Can two phones work at the same time without internet?', a: 'Yes, with Cloud. Each phone keeps working on its own and they exchange their changes when they are online again.' },
         { q: 'Which phones does it run on?', a: 'Android 8 or newer. It is kept small so that it also runs on older and cheaper phones.' },
-        { q: 'Does it work on a computer?', a: 'Yes, in the browser: sign in on the website. Sharing one guesthouse between the browser and a phone needs the Cloud plan. There is no iPhone app.' },
+        { q: 'Does it work on a computer?', a: 'Yes, in the browser: sign in on the website. Sharing one guesthouse between the browser and a phone needs Cloud. There is no iPhone app.' },
       ],
     }),
   },

@@ -15,7 +15,7 @@ export const deleteAccount: LegalDocument = {
       h: '1. Delete the Cloud records of your guesthouse',
       li: [
         `On the website: sign in at ${site.name}, open "Account" and choose "Delete my Cloud data" for the guesthouse.`,
-        'In the app: More → Cloud plan → delete Cloud data.',
+        'In the app: More → Cloud → Delete my Cloud data.',
         'Only the owner of a guesthouse can do this. The records on your own devices stay there until you remove the app or clear the browser.',
       ],
     },
@@ -23,7 +23,7 @@ export const deleteAccount: LegalDocument = {
       h: '2. Delete your account',
       p: [
         `Write to ${site.supportEmail} from the e-mail address of the account and ask us to delete it. We confirm by e-mail and delete the account within 30 days.`,
-        'If you have a paid plan, cancel it first on your account page, or tell us in the same e-mail and we cancel it for you.',
+        'If Cloud is active, stop it first on your account page (Manage payment), or tell us in the same e-mail and we cancel it for you.',
       ],
     },
     {
@@ -39,7 +39,7 @@ export const deleteAccount: LegalDocument = {
       h: '4. What is kept, and for how long',
       li: [
         'Backups: deleted records disappear from our backups within 30 days.',
-        'Invoices and payment records of a paid plan: kept for as long as tax and accounting law requires (seven years in the Netherlands), by us and by our payment provider.',
+        'Invoices and payment records of the Cloud service fee: kept for as long as tax and accounting law requires (seven years in the Netherlands), by us and by our payment provider.',
         'Server logs: up to 30 days.',
       ],
     },

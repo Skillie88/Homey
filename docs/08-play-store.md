@@ -86,20 +86,23 @@ Download the `.aab` from the GitHub release.
 >
 > BOOKING PLATFORMS
 > • Booking.com, Airbnb and Agoda: commission and payouts are kept per booking
-> • Calendar links: their bookings show in your calendar; with the Cloud plan your booked nights are blocked on theirs too
+> • Calendar links: their bookings show in your calendar; with Cloud your booked nights are blocked on theirs too
 > • Homesty does not change your prices on the platforms
 >
 > ALSO IN THE APP
 > • Products with their own prices and stock: breakfast, water, soft drinks, beer
 > • One bill for a visitor who is not staying, with a tip
 > • Electricity and water counted in the profit per guest
-> • With the Cloud plan: your own website for the guesthouse, with photos and a WhatsApp button
+> • With Cloud: your own website for the guesthouse, with photos and a WhatsApp button
 >
 > YOUR RECORDS
 > • Stored encrypted on your phone, with a PIN or fingerprint lock
 > • Your own backup file, protected with a password
 > • For your accountant: trial balance and journal as a spreadsheet, CSV or PDF report
-> • Optional, with the Cloud plan: a backup online and one guesthouse on several devices
+>
+> FREE, WITH OPTIONAL CLOUD
+> • The app is free, with everything for your books, for as long as you like
+> • Cloud is optional, for a service fee: a backup every day, your devices in sync, your website and staff logins, run on our servers
 >
 > Homesty does not file taxes and gives no tax advice.
 >
@@ -137,20 +140,23 @@ screenshots are in `screens/si/`.
 >
 > වෙන්කිරීම් වේදිකා
 > • Booking.com, Airbnb සහ Agoda: කොමිස් සහ ගෙවීම් එක් එක් වෙන්කිරීමට තබා ගනී
-> • දින දර්ශන සබැඳි: ඔවුන්ගේ වෙන්කිරීම් ඔබේ දින දර්ශනයේ පෙන්වයි; Cloud සැලැස්ම සමඟ ඔබ වෙන්කළ රාත්‍රි ඔවුන්ගේ දින දර්ශනයේද අවහිර වේ
+> • දින දර්ශන සබැඳි: ඔවුන්ගේ වෙන්කිරීම් ඔබේ දින දර්ශනයේ පෙන්වයි; Cloud සමඟ ඔබ වෙන්කළ රාත්‍රි ඔවුන්ගේ දින දර්ශනයේද අවහිර වේ
 > • Homesty වේදිකාවල ඔබේ මිල ගණන් වෙනස් නොකරයි
 >
 > යෙදුමේ තවත්
 > • තමන්ගේම මිල සහ තොග සහිත නිෂ්පාදන: උදේ ආහාරය, වතුර, සිසිල් බීම, බියර්
 > • නවාතැන් නොගන්නා අමුත්තෙකුට එක් බිලක්, ටිප් සමඟ
 > • අමුත්තෙකුගේ ලාභයේ විදුලිය සහ ජලය ගණන් ගනී
-> • Cloud සැලැස්ම සමඟ: ඡායාරූප සහ WhatsApp බොත්තමක් සහිත, ගෙස්ට්හවුස් එකට ඔබේම වෙබ් අඩවියක්
+> • Cloud සමඟ: ඡායාරූප සහ WhatsApp බොත්තමක් සහිත, ගෙස්ට්හවුස් එකට ඔබේම වෙබ් අඩවියක්
 >
 > ඔබේ වාර්තා
 > • ඔබේ දුරකථනයේ සංකේතනය කර ගබඩා කෙරේ, PIN හෝ ඇඟිලි සලකුණු අගුලක් සමඟ
 > • මුරපදයකින් ආරක්ෂා කළ ඔබේම උපස්ථ ගොනුවක්
 > • ඔබේ ගණකාධිකාරීට: ශේෂ පිරික්සුම සහ ජර්නලය පැතුරුම්පතක්, CSV හෝ PDF වාර්තාවක් ලෙස
-> • අවශ්‍ය නම්, Cloud සැලැස්ම සමඟ: මාර්ගගත උපස්ථයක් සහ එක් ගෙස්ට්හවුස් එකක් උපාංග කිහිපයක
+>
+> නොමිලේ, අවශ්‍ය නම් Cloud සමඟ
+> • යෙදුම නොමිලේ, ඔබේ ගිණුම් සඳහා සියල්ල සමඟ, ඔබ කැමති තාක් කල්
+> • Cloud අවශ්‍ය නම් පමණි, Cloud ගාස්තුවකට: සෑම දිනකම උපස්ථයක්, ඔබේ උපාංග සමමුහුර්තව, ඔබේ වෙබ් අඩවිය සහ සේවක පිවිසුම්, අපේ සේවාදායකවල
 >
 > Homesty බදු වාර්තා ගොනු නොකරයි, බදු උපදෙස්ද නොදෙයි.
 >
@@ -187,20 +193,23 @@ Manage translations → Tamil. The screenshots are in `screens/ta/`.
 >
 > முன்பதிவு தளங்கள்
 > • Booking.com, Airbnb, Agoda: கமிஷனும் கொடுப்பனவுகளும் ஒவ்வொரு முன்பதிவுக்கும் தனியாக வைக்கப்படும்
-> • நாட்காட்டி இணைப்புகள்: அவர்களின் முன்பதிவுகள் உங்கள் நாட்காட்டியில் தெரியும்; Cloud திட்டத்துடன் நீங்கள் முன்பதிவு செய்த இரவுகள் அவர்களிடமும் தடுக்கப்படும்
+> • நாட்காட்டி இணைப்புகள்: அவர்களின் முன்பதிவுகள் உங்கள் நாட்காட்டியில் தெரியும்; Cloud உடன் நீங்கள் முன்பதிவு செய்த இரவுகள் அவர்களிடமும் தடுக்கப்படும்
 > • தளங்களில் உள்ள உங்கள் விலைகளை Homesty மாற்றாது
 >
 > செயலியில் மேலும்
 > • தனித்தனி விலையும் இருப்பும் கொண்ட பொருட்கள்: காலை உணவு, தண்ணீர், குளிர்பானம், பீர்
 > • தங்காத வெளியாருக்கு ஒரே பில், டிப்ஸுடன்
 > • விருந்தினர் லாபத்தில் மின்சாரமும் தண்ணீரும் கணக்கிடப்படும்
-> • Cloud திட்டத்துடன்: புகைப்படங்களும் WhatsApp பொத்தானும் கொண்ட, உங்கள் விடுதிக்கான சொந்த இணையதளம்
+> • Cloud உடன்: புகைப்படங்களும் WhatsApp பொத்தானும் கொண்ட, உங்கள் விடுதிக்கான சொந்த இணையதளம்
 >
 > உங்கள் பதிவுகள்
 > • உங்கள் தொலைபேசியில் குறியாக்கம் செய்து சேமிக்கப்படும்; PIN அல்லது கைரேகைப் பூட்டுடன்
 > • கடவுச்சொல்லால் பாதுகாக்கப்பட்ட உங்கள் சொந்த காப்புப் பிரதிக் கோப்பு
 > • உங்கள் கணக்காளருக்கு: இருப்பாய்வும் நாளேடும் விரிதாள், CSV அல்லது PDF அறிக்கையாக
-> • விரும்பினால், Cloud திட்டத்துடன்: இணையத்தில் காப்புப் பிரதியும், ஒரே விடுதியைப் பல சாதனங்களில் பயன்படுத்துவதும்
+>
+> இலவசம், விரும்பினால் Cloud
+> • செயலி இலவசம், உங்கள் கணக்குகளுக்கு எல்லாமும், நீங்கள் விரும்பும் வரை
+> • Cloud விரும்பினால் மட்டும், Cloud கட்டணத்துடன்: தினமும் ஒரு காப்பு, உங்கள் சாதனங்கள் ஒத்திசைவில், உங்கள் இணையதளம், ஊழியர் உள்நுழைவு, எங்கள் சேவையகங்களில்
 >
 > Homesty வரி அறிக்கைகளைத் தாக்கல் செய்யாது; வரி ஆலோசனையும் வழங்காது.
 >
@@ -230,7 +239,7 @@ Made again with `node e2e/screens.cjs http://localhost:8787 store/play/screens p
   * Does the app collect or share user data? **Yes, collected; not shared.**
   * Encrypted in transit: **yes**. Users can ask for deletion: **yes**, at
     `https://www.homesty.app/en/legal/delete-account`.
-  * Collected only when the owner signs in for the Cloud plan (optional), for *app functionality*
+  * Collected only when the owner signs in for Cloud (optional), for *app functionality*
     and *account management*:
     * Personal info: e-mail address (the owner's account); name, e-mail address and phone number
       (guest details the owner types in).
@@ -254,7 +263,7 @@ Made again with `node e2e/screens.cjs http://localhost:8787 store/play/screens p
 
 ## Not on Google Play
 
-The Cloud plan is bought on the website. Google Play does not allow an app from its store to
-link to a payment page outside it, so the Play build shows the plan and its status but no way to
-buy. If the plan is ever to be sold inside the Play version, it has to be offered through
+The Cloud service fee is paid on the website. Google Play does not allow an app from its store to
+link to a payment page outside it, so the Play build explains Cloud and shows its status, but no
+price and no way to pay. If Cloud is ever to be sold inside the Play version, it has to be offered through
 Google Play Billing as well.

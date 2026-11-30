@@ -689,20 +689,60 @@ ol.timeline li > span:last-child {
 .plan ul.checks li {
   font-weight: 500;
 }
-.plan.best {
-  border: 2px solid var(--primary);
-  box-shadow: 0 18px 40px rgba(15, 118, 110, 0.18);
+/* Both cards weigh the same: the free app is the product, Cloud an optional extra on top ("+"). */
+.plan-line {
+  margin: 8px 0 0;
+  font-weight: 600;
 }
-.badge {
-  position: absolute;
-  top: -13px;
-  left: 20px;
-  padding: 2px 12px;
+.plan.extra ul.checks li::before {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 10px;
   border-radius: 999px;
-  background: var(--primary);
-  color: #fff;
-  font-size: 0.8rem;
-  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+.plan-plus {
+  justify-self: center;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -12px 0;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.why-fee {
+  max-width: 760px;
+  margin: 22px auto 0;
+  padding: 18px 20px;
+  border-radius: 22px;
+  background: var(--primary-soft);
+}
+.why-fee h3 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  color: var(--primary-dark);
+}
+.why-fee p {
+  margin: 0;
+}
+.why-fee p.muted {
+  margin-top: 8px;
+  font-size: 0.92rem;
 }
 .price {
   margin: 0;
@@ -712,6 +752,9 @@ ol.timeline li > span:last-child {
   letter-spacing: -0.02em;
 }
 .price small {
+  /* "service fee per month" stays one piece: beside the amount, or whole on the next line. */
+  display: inline-block;
+  white-space: nowrap;
   font-size: 0.95rem;
   font-weight: 500;
   letter-spacing: 0;
@@ -724,7 +767,11 @@ ol.timeline li > span:last-child {
 }
 @media (min-width: 700px) {
   .plans {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 14px;
+  }
+  .plan-plus {
+    margin: 0;
   }
 }
 .faq {

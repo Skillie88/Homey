@@ -65,15 +65,15 @@
       },
       {
         "q": "What does it cost?",
-        "a": "Free on one phone, with everything you need for your books. Cloud costs {{monthly}} a month or {{yearly}} a year: automatic backup, several devices, your booked nights blocked on the platforms, and your own website."
+        "a": "The app is free, with everything in it. Cloud is optional: a service fee of {{monthly}} a month or {{yearly}} a year for what runs on our servers: a daily backup, your devices in sync, your website and logins for your staff."
       },
       {
         "q": "Where is my data?",
-        "a": "On your phone, encrypted. On the Free plan you keep your own backup file; we cannot recover a lost phone. With Cloud a copy is kept safe for you."
+        "a": "On your phone, encrypted. Without Cloud you keep your own backup file; we cannot recover a lost phone. With Cloud a copy is kept safe online."
       },
       {
         "q": "What if I stop paying for Cloud?",
-        "a": "Nothing is locked. The app keeps working on your phone and your records stay yours. Syncing between devices stops, and your website goes offline until you subscribe again."
+        "a": "Nothing is locked. The app stays free and keeps working on your phone, and your records stay yours. What ran on our servers stops: the backup, syncing and your website, until you start Cloud again."
       }
     ],
     "end_title": "Start today",
@@ -106,31 +106,34 @@
   },
   "pricing": {
     "title": "Use it",
-    "per_month": "per month",
-    "per_year": "per year",
-    "or": "or",
-    "free_name": "Free",
-    "free_price": "LKR 0",
-    "free_items": [
-      "One phone",
+    "app_name": "The app",
+    "app_price": "Free",
+    "app_line": "Everything for your books. Free for as long as you like.",
+    "app_items": [
       "All bookkeeping features, offline",
       "Platform bookings in your calendar",
-      "Your own backup file"
+      "Your own backup file",
+      "On your phone"
     ],
     "cloud_name": "Cloud",
+    "optional": "Optional",
+    "fee_month": "service fee per month",
+    "fee_year": "or {{amount}} per year",
+    "approx": "About {{amount}} a month · charged in {{currency}}",
+    "cloud_line": "More ease and safety, run on our servers.",
     "cloud_items": [
-      "Everything in Free",
-      "Automatic backup online",
-      "Several phones, and your computer",
-      "Your booked nights blocked on Booking.com, Airbnb and Agoda",
-      "Your own website"
+      "A backup every day, kept safe online",
+      "Your phones and computer in sync",
+      "Your own website, hosted for you",
+      "Staff with their own login",
+      "Your booked nights blocked on Booking.com, Airbnb and Agoda"
     ],
-    "popular": "Most chosen",
     "start_cloud": "Start Cloud",
+    "why_title": "Why a fee?",
+    "why_text": "The app runs on your own phone, so it costs us nothing and is free. Cloud runs on our servers every day. The service fee pays for that.",
     "lapse": "Stop any time. Your data stays yours.",
-    "subscribe_monthly": "Subscribe monthly",
-    "subscribe_yearly": "Subscribe yearly",
-    "approx": "About {{amount}} a month · charged in {{currency}}"
+    "start_monthly": "Start Cloud · pay monthly",
+    "start_yearly": "Start Cloud · pay yearly"
   },
   "legal": {
     "privacy": "Privacy",
@@ -140,8 +143,8 @@
     "template_notice": "TEMPLATE. This text has not yet been reviewed by a lawyer qualified in Sri Lanka. It must be reviewed and completed before it is relied on.",
     "summary_title": "In short",
     "privacy_points": [
-      "Free version: your records are stored only on your phone. We do not receive them.",
-      "Cloud version: we store your data for you so it can be backed up and shared between your phones. It remains your data. If you make a website, we also receive what you put on it (texts, photos, room names and, if you show them, prices); once you publish it, that is public, and it is not shown while Cloud is not active.",
+      "Without Cloud: your records are stored only on your phone. We do not receive them.",
+      "With Cloud: we store your data for you so it can be backed up and shared between your phones. It remains your data. If you make a website, we also receive what you put on it (texts, photos, room names and, if you show them, prices); once you publish it, that is public, and it is not shown while Cloud is not active.",
       "Passport details are optional, need the guest's agreement, are stored encrypted and are deleted automatically after the period you set.",
       "We do not sell data and we do not use guest data for advertising.",
       "You can export or delete your Cloud data at any time from your account page."
@@ -157,18 +160,21 @@
     "link_sent": "Check your e-mail and open the link we sent you.",
     "signed_in_as": "Signed in as {{email}}",
     "sign_out": "Sign out",
-    "no_property": "No guesthouse is linked to this account yet. Open the app, go to More → Cloud plan and sign in with the same e-mail address.",
-    "plan": "Plan",
+    "no_property": "No guesthouse is linked to this account yet. Open the app, go to More → Cloud and sign in with the same e-mail address.",
+    "plan": "Cloud",
     "status": "Status",
+    "status_active": "Paid",
+    "status_past_due": "Payment due",
+    "status_canceled": "Stopped",
+    "status_incomplete": "Waiting for payment",
     "renews": "Paid until",
     "role": "Your role",
-    "plan_free": "Free",
-    "plan_cloud": "Cloud",
-    "plan_pro": "Pro",
-    "status_none": "No subscription",
-    "manage": "Manage subscription",
-    "owner_only": "Only the owner can change the subscription or delete data.",
-    "checkout_success": "Thank you. Your subscription is being activated; this can take a minute.",
+    "plan_free": "Off",
+    "plan_cloud": "On",
+    "status_none": "Not started",
+    "manage": "Manage payment",
+    "owner_only": "Only the owner can change payment or delete data.",
+    "checkout_success": "Thank you. Cloud is being switched on; this can take a minute.",
     "checkout_cancelled": "The payment was cancelled. Nothing was charged.",
     "export_title": "Export my Cloud data",
     "export_text": "Download everything we store for this guesthouse as one file.",
@@ -178,7 +184,7 @@
     "delete_confirm_label": "Type the name of the guesthouse to confirm: {{name}}",
     "delete_button": "Delete my Cloud data for ever",
     "delete_done": "Your Cloud data has been deleted.",
-    "delete_cancel_first": "Cancel your subscription first (Manage subscription), then delete.",
+    "delete_cancel_first": "Stop Cloud first (Manage payment), then delete.",
     "error": "That did not work. Please try again.",
     "loading": "Loading…",
     "no_account": "New here? The app is free and needs no account.",

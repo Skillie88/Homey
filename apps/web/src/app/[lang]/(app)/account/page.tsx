@@ -7,7 +7,7 @@ export default async function Account({ params }: { params: LangParams }) {
   return (
     <>
       <h1>{d.account.title}</h1>
-      <AccountClient lang={lang} t={d.account} pricing={{ subscribe_monthly: d.pricing.subscribe_monthly, subscribe_yearly: d.pricing.subscribe_yearly }} cloud={publicCloudConfig()} />
+      <AccountClient lang={lang} t={d.account} pricing={{ start_monthly: d.pricing.start_monthly, start_yearly: d.pricing.start_yearly }} cloud={publicCloudConfig()} />
     </>
   );
 }

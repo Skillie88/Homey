@@ -8,7 +8,7 @@ import { type PublicCloudConfig, useCloudSession } from '@/lib/supabase-browser'
 interface Props {
   lang: string;
   t: Dict['account'];
-  pricing: { subscribe_monthly: string; subscribe_yearly: string };
+  pricing: { start_monthly: string; start_yearly: string };
   cloud: PublicCloudConfig | null;
 }
 
@@ -134,7 +134,19 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
     return <p className="muted">{t.loading}</p>;
   }
 
-  const planName = (plan: string | null) => (plan === 'cloud' ? t.plan_cloud : plan === 'pro' ? t.plan_pro : t.plan_free);
+  // Cloud is on or off; the payment's state in plain words, with the payment service's own word only for one we do not know.
+  const statusName = (status: string | null) =>
+    status === null
+      ? t.status_none
+      : status === 'active' || status === 'trialing'
+        ? t.status_active
+        : status === 'past_due' || status === 'unpaid'
+          ? t.status_past_due
+          : status === 'incomplete'
+            ? t.status_incomplete
+            : status === 'canceled' || status === 'incomplete_expired' || status === 'paused'
+              ? t.status_canceled
+              : status;
 
   return (
     <div className="stack">
@@ -155,9 +167,9 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
             <h2>{p.name}</h2>
             <dl className="facts">
               <dt>{t.plan}</dt>
-              <dd>{planName(live ? p.plan : null)}</dd>
+              <dd>{live ? t.plan_cloud : t.plan_free}</dd>
               <dt>{t.status}</dt>
-              <dd>{p.status ?? t.status_none}</dd>
+              <dd>{statusName(p.status)}</dd>
               {p.currentPeriodEnd ? (
                 <>
                   <dt>{t.renews}</dt>
@@ -171,10 +183,10 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
             {owner && !live ? (
               <div className="actions">
                 <button type="button" className={`btn ${highlight === 'yearly' ? 'secondary' : ''}`} disabled={busy} onClick={() => void go('/api/stripe/checkout', { propertyId: p.id, interval: 'monthly' })}>
-                  {pricing.subscribe_monthly}
+                  {pricing.start_monthly}
                 </button>
                 <button type="button" className={`btn ${highlight === 'yearly' ? '' : 'secondary'}`} disabled={busy} onClick={() => void go('/api/stripe/checkout', { propertyId: p.id, interval: 'yearly' })}>
-                  {pricing.subscribe_yearly}
+                  {pricing.start_yearly}
                 </button>
               </div>
             ) : null}

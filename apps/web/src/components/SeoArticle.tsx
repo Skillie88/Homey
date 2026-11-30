@@ -56,8 +56,8 @@ export function SeoArticle({ market, lang, page, d, available }: { market: Marke
       inLanguage: market.languages.map((l) => hreflang(market, l)),
       areaServed: { '@type': 'Country', name: facts.country, identifier: market.code },
       offers: [
-        { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: market.currency },
-        { '@type': 'Offer', name: 'Cloud', price: String(market.prices.cloudMonthly), priceCurrency: market.currency, description: `${amount(market, market.prices.cloudMonthly)} / month, ${amount(market, market.prices.cloudYearly)} / year` },
+        { '@type': 'Offer', name: 'The app', price: '0', priceCurrency: market.currency, description: 'Free, with all bookkeeping features' },
+        { '@type': 'Offer', name: 'Cloud', price: String(market.prices.cloudMonthly), priceCurrency: market.currency, description: `Optional service fee for what runs on our servers: ${amount(market, market.prices.cloudMonthly)} / month, ${amount(market, market.prices.cloudYearly)} / year` },
       ],
       publisher: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: site.name, url: SITE_URL },
     },

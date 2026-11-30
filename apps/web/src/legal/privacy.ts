@@ -8,7 +8,7 @@ export const privacy: LegalDocument = {
   title: 'Privacy policy',
   updated: '2026-11-29',
   intro: [
-    `This privacy policy explains which personal data ${site.name} handles, why, where it is kept, who it is shared with and what choices you have. It covers the ${site.name} app for Android, the app in the browser, the website ${SITE_URL} and the optional paid Cloud plan.`,
+    `This privacy policy explains which personal data ${site.name} handles, why, where it is kept, who it is shared with and what choices you have. It covers the ${site.name} app for Android, the app in the browser, the website ${SITE_URL} and the optional Cloud service, for which a service fee is charged.`,
     `${site.name} is a bookkeeping app for guesthouses and homestays. It is written for the owner (and the owner's staff) who use the app. If you stayed at a guesthouse that uses ${site.name}, please contact that guesthouse first: the guesthouse decides which guest details it records and why.`,
   ],
   sections: [
@@ -22,7 +22,7 @@ export const privacy: LegalDocument = {
     {
       h: '2. Who is responsible for which data',
       li: [
-        'Records of a guesthouse (bookings, guests, bills, payments, costs): the guesthouse owner decides what is recorded and how long it is kept, and is the controller of that data. Where we store those records for the owner (Cloud plan), we do so as a processor on the owner\'s instructions, under the data processing agreement published on this website.',
+        'Records of a guesthouse (bookings, guests, bills, payments, costs): the guesthouse owner decides what is recorded and how long it is kept, and is the controller of that data. Where we store those records for the owner (Cloud service), we do so as a processor on the owner\'s instructions, under the data processing agreement published on this website.',
         'Account, billing and website data (sections 4, 6 and 7): we are the controller.',
       ],
     },
@@ -38,7 +38,7 @@ export const privacy: LegalDocument = {
     {
       h: '4. Your account: signing in by e-mail or with Google',
       p: [
-        'An account is needed only for the Cloud plan (which includes the website for your guesthouse) and for using your own guesthouse in the browser. The account itself is free. You can sign in in two ways.',
+        'An account is needed only for the Cloud service (which includes the website for your guesthouse) and for using your own guesthouse in the browser. The account itself is free. You can sign in in two ways.',
         'By e-mail: you type your e-mail address and we send you a sign-in link or code. We store the e-mail address and the times you signed in. There is no password.',
         'With Google: you choose "Continue with Google" and Google asks you to confirm. We then receive from Google only your basic profile: your name, your e-mail address, your profile picture and the identifier Google uses for your account. We do not ask for, and cannot reach, your Gmail, Google Drive, Calendar, contacts or any other Google data.',
       ],
@@ -55,9 +55,9 @@ export const privacy: LegalDocument = {
       ],
     },
     {
-      h: '6. Cloud plan and the guesthouse website: what we store for the owner',
+      h: '6. Cloud and the guesthouse website: what we store for the owner',
       p: [
-        'With the Cloud plan the records of the guesthouse are copied to our servers, so that they are backed up and can be used on more than one phone and in the browser. They remain the owner\'s data. The guesthouse\'s own website is part of the Cloud plan too. We store:',
+        'With Cloud the records of the guesthouse are copied to our servers, so that they are backed up and can be used on more than one phone and in the browser. They remain the owner\'s data. The guesthouse\'s own website is part of Cloud too. We store:',
       ],
       li: [
         'Business records the owner or staff enter: rooms, bookings, bills, payments, costs, stock, receipts, exchange rates used, and the log of who changed what.',
@@ -66,13 +66,13 @@ export const privacy: LegalDocument = {
         'Staff accounts: name, role and sign-in e-mail address.',
         'Technical details of each phone or browser that is connected: a name for the device and a random identifier.',
         'Booking import, where it is offered: confirmations or screenshots the owner forwards. Their text is sent to a language-model provider only to read the booking details from it. The result is a draft that the owner must check and confirm.',
-        'The guesthouse\'s own website, if the owner makes one ("My website", part of the Cloud plan): the texts, contact details and photos the owner adds, and the names of the rooms (and their prices, if the owner shows them), which the app sends each time the website is saved. Once the owner publishes it, all of this is public: anyone can see it, and search engines may list it. Photos are stored without the location data the camera added. Taking the website offline hides the page; while the Cloud plan is not active the page is hidden too, and it shows again once the plan is active again. Nothing is deleted when the plan ends: we keep the texts and photos until the owner removes them in the app, deletes the Cloud records or deletes the account; until a photo is removed, anyone who has its address can still open it.',
+        'The guesthouse\'s own website, if the owner makes one ("My website", part of Cloud): the texts, contact details and photos the owner adds, and the names of the rooms (and their prices, if the owner shows them), which the app sends each time the website is saved. Once the owner publishes it, all of this is public: anyone can see it, and search engines may list it. Photos are stored without the location data the camera added. Taking the website offline hides the page; while Cloud is not active the page is hidden too, and it shows again once Cloud is active again. Nothing is deleted when Cloud ends: we keep the texts and photos until the owner removes them in the app, deletes the Cloud records or deletes the account; until a photo is removed, anyone who has its address can still open it.',
       ],
     },
     {
       h: '7. Payments',
       p: [
-        'The Cloud plan is paid through Stripe. Card and bank details are entered on Stripe\'s pages and never reach our systems. We keep the e-mail address of the account, the plan, the status and period of the subscription, and the identifiers Stripe gives us for the customer and the subscription.',
+        'The Cloud service fee is paid through Stripe. Card and bank details are entered on Stripe\'s pages and never reach our systems. We keep the e-mail address of the account, the kind of subscription, its status and its period, and the identifiers Stripe gives us for the customer and the subscription.',
       ],
     },
     {
@@ -118,7 +118,7 @@ export const privacy: LegalDocument = {
       h: '12. How long we keep data, and how to delete it',
       li: [
         'Cloud records: for as long as the guesthouse has a Cloud account, plus up to 30 days in backups.',
-        'The guesthouse website: public while it is online and the Cloud plan is active, hidden while the plan is not active; kept until the owner removes its texts and photos in the app, deletes the Cloud records or deletes the account (section 6).',
+        'The guesthouse website: public while it is online and Cloud is active, hidden while Cloud is not active; kept until the owner removes its texts and photos in the app, deletes the Cloud records or deletes the account (section 6).',
         'Export: the owner can download all Cloud records of a guesthouse as one file from the account page on this website at any time.',
         'Delete Cloud records: the owner can permanently delete all Cloud records of a guesthouse from the account page. They are removed from the live systems at once and from backups within 30 days. Records on your own devices stay there until you remove the app or clear the browser.',
         `Delete your account: write to ${site.supportEmail} from the e-mail address of the account. We delete the account, including the name, e-mail address and profile picture received from Google, within 30 days. The steps are also on ${SITE_URL}/en/legal/delete-account.`,

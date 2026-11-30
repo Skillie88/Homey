@@ -47,7 +47,7 @@ const latestRates = unstable_cache(
 
 /**
  * An amount in the country's money, written in the visitor's own for comparison: "€1.65".
- * Only an indication (the plan is charged in the country's money), and only where a rate is
+ * Only an indication (Cloud is charged in the country's money), and only where a rate is
  * known; null otherwise.
  */
 export async function approximately(market: Market, amount: number, country: string | null): Promise<string | null> {

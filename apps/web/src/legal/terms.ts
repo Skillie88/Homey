@@ -9,7 +9,7 @@ export const terms: LegalDocument = {
   title: 'Terms of use',
   updated: '2026-11-29',
   intro: [
-    `These terms are the agreement between you and ${operator} ("we", "us") for the use of ${site.name}: the app for Android, the app in the browser, the website ${SITE_URL} and the optional paid Cloud plan.`,
+    `These terms are the agreement between you and ${operator} ("we", "us") for the use of ${site.name}: the app for Android, the app in the browser, the website ${SITE_URL} and the optional Cloud service, for which a service fee is charged.`,
     `By installing the app, opening an account or using the website you accept these terms. If you use ${site.name} for a business, you accept them for that business as well. If you do not agree, please do not use ${site.name}.`,
   ],
   sections: [
@@ -25,7 +25,7 @@ export const terms: LegalDocument = {
       li: [
         'You must be at least 18 years old and able to enter into an agreement.',
         'You may use the app for your own guesthouse or for one you work for with the owner\'s permission.',
-        'The free version needs no account. For the Cloud plan and for your own guesthouse in the browser you need an account.',
+        'The app needs no account. For the Cloud service and for your own guesthouse in the browser you need an account.',
       ],
     },
     {
@@ -38,23 +38,23 @@ export const terms: LegalDocument = {
       ],
     },
     {
-      h: '4. Free version: your data, your responsibility',
+      h: '4. The app without Cloud: your data, your responsibility',
       li: [
         'Your records are stored only on your own device. We hold no copy and cannot recover them.',
         'You are responsible for the device, for making and keeping backups, and for the guest data you record.',
         'If the device is lost, broken or reset, or the app or the browser\'s data is removed, and there is no backup, the records are gone.',
-        'The free version is free of charge and may be used for as long as we offer it.',
+        'The app is free of charge, with all its bookkeeping features, and may be used for as long as we offer it.',
       ],
     },
     {
-      h: '5. Cloud plan',
+      h: '5. Cloud service',
       li: [
-        `The Cloud plan is a paid subscription: ${price(site.prices.cloudMonthly)} a month or ${price(site.prices.cloudYearly)} a year at the date of these terms. The price that applies to you is the one shown on the payment page before you confirm, including any taxes shown there.`,
+        `The Cloud service is a paid subscription (the service fee): ${price(site.prices.cloudMonthly)} a month or ${price(site.prices.cloudYearly)} a year at the date of these terms. The price that applies to you is the one shown on the payment page before you confirm, including any taxes shown there.`,
         'Payment is taken in advance through Stripe, and the subscription renews automatically for the same period until you cancel.',
-        'You can cancel at any time from your account page. The plan stays active until the end of the period already paid. Amounts already paid are not refunded, unless the law gives you a right to a refund or we stop the service (section 12).',
+        'You can cancel at any time from your account page. Cloud stays active until the end of the period already paid. Amounts already paid are not refunded, unless the law gives you a right to a refund or we stop the service (section 12).',
         'If we change the price, we tell you by e-mail at least 30 days before your next renewal. If you do not agree, you can cancel before it.',
         'If a payment fails or the subscription ends, your data is not locked: the app keeps working on your device and you can read and export everything. The Cloud features (synchronisation between devices, automatic backup, staff accounts, the browser version of your guesthouse, and your guesthouse website) pause until the subscription is active again: the website is not shown then, and nothing on it is deleted.',
-        'The Cloud plan includes a simple website for your guesthouse ("My website"). What you put on it (texts, contact details, photos, the names of your rooms and, if you show them, their prices) is public once you publish it while the plan is active, and stays stored until you remove it in the app, delete your Cloud records or delete your account; taking the website offline hides it. Put on it only what you may publish, and keep it true.',
+        'The Cloud service includes a simple website for your guesthouse ("My website"). What you put on it (texts, contact details, photos, the names of your rooms and, if you show them, their prices) is public once you publish it while Cloud is active, and stays stored until you remove it in the app, delete your Cloud records or delete your account; taking the website offline hides it. Put on it only what you may publish, and keep it true.',
         'The app keeps working without internet. For the Cloud features it needs to reach us at least once every 30 days to confirm the subscription.',
         'We handle Cloud records on your behalf, under the data processing agreement published on this website, which forms part of these terms.',
       ],
@@ -103,7 +103,7 @@ export const terms: LegalDocument = {
       h: '11. Liability',
       p: [
         'We build the app with care, but the figures it shows depend on what is entered. Check important figures before you rely on them, and keep your own backups.',
-        'To the extent the law allows: the free version is provided as it is, without warranty; we are not liable for loss of records on a device, for decisions made on the basis of the figures, for loss of profit or for indirect loss; and our total liability for the Cloud plan is limited to the amount you paid us in the twelve months before the event.',
+        'To the extent the law allows: the app is provided as it is, without warranty; we are not liable for loss of records on a device, for decisions made on the basis of the figures, for loss of profit or for indirect loss; and our total liability for the Cloud service is limited to the amount you paid us in the twelve months before the event.',
         'Nothing in these terms limits liability that cannot be limited by law, such as liability for intent or gross negligence, or the rights you have as a consumer.',
       ],
     },
@@ -112,7 +112,7 @@ export const terms: LegalDocument = {
       li: [
         'You can stop at any time: cancel the subscription, delete your Cloud records from the account page, ask us to delete your account, and remove the app.',
         'We may suspend or end an account that seriously or repeatedly breaks these terms or is used unlawfully. Where possible we warn you first and give you time to export your records.',
-        'If we stop offering the Cloud plan, we tell you at least 60 days beforehand, keep your records exportable during that time and refund the part of the period you paid for but cannot use.',
+        'If we stop offering the Cloud service, we tell you at least 60 days beforehand, keep your records exportable during that time and refund the part of the period you paid for but cannot use.',
       ],
     },
     {
