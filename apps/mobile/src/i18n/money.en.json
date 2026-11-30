@@ -40,6 +40,7 @@
   "tab_unpaid": "To pay",
   "tab_all": "All",
   "drafts_hint": "Monthly costs prepared for you. Check the amount and confirm.",
+  "draft_closed": "This month is closed, so it is booked on {{date}}.",
   "no_drafts": "No monthly costs waiting.",
   "no_unpaid": "No unpaid bills. Well done!",
   "no_costs": "No costs recorded yet.",

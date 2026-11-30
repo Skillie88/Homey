@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type ExpenseView, type PayMethod, accountName, changeExpenseTax, confirmDraft, discardDraft, getRate, listExpenses, payExpense, rateToDecimal, taxInside, taxSetup, toBase, voidExpense } from '@homey/core';
+import { BASE_CURRENCY, type ExpenseView, type PayMethod, accountName, changeExpenseTax, confirmDraft, discardDraft, draftDate, getRate, listExpenses, payExpense, rateToDecimal, taxInside, taxSetup, toBase, voidExpense } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -179,6 +179,7 @@ export default function ExpensesScreen() {
                         }}
                       />
                       {taxRate !== null ? <MoneyField testID="draft-tax" label={t('money.cost_tax')} hint={t('money.cost_tax_hint')} currency={e.currency} value={tax} onChangeText={setTax} /> : null}
+                      {draftDate(ctx, e.expense_date) !== e.expense_date ? <Txt testID="draft-closed" variant="small">{t('money.draft_closed', { date: draftDate(ctx, e.expense_date) })}</Txt> : null}
                       <Chips<Paid> testID="draft-paid" label={t('money.when_paid')} value={method} onChange={setMethod} options={methodOptions(e, true)} />
                       <Row>
                         <Btn testID="draft-confirm" label={t('money.confirm_cost')} onPress={() => void doConfirm(e)} style={{ flexGrow: 2 }} />

@@ -448,7 +448,12 @@ export function ensureRecurringDrafts(ctx: Ctx, month?: MonthStr): number {
   });
 }
 
-/** Turn a draft into a posted expense, optionally correcting amount or date. */
+/** The day a draft is booked on when confirmed: its own day, or the first open day when its month is closed. */
+export function draftDate(ctx: Ctx, expenseDate: string): string {
+  return reversalDate(ctx, expenseDate);
+}
+
+/** Turn a draft into a posted expense, optionally correcting amount or date (default: `draftDate`). */
 export function confirmDraft(ctx: Ctx, expenseId: string, input: { amountMinor?: number; date?: string; paid: PayMethod | null; rateE6?: number; taxMinor?: number | null }): void {
   ctx.db.tx(() => {
     const e = ctx.db.get<ExpenseRow>('SELECT * FROM expenses WHERE id = ?', [expenseId]);
@@ -456,7 +461,7 @@ export function confirmDraft(ctx: Ctx, expenseId: string, input: { amountMinor?:
     if (e.status !== 'draft') throw new DomainError('invalid_status');
     const amountMinor = input.amountMinor ?? e.amount_minor;
     validate({ accountId: e.account_id, amountMinor, currency: e.currency, paid: input.paid });
-    const date = input.date ?? e.expense_date;
+    const date = input.date ?? draftDate(ctx, e.expense_date);
     const rateE6 = requireRate(ctx, e.currency, input.rateE6, date);
     const taxMinor = checkTax(ctx, input.taxMinor, amountMinor);
     const entryId = postExpense(ctx, expenseId, { accountId: e.account_id, amountMinor, paid: input.paid, date, currency: e.currency, rateE6, supplierId: e.supplier_id, memo: e.memo, taxMinor });

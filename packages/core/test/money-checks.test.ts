@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acct, addRecurringExpense, confirmDraft, countCash, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
+import { acct, addRecurringExpense, confirmDraft, countCash, draftDate, updateProperty, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
 import { balance, balanceIn, expectBalanced, world } from './helpers';
 
 const drawer = (w: ReturnType<typeof world>, currency = 'LKR') => moneyBalances(w.ctx).find((b) => b.key === `cash_${currency.toLowerCase()}`)!;
@@ -121,6 +121,21 @@ describe('monthly costs: the waiting draft follows a change', () => {
     ensureRecurringDrafts(w.ctx);
     updateRecurringExpense(w.ctx, other, { active: 0 });
     expect(listExpenses(w.ctx, { status: 'draft' })).toEqual([]);
+    expectBalanced(w.ctx);
+  });
+});
+
+describe('a monthly cost dated in a closed month', () => {
+  it('is confirmed on the first open day, or dropped', () => {
+    const w = world('2026-11-30');
+    const id = addRecurringExpense(w.ctx, { name: 'Rent', accountId: acct(w.ctx, 'exp_rent'), amountMinor: 3_000_000, dayOfMonth: 5 });
+    ensureRecurringDrafts(w.ctx);
+    updateProperty(w.ctx, { locked_through: '2026-11-20' });
+    const draft = listExpenses(w.ctx, { status: 'draft' }).find((e) => e.recurring_id === id)!;
+    expect(draftDate(w.ctx, draft.expense_date)).toBe('2026-11-30');
+    confirmDraft(w.ctx, draft.id, { paid: null });
+    expect(listExpenses(w.ctx).find((e) => e.id === draft.id)).toMatchObject({ status: 'posted', expense_date: '2026-11-30' });
+    expect(balance(w.ctx, 'exp_rent')).toBe(3_000_000);
     expectBalanced(w.ctx);
   });
 });
