@@ -3,7 +3,7 @@
   "in_house": "Staying now",
   "departures": "Leaving today",
   "unpaid": "Left without paying everything",
-  "nothing": "No guests today. Tap the button below to add a booking.",
+  "nothing": "No guests today.",
   "new_booking": "New booking",
   "quick_sale": "Sell to a walk-in",
   "attention": "Needs your attention",
@@ -24,11 +24,11 @@
   "departures_sales": "Leaving today and walk-in sales",
   "sale_tip": "Tip {{amount}}",
   "update_title": "A new version is ready",
-  "update_keep": "Your bookings, money and settings stay. Only the app is renewed.",
+  "update_keep": "Your bookings, money and settings stay.",
   "update_now": "Update now",
   "update_refresh": "Refresh",
   "update_later": "Later",
   "updated_title": "Updated to version {{version}}",
-  "update_ready_now": "It is already downloaded: the app restarts into it in a second.",
+  "update_ready_now": "Already downloaded. The app restarts in a second.",
   "update_restarting": "Restarting…"
 }
