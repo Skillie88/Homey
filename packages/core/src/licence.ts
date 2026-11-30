@@ -28,6 +28,10 @@ export interface LicencePayload {
   status: string;
   issuedAt: string;
   validUntil: string;
+  /** End of the paid period, for "paid until" (validUntil is at most 30 days away). Absent in older tokens and on plan "free". */
+  paidUntil?: string;
+  /** The owner chose to stop Cloud: it ends at this moment. Null when it renews. */
+  stopsAt?: string | null;
 }
 
 export const LICENCE_GRACE_DAYS = 30;
@@ -122,23 +126,26 @@ export function signLicence(payload: LicencePayload, privateKeyHex: string): str
 
 /**
  * What the licence server puts in a token.
- *  - A live subscription gets `validUntil = min(current period end, now + 30 days)`, so a phone that
- *    comes online at least occasionally always holds a fresh token, and one that does not still has
- *    the 30-day grace period after it.
+ *  - A subscription that grants Cloud gets `validUntil = min(current period end, now + 30 days)`, so a
+ *    phone that comes online at least occasionally always holds a fresh token, and one that does not
+ *    still has the 30-day grace period after it.
  *  - Anything else is issued as plan "free" (data stays readable and exportable).
+ * Whether a subscription grants Cloud is not decided here: it is the row's `grants_cloud`, computed by
+ * Postgres (supabase/migrations/0017_cloud_payments.sql), the same value the server's gates read.
  */
 export function buildLicencePayload(
-  input: { propertyId: string; plan: string | null; status: string | null; currentPeriodEnd: string | null },
+  input: { propertyId: string; plan: string | null; status: string | null; grantsCloud: boolean | null | undefined; currentPeriodEnd: string | null; cancelAt?: string | null },
   nowIso: string,
 ): LicencePayload {
   const now = Date.parse(nowIso);
   const periodEnd = input.currentPeriodEnd ? Date.parse(input.currentPeriodEnd) : NaN;
-  const live = (input.status === 'active' || input.status === 'trialing' || input.status === 'past_due') && (input.plan === 'cloud' || input.plan === 'pro');
+  const live = input.grantsCloud === true && (input.plan === 'cloud' || input.plan === 'pro');
   if (!live || !Number.isFinite(periodEnd) || periodEnd <= now) {
     return { v: 1, propertyId: input.propertyId, plan: 'free', status: input.status ?? 'none', issuedAt: nowIso, validUntil: nowIso };
   }
   const validUntil = new Date(Math.min(periodEnd, now + LICENCE_GRACE_DAYS * DAY_MS)).toISOString();
-  return { v: 1, propertyId: input.propertyId, plan: input.plan as LicencePlan, status: input.status as string, issuedAt: nowIso, validUntil };
+  const stopsAt = input.cancelAt && Number.isFinite(Date.parse(input.cancelAt)) ? new Date(input.cancelAt).toISOString() : null;
+  return { v: 1, propertyId: input.propertyId, plan: input.plan as LicencePlan, status: input.status ?? 'none', issuedAt: nowIso, validUntil, paidUntil: new Date(periodEnd).toISOString(), stopsAt };
 }
 
 // ------------------------------------------------------------- device side

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { fill, type Dict } from '@/i18n';
+import { standing } from '@/lib/billing';
 import { type PublicCloudConfig, useCloudSession } from '@/lib/supabase-browser';
 
 interface Props {
@@ -18,7 +19,11 @@ interface PropertyView {
   role: string;
   plan: string | null;
   status: string | null;
+  /** Cloud is on: the row's grants_cloud, computed by the database (our price and a live status). */
+  grantsCloud: boolean;
   currentPeriodEnd: string | null;
+  /** The owner chose to stop: Cloud ends then. */
+  cancelAt: string | null;
 }
 
 type Message = { tone: 'ok' | 'danger' | ''; text: string } | null;
@@ -31,10 +36,16 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
   const [properties, setProperties] = useState<PropertyView[] | null>(null);
   const [confirmText, setConfirmText] = useState<Record<string, string>>({});
   const [highlight, setHighlight] = useState<string | null>(null);
+  // Back from a paid Checkout: the guesthouse paid for, and until when to look again for its webhook.
+  const [waitFor, setWaitFor] = useState<{ id: string; until: number } | null>(null);
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    if (query.get('checkout') === 'success') setMessage({ tone: 'ok', text: t.checkout_success });
+    if (query.get('checkout') === 'success') {
+      setMessage({ tone: 'ok', text: t.checkout_success });
+      const paid = query.get('property');
+      if (paid) setWaitFor({ id: paid, until: Date.now() + 60_000 });
+    }
     if (query.get('checkout') === 'cancelled') setMessage({ tone: '', text: t.checkout_cancelled });
     setHighlight(query.get('interval'));
   }, [t]);
@@ -48,11 +59,11 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
     if (ids.length === 0) return setProperties([]);
     const [props, subs] = await Promise.all([
       client.from('property').select('id, name').in('id', ids),
-      client.from('subscriptions').select('property_id, plan, status, current_period_end').in('property_id', ids),
+      client.from('subscriptions').select('property_id, plan, status, grants_cloud, current_period_end, cancel_at').in('property_id', ids),
     ]);
     if (props.error) return setMessage({ tone: 'danger', text: t.error });
     const names = new Map(((props.data ?? []) as Array<{ id: string; name: string }>).map((p) => [p.id, p.name]));
-    const subById = new Map(((subs.data ?? []) as Array<{ property_id: string; plan: string | null; status: string | null; current_period_end: string | null }>).map((s) => [s.property_id, s]));
+    const subById = new Map(((subs.data ?? []) as Array<{ property_id: string; plan: string | null; status: string | null; grants_cloud: boolean | null; current_period_end: string | null; cancel_at: string | null }>).map((s) => [s.property_id, s]));
     setProperties(
       rows.map((m) => ({
         id: m.property_id,
@@ -60,7 +71,9 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
         role: m.role,
         plan: subById.get(m.property_id)?.plan ?? null,
         status: subById.get(m.property_id)?.status ?? null,
+        grantsCloud: subById.get(m.property_id)?.grants_cloud === true,
         currentPeriodEnd: subById.get(m.property_id)?.current_period_end ?? null,
+        cancelAt: subById.get(m.property_id)?.cancel_at ?? null,
       })),
     );
   }, [client, session, t]);
@@ -68,6 +81,15 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The webhook usually lands within seconds of the payment: look again every 3 s for a minute, so the
+  // owner sees Cloud on without reloading (and is not offered Start Cloud a second time meanwhile).
+  useEffect(() => {
+    if (!waitFor || !properties) return;
+    if (properties.some((p) => p.id === waitFor.id && p.grantsCloud) || Date.now() > waitFor.until) return setWaitFor(null);
+    const timer = setTimeout(() => void load(), 3000);
+    return () => clearTimeout(timer);
+  }, [waitFor, properties, load]);
 
   if (!cloud) return <div className="notice">{t.not_configured}</div>;
   if (loading) return <p className="muted">{t.loading}</p>;
@@ -87,6 +109,12 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
     try {
       const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ ...body, lang }) });
       const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string; reason?: string };
+      if (res.status === 409 && data.error === 'already_subscribed') {
+        // A subscription of this guesthouse can still be paid or fixed: no second Checkout.
+        setBusy(false);
+        setMessage({ tone: '', text: t.already_started });
+        return void load();
+      }
       if (!res.ok || !data.url) {
         // The name of what went wrong is shown too, so the owner can pass it on to support.
         const code = [res.status, data.error, data.reason].filter(Boolean).join(' ');
@@ -161,7 +189,9 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
       {properties?.length === 0 ? <div className="notice">{t.no_property}</div> : null}
       {properties?.map((p) => {
         const owner = p.role === 'owner';
-        const live = p.status === 'active' || p.status === 'trialing' || p.status === 'past_due';
+        const live = p.grantsCloud;
+        // Start Cloud only when nothing of this guesthouse can still be paid or fixed (billing.ts, standing).
+        const canStart = (standing(p.status) === null || standing(p.status) === 'ended') && waitFor?.id !== p.id;
         return (
           <div className="card stack" key={p.id}>
             <h2>{p.name}</h2>
@@ -170,7 +200,8 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
               <dd>{live ? t.plan_cloud : t.plan_free}</dd>
               <dt>{t.status}</dt>
               <dd>{statusName(p.status)}</dd>
-              {p.currentPeriodEnd ? (
+              {/* Not while a payment is due or open: that period end is the end of the period that was not paid. */}
+              {p.currentPeriodEnd && p.status !== 'past_due' && standing(p.status) !== 'fixable' ? (
                 <>
                   <dt>{t.renews}</dt>
                   <dd>{p.currentPeriodEnd.slice(0, 10)}</dd>
@@ -179,8 +210,12 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
               <dt>{t.role}</dt>
               <dd>{p.role}</dd>
             </dl>
+            {live && p.cancelAt ? <p className="small">{fill(t.stops_on, { date: p.cancelAt.slice(0, 10) })}</p> : null}
+            {/* Stripe retries a failed renewal (past_due, Cloud on); after the last try it is unpaid (Cloud off) until it is fixed. */}
+            {p.status === 'past_due' ? <div className="notice danger">{t.payment_failed}</div> : null}
+            {p.status === 'unpaid' ? <div className="notice danger">{t.payment_failed_stopped}</div> : null}
             {!owner ? <p className="muted small">{t.owner_only}</p> : null}
-            {owner && !live ? (
+            {owner && canStart ? (
               <div className="actions">
                 <button type="button" className={`btn ${highlight === 'yearly' ? 'secondary' : ''}`} disabled={busy} onClick={() => void go('/api/stripe/checkout', { propertyId: p.id, interval: 'monthly' })}>
                   {pricing.start_monthly}

@@ -143,12 +143,14 @@ export interface Subscription {
   property_id: string;
   plan: string;
   status: string;
+  /** Cloud is on: computed by the server from plan and status (0017_cloud_payments.sql). */
+  grants_cloud: boolean | null;
   current_period_end: string | null;
 }
 
 /** Subscription row of a property (null when it never subscribed). Used for the licence screen. */
 export async function fetchSubscription(cfg: CloudConfig, propertyId: string): Promise<Subscription | null> {
-  const rows = await request<Subscription[]>(cfg, `/rest/v1/subscriptions?property_id=eq.${encodeURIComponent(propertyId)}&select=property_id,plan,status,current_period_end`, { method: 'GET' });
+  const rows = await request<Subscription[]>(cfg, `/rest/v1/subscriptions?property_id=eq.${encodeURIComponent(propertyId)}&select=property_id,plan,status,grants_cloud,current_period_end`, { method: 'GET' });
   return rows[0] ?? null;
 }
 
@@ -248,8 +250,8 @@ export const SITE_NEEDS_CLOUD = 'Your own website is now part of the Cloud plan.
 /** True when the server refused because the Cloud plan is not active (also the older "subscription_lapsed"). */
 export const siteNeedsCloud = (e: unknown) => e instanceof SubscriptionLapsedError || (e instanceof CloudError && e.code === SITE_NEEDS_CLOUD);
 
-/** The same rule as private.subscription_allows_push on the server: a plan that is active, in its trial, or with a payment still being retried. */
-export const planActive = (s: Subscription | null) => !!s && ['active', 'trialing', 'past_due'].includes(s.status);
+/** What private.subscription_allows_push on the server reads too: the row's grants_cloud (our price and a live status). */
+export const planActive = (s: Subscription | null) => s?.grants_cloud === true;
 
 /** The property's website, or null when none was saved yet. */
 export const getMySite = (cfg: CloudConfig, propertyId: string) => rpc<MySite | null>(cfg, 'get_my_site', { p_property_id: propertyId });

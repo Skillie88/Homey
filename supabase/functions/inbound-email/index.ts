@@ -164,9 +164,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const inbound = parsed.inbound;
     const service = serviceRest();
 
-    // Import is part of the Cloud plan.
-    const sub = await service.select<{ status: string }>(`subscriptions?property_id=eq.${inbound.propertyId}&select=status`);
-    if (!sub[0] || !['active', 'trialing', 'past_due'].includes(sub[0].status)) return json({ stored: false, reason: 'subscription_lapsed' }, inbound.source === 'email' ? 200 : 402);
+    // Import is part of Cloud: on when the row grants it (computed by Postgres, 0017_cloud_payments.sql).
+    const sub = await service.select<{ grants_cloud: boolean | null }>(`subscriptions?property_id=eq.${inbound.propertyId}&select=grants_cloud`);
+    if (sub[0]?.grants_cloud !== true) return json({ stored: false, reason: 'subscription_lapsed' }, inbound.source === 'email' ? 200 : 402);
 
     // The same e-mail forwarded twice gives one draft.
     if (inbound.rawRef) {

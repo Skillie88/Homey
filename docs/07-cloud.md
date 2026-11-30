@@ -14,6 +14,8 @@ website", section 5).
 | `sync_push`, `sync_pull`, export, delete-my-data, backups | Supabase Postgres | `0004_sync.sql` |
 | Backup bucket and download policy | Supabase Storage | `0005_storage.sql` |
 | Daily backup schedule (pg_cron, pg_net), cron secret, expiry for every property | Supabase Postgres | `0015_daily_backup.sql` |
+| Whether Cloud is on (`subscriptions.grants_cloud`), the stop date (`cancel_at`) | Supabase Postgres | `0017_cloud_payments.sql` |
+| Payment: Checkout, webhook, portal, licence, health | Website | `apps/web/src/lib/billing.ts` (the rules), `src/app/api/stripe/*`, `src/app/api/licence` |
 | Guesthouse website: table `sites`, its functions, bucket `site-photos` | Supabase Postgres and Storage | `0008_sites.sql`, `0010_sites_free.sql` (rooms, photo limits), `0014_sites_premium.sql` (plan needed again) |
 | Booking import (LLM), daily backup, delete-my-data | Supabase Edge Functions (Deno) | `supabase/functions/*` |
 | Sync transport, account calls, iCal polling | App | `apps/mobile/src/lib/cloud.ts` (plain `fetch`, no supabase-js) |
@@ -95,11 +97,118 @@ One login is a member of a property with a role (`property_members`). The owner 
   hide balances and checkout for staff.
 * The same rules apply to direct table reads through RLS. Nobody can write a synced table directly.
 
-## 4. Subscription
+## 4. Payment and the subscription row
 
-`subscriptions` is written only by the Stripe webhook (service key). Status `active`, `trialing` or
-`past_due` allows `sync_push`, `register_device` and, for the guesthouse website, publishing,
-adding photos and showing the page (`0014_sites_premium.sql`). Anything else:
+The service fee is paid through Stripe Checkout (a subscription, LKR 600 a month or LKR 6,000 a
+year, prices `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY`). The chain:
+
+```
+account page ─ Start Cloud ─▶ /api/stripe/checkout ─▶ Stripe Checkout (card, promotion code)
+Stripe ─ signed events ─▶ /api/stripe/webhook ─▶ subscriptions row (one per guesthouse)
+row ─▶ private.subscription_allows_push (sync, register_device, website, backup, import)
+row ─▶ /api/licence ─▶ signed licence ─▶ app (Cloud screen, sync)
+account page ─ Manage payment ─▶ /api/stripe/portal ─▶ Stripe customer portal
+```
+
+### Whether Cloud is on: one place
+
+`subscriptions.grants_cloud` (0017), computed by Postgres and never written:
+`plan in ('cloud','pro') and status in ('active','trialing','past_due')`. The plan is `cloud` only
+for our own price ids; any other price is stored as `free`, so it grants nothing. Every gate reads
+this column: `subscription_allows_push`, `backup_candidates`, the import function, `/api/licence`
+(`buildLicencePayload` takes it as `grantsCloud`), the account page and the app's website screen.
+A database without 0017 has no column: the licence then says Cloud is off (it does not guess).
+
+**Changing a price.** Stripe prices cannot be edited; a new amount is a new price id. Keep the old
+id recognised for as long as anyone pays it, or those owners lose Cloud at their next event: today
+that means keeping `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY` and moving subscribers in Stripe
+first. There is no list of earlier prices yet.
+
+### Which subscription the row stands for
+
+`billing.ts`, `syncSubscription`. The webhook never copies state out of an event: for every handled
+event it reads the subscription from Stripe as it is now. A guesthouse can have more than one
+subscription (an old one that ended and a new one; two paid at once by mistake). The row stands for
+one of them:
+
+1. An event about the row's own subscription rewrites the row from Stripe.
+2. An event about another subscription of the same guesthouse (property id from the subscription's
+   metadata, set by our Checkout) replaces the row only when that subscription **outranks** the
+   row's one, both read from Stripe at that moment: better standing first (live: `active`,
+   `trialing`, `past_due`; fixable: `unpaid`, `incomplete`, `paused` and any status Stripe adds later;
+   ended: `canceled`, `incomplete_expired`), then our price over an unknown one, then the newer
+   (`created`), then the id. Otherwise the row's own subscription is re-read and written.
+3. The row is read before Stripe and written compare-and-swap on `updated_at` (PostgREST: insert
+   with `ignore-duplicates`, update filtered on the `updated_at` that was read). A write that finds
+   the row changed starts again, so a delivery that read Stripe earlier can never land over a later one.
+
+So every order, replay and delay of the events ends in the same row; Stripe's own event ids and
+timestamps are not needed for that. Two live subscriptions for one guesthouse are logged
+(`two_live_subscriptions`): the owner pays twice; refund and cancel the other one in the Dashboard.
+
+**Events** (enable all on the endpoint): `checkout.session.completed`, `customer.subscription.created`,
+`.updated`, `.deleted`, `invoice.payment_failed`, `invoice.paid` (the last repeats what
+`subscription.updated` says; useful, not needed). Events come in the **endpoint's API version**,
+chosen when the endpoint was made, not in the version our calls use (pinned in `stripe.ts`:
+`2026-11-18.endive`). The handler reads only ids from an event, in every shape: an invoice names its
+subscription in `parent.subscription_details` (since 2025-03-31.basil), `invoice.subscription`
+(before), or only on its lines. `/api/stripe/health` shows the endpoint's version.
+
+**Answers.** Bad signature: 400. Not a subscription, or an event we do not use: 200, ignored. A
+subscription Stripe does not know, or one that names no guesthouse: 200, logged `webhook_ignored`
+(it can never match; our Checkout always puts the property in the subscription's metadata, so no
+event needs to wait for another). Stripe or the database not answering: 500, logged
+`webhook_failed`, and Stripe delivers again for up to three days.
+
+### Checkout and the portal
+
+* Checkout (`/api/stripe/checkout`, owner only): the property id goes in `client_reference_id`, in
+  the session's and in the subscription's metadata; the row's Stripe customer is reused, otherwise
+  Checkout gets the owner's e-mail address (and makes a customer). Promotion codes are allowed; a
+  100 % code still asks for a card (for the renewals). Back to `/<lang>/account?checkout=success&property=…`
+  or `?checkout=cancelled`, in the owner's language; the Checkout page itself is in English or the
+  browser's language (Stripe has no Sinhala or Tamil).
+* **No second Checkout** (409 `already_subscribed`, `checkoutBlocker`) while a subscription of the
+  guesthouse is live or fixable: by the row, and by Stripe itself (the row's customer and the
+  customers with the owner's e-mail), so a payment whose webhook is late or lost is found too and
+  written into the row. The account page then says to use Manage payment, and shows Start Cloud only
+  when nothing is open. After paying it looks again every 3 s for a minute until Cloud is on.
+* The portal (`/api/stripe/portal`) opens by the row's Stripe customer, so it works after the owner
+  changed the e-mail address of their login. Stripe keeps sending receipts to the customer's own
+  address, which the owner changes in the portal if "customer information" is enabled there.
+* Portal settings this relies on: cancel **at the end of the period** (not immediately), no
+  pausing (a paused collection keeps the status `active`, so Cloud would stay on unpaid), switching
+  only between our two prices. `/api/stripe/health` checks the first two.
+
+### State by state
+
+| Stripe | Row (`status`, `grants_cloud`) | Server (`subscription_allows_push`) | `/api/licence` | App, Cloud screen | Account page |
+|---|---|---|---|---|---|
+| never paid | no row | false | plan free | "Cloud is off." Start Cloud | Off, "Not started", Start Cloud |
+| paid (also 100 % code) | `active`, true | true | plan cloud, `paidUntil` = period end | "Cloud is on, paid until <period end>." Manage payment | On, "Paid", Paid until, Manage payment |
+| renewed | `active`, new period end | true | as above | as above | as above |
+| monthly ↔ yearly in the portal | `active`, plan cloud, new period end | true | as above | as above | as above |
+| renewal failed, Stripe retrying | `past_due`, true | true | plan cloud, status past_due | "The payment could not be taken; Cloud keeps working while you fix it in Manage payment." | On, "Payment due" (no "Paid until"), the same sentence, Manage payment |
+| Stripe gave up, "mark as unpaid" | `unpaid`, false | false | plan free, status unpaid | "The payment could not be taken, so Cloud has stopped; fix it in Manage payment." | Off, "Payment due" (no "Paid until"), the same sentence, Manage payment, no Start Cloud |
+| first payment waiting (3-D Secure, slow method) | `incomplete`, false | false | plan free | "Cloud is off." | Off, "Waiting for payment", Manage payment, no Start Cloud |
+| stopped "at the end of the period" | `active`, `cancel_at` set, true | true | plan cloud, `stopsAt` | "Cloud is on until <date>, then it stops." | On, "Paid", "Cloud stops on <date> and keeps working until then." |
+| period ended, or Stripe gave up with "cancel" | `canceled`, false | false | plan free | "Cloud has stopped." Start Cloud | Off, "Stopped", Start Cloud, Manage payment (invoices) |
+| first payment never came (23 h) | `incomplete_expired`, false | false | plan free | "Cloud is off." | Off, "Stopped", Start Cloud |
+| price not ours | that status, plan `free`, false | false | plan free | as Cloud off | Off |
+| refund, dispute | unchanged (Stripe does not change the subscription) | unchanged | unchanged | unchanged | unchanged: cancel the subscription in the Dashboard if Cloud should stop |
+
+The app shows the licence it holds: online it refreshes it on every sync; offline it keeps working
+until the token's `validUntil` (at most 30 days ahead) plus 30 days' grace. The Google Play build
+shows no payment sentence and no button (it never shows a way to pay).
+
+**How long `past_due` lasts** is Stripe's setting, not ours: Dashboard → Settings → Billing →
+Subscriptions and emails → Manage failed payments (retries for 1 week to 2 months; then cancel the
+subscription, mark it unpaid, or leave it past due). "Leave it past due" would keep Cloud on unpaid
+for ever; choose cancel or mark unpaid.
+
+### What a refused write looks like
+
+`subscriptions` is written only by the webhook (service key). Without `grants_cloud`:
 
 * `sync_push` fails with HTTP 402, message `subscription_lapsed` (`SubscriptionLapsedError` in the app).
   The outbox keeps the rows; they sync after renewal.
@@ -112,6 +221,14 @@ adding photos and showing the page (`0014_sites_premium.sql`). Anything else:
   plan is active again.
 
 The app's own offline licence check (30 days) is separate; this is the server-side gate.
+
+### Tests
+
+`node --experimental-strip-types --test 'apps/web/test/*.test.mjs'` (CI): signed events through the
+real Stripe SDK against a fake Stripe API and an in-memory table, in every order (first payment, two
+subscriptions, concurrent deliveries, every invoice shape, unknown ids, stop at period end, monthly ↔
+yearly, the Checkout guard). `pg-sync.test.ts`: for every plan and status, the row's `grants_cloud`,
+the gate, the backup list, `register_device` and the signed licence agree.
 
 ## 5. Booking import, backups, deletion
 
@@ -249,6 +366,12 @@ The daily-backup schedule is tested only where the test database has pg_cron, e.
 `alter system set cron.database_name = 'homey_test'` and a restart; `pg_net` is replaced by a stand-in.
 
 ## 8. Known limits
+
+* The payment chain (section 4) is tested with signed events against a fake Stripe API, an
+  in-memory table and a fake PostgREST, and the SQL rule against real Postgres; it has not yet run
+  with a real payment. Not covered by any test: Stripe's real event payloads for this account and
+  endpoint version, the live portal settings, the PostgREST answers to the compare-and-swap writes,
+  and Stripe's retry settings for failed payments.
 
 * Last write wins is per row, not per field: two devices editing different fields of the same
   booking offline keep the later device's whole row (the earlier change is in the audit log).

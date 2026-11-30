@@ -10,6 +10,7 @@ import {
   type SyncTransport,
   TABLES,
   acct,
+  buildLicencePayload,
   addExtra,
   addExtraItem,
   addGuest,
@@ -145,7 +146,7 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
 
   beforeAll(() => {
     psql('drop schema if exists public cascade; drop schema if exists private cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; create schema public;');
-    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql', 'migrations/0014_sites_premium.sql', 'migrations/0015_daily_backup.sql']) {
+    for (const f of ['tests/00_stubs.sql', 'migrations/0001_schema.sql', 'migrations/0002_cloud.sql', 'migrations/0003_rls.sql', 'migrations/0004_sync.sql', 'migrations/0005_storage.sql', 'migrations/0006_rates.sql', 'migrations/0007_calendar_links.sql', 'migrations/0008_sites.sql', 'migrations/0009_simple_taxes.sql', 'migrations/0010_sites_free.sql', 'migrations/0011_product_groups.sql', 'migrations/0012_utilities.sql', 'migrations/0013_sync_keep_unsent.sql', 'migrations/0014_sites_premium.sql', 'migrations/0015_daily_backup.sql', 'migrations/0017_cloud_payments.sql']) {
       psql('', { file: resolve(SUPABASE, f) });
     }
     psql(
@@ -802,4 +803,39 @@ describe.skipIf(!PG_URL)('acceptance 8 against Postgres (sync_push / sync_pull)'
     psql(`insert into public.property_members (property_id, user_id, role) values (${lit(G)}, ${lit(owner)}, 'owner')`);
     expect(asUser(owner, `select count(*) from public.backups where property_id in (${[G, H, K, N].map(lit).join(', ')})`)).toBe('2');
   }, 60_000);
+
+  /**
+   * Whether Cloud is on is decided in one place, the row itself (0017, generated column
+   * grants_cloud): our price and a live status. The server's gate, the daily backup and the licence
+   * the website signs all read it, so a subscription with a price that is not ours grants nothing.
+   */
+  it('Cloud is on only for our price with a live status, the same for the server and for the licence', () => {
+    // Once more, as on a database that already has it (the daily-backup test above re-ran 0015).
+    psql('', { file: resolve(SUPABASE, 'migrations/0017_cloud_payments.sql') });
+    const host = randomUUID();
+    psql(`insert into auth.users (id, email) values (${lit(host)}, 'lake-view@example.test')`);
+    const now = new Date().toISOString();
+    for (const plan of ['cloud', 'pro', 'free']) {
+      for (const status of ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused', 'incomplete_expired', 'canceled']) {
+        const G = randomUUID();
+        asUser(host, `select public.claim_property(${lit(G)})`);
+        psql(`insert into public.property (id, property_id, name, base_currency, tz_offset_min, default_language, service_charge_bps, passport_retention_days, created_at, updated_at, updated_by_device)
+              values (${lit(G)}, ${lit(G)}, 'Lake View', 'LKR', 330, 'en', 0, 365, '2026-11-01', '2026-11-01', 'test')`);
+        asService(`insert into public.subscriptions (property_id, stripe_subscription_id, plan, status, current_period_end) values (${lit(G)}, 'sub_x', ${lit(plan)}, ${lit(status)}, now() + interval '20 days')`);
+        const on = plan !== 'free' && ['active', 'trialing', 'past_due'].includes(status);
+        const row = JSON.parse(asService(`select row_to_json(s) from public.subscriptions s where property_id = ${lit(G)}`));
+        const what = `${plan}/${status}`;
+        expect(row.grants_cloud, what).toBe(on);
+        expect(psql(`select private.subscription_allows_push(${lit(G)})`), what).toBe(on ? 't' : 'f');
+        expect(asService('select * from public.backup_candidates()').split('\n').includes(G), what).toBe(on);
+        const licence = buildLicencePayload({ propertyId: G, plan: row.plan, status: row.status, grantsCloud: row.grants_cloud, currentPeriodEnd: row.current_period_end }, now);
+        expect(licence.plan !== 'free', what).toBe(on);
+        if (on) expect(JSON.parse(asUser(host, `select public.register_device(${lit(G)}, ${lit(`dev-${G.slice(0, 8)}`)}, 'Phone', null)`)), what).toMatchObject({ created: true });
+        else expect(() => asUser(host, `select public.register_device(${lit(G)}, ${lit(`dev-${G.slice(0, 8)}`)}, 'Phone', null)`), what).toThrow(/subscription_lapsed/);
+      }
+    }
+    // Nobody can set it: only plan and status decide.
+    expect(() => asService(`update public.subscriptions set grants_cloud = true where stripe_subscription_id = 'sub_x'`)).toThrow(/generated/);
+  }, 60_000);
+
 });

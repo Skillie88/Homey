@@ -88,22 +88,30 @@ describe('licence', () => {
     expect(latestSeen(null, '2027-01-01T00:00:00Z')).toBe('2027-01-01T00:00:00Z');
   });
 
-  it('server payload: validUntil is the period end, capped at now + 30 days; anything not live is free', () => {
+  it('server payload: validUntil is the period end, capped at now + 30 days; anything that does not grant Cloud is free', () => {
     const now = '2027-01-01T00:00:00.000Z';
-    expect(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', currentPeriodEnd: '2027-01-20T00:00:00.000Z' }, now)).toMatchObject({ plan: 'cloud', validUntil: '2027-01-20T00:00:00.000Z' });
-    expect(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', currentPeriodEnd: '2028-01-01T00:00:00.000Z' }, now)).toMatchObject({ plan: 'cloud', validUntil: '2027-01-31T00:00:00.000Z' });
-    expect(buildLicencePayload({ propertyId: 'p', plan: 'pro', status: 'trialing', currentPeriodEnd: '2027-01-08T00:00:00.000Z' }, now).plan).toBe('pro');
+    expect(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2027-01-20T00:00:00.000Z' }, now)).toMatchObject({ plan: 'cloud', validUntil: '2027-01-20T00:00:00.000Z' });
+    expect(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2028-01-01T00:00:00.000Z' }, now)).toMatchObject({ plan: 'cloud', validUntil: '2027-01-31T00:00:00.000Z' });
+    expect(buildLicencePayload({ propertyId: 'p', plan: 'pro', status: 'trialing', grantsCloud: true, currentPeriodEnd: '2027-01-08T00:00:00.000Z' }, now).plan).toBe('pro');
     for (const sub of [
-      { plan: 'cloud', status: 'canceled', currentPeriodEnd: '2027-06-01T00:00:00.000Z' },
-      { plan: 'cloud', status: 'active', currentPeriodEnd: '2026-12-01T00:00:00.000Z' },
-      { plan: 'cloud', status: 'active', currentPeriodEnd: null },
-      { plan: null, status: null, currentPeriodEnd: null },
-      { plan: 'gold', status: 'active', currentPeriodEnd: '2027-06-01T00:00:00.000Z' },
+      { plan: 'cloud', status: 'canceled', grantsCloud: false, currentPeriodEnd: '2027-06-01T00:00:00.000Z' },
+      { plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2026-12-01T00:00:00.000Z' },
+      { plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: null },
+      { plan: null, status: null, grantsCloud: null, currentPeriodEnd: null },
+      { plan: 'gold', status: 'active', grantsCloud: true, currentPeriodEnd: '2027-06-01T00:00:00.000Z' },
+      // A price that is not ours: the row says plan "free", status "active", and grants nothing.
+      { plan: 'free', status: 'active', grantsCloud: false, currentPeriodEnd: '2027-06-01T00:00:00.000Z' },
+      // A database without 0017 has no grants_cloud: nothing is granted rather than guessed.
+      { plan: 'cloud', status: 'active', grantsCloud: undefined, currentPeriodEnd: '2027-06-01T00:00:00.000Z' },
     ]) {
       expect(buildLicencePayload({ propertyId: 'p', ...sub }, now)).toMatchObject({ plan: 'free', validUntil: now });
     }
+    // The screens say until when it is paid, and when it stops after "stop at the end of the period":
+    // the real period end, not the token's own 30-day limit.
+    expect(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2027-12-01T00:00:00.000Z', cancelAt: null }, now)).toMatchObject({ validUntil: '2027-01-31T00:00:00.000Z', paidUntil: '2027-12-01T00:00:00.000Z', stopsAt: null });
+    expect(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2027-01-20T00:00:00.000Z', cancelAt: '2027-01-20T00:00:00.000Z' }, now)).toMatchObject({ validUntil: '2027-01-20T00:00:00.000Z', paidUntil: '2027-01-20T00:00:00.000Z', stopsAt: '2027-01-20T00:00:00.000Z' });
     // End to end: what the server issues is what the phone accepts.
-    const issued = signLicence(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', currentPeriodEnd: '2027-02-01T00:00:00.000Z' }, now), PRIVATE);
+    const issued = signLicence(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2027-02-01T00:00:00.000Z' }, now), PRIVATE);
     expect(verifyLicence(issued, PUBLIC, '2027-01-15T00:00:00Z', { propertyId: 'p' }).state).toBe('active');
   });
 });
