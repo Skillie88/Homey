@@ -2,7 +2,8 @@ import { type PayMethod, acct, moneyAccount, platformReceivableKey } from '../ac
 import { type Ctx, DomainError, audit } from '../db';
 import { type LineInput, bucket, buckets, cr, dr, post, relieve } from '../ledger';
 import { BASE_CURRENCY, RATE_ONE, assertMinor, toBase } from '../money';
-import { moneyOutBase } from './payments';
+import { type Tender, moneyOutBase } from './payments';
+import { type BasketLine, correctionTenders } from './sales';
 import { getRate, requireRate, setRate } from './setup';
 import { fxLines } from './settle';
 
@@ -120,6 +121,55 @@ export function drawerShortfall(ctx: Ctx, accountId: string, amountMinor: number
   const currency = a.currency ?? BASE_CURRENCY;
   const balance = bucket(ctx, { account: accountId, asOf }, currency).txn;
   return amountMinor > balance ? { currency, balanceMinor: balance } : null;
+}
+
+/**
+ * What undoing money already received takes back out of each cash drawer, in the drawer's currency,
+ * before it is done, so the screen can ask `drawerShortfall` for each (the bank and card are left out:
+ * they are never asked about). Every path that hands money back goes through here or asks with its own
+ * amount (a refund, a payout, an expense):
+ *   `{ sale }`              cancelling a walk-in sale (`cancelSale`): everything it was paid with goes back;
+ *   `{ sale, lines, tenders }` changing it (`correctSale`): what it was paid with, less what the sale as it
+ *                           should be is paid with (left out: `correctionTenders`, as `correctSale` does);
+ *   `{ payment }`           taking a payment off a bill (`voidPayment`): the whole payment entry;
+ *   `{ line }`              taking a charge off a bill (`voidFolioLine`), e.g. a ride whose commission came in cash.
+ */
+export function moneyOutOnUndo(
+  ctx: Ctx,
+  what: { sale: string; lines?: BasketLine[]; tenders?: Tender[] } | { payment: string } | { line: string },
+): Array<{ accountId: string; currency: string; amountMinor: number }> {
+  let entries: string[];
+  const back = new Map<string, number>();
+  if ('sale' in what) {
+    entries = [what.sale];
+    if (what.lines) {
+      const tenders = what.tenders ?? correctionTenders(ctx, what.sale, what.lines);
+      for (const x of tenders) {
+        const id = moneyAccount(ctx, x.method, x.currency);
+        back.set(id, (back.get(id) ?? 0) + x.amountMinor);
+      }
+    }
+  } else if ('payment' in what) {
+    entries = ctx.db.all<{ entry_id: string }>('SELECT entry_id FROM payments WHERE id = ?', [what.payment]).map((r) => r.entry_id);
+  } else {
+    entries = ctx.db
+      .all<{ id: string }>(
+        `SELECT e.id FROM journal_entries e WHERE e.source_table = 'folio_lines' AND e.source_id = ? AND e.reverses_entry_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_entry_id = e.id)`,
+        [what.line],
+      )
+      .map((r) => r.id);
+  }
+  if (entries.length === 0) return [];
+  const rows = ctx.db.all<{ account_id: string; currency: string; txn: number }>(
+    `SELECT l.account_id, l.currency, SUM(l.txn_minor) AS txn FROM journal_lines l JOIN accounts a ON a.id = l.account_id
+      WHERE l.entry_id IN (${entries.map(() => '?').join(', ')}) AND a.key LIKE 'cash\\_%' ESCAPE '\\'
+      GROUP BY l.account_id, l.currency`,
+    entries,
+  );
+  return rows
+    .map((r) => ({ accountId: r.account_id, currency: r.currency, amountMinor: r.txn - (back.get(r.account_id) ?? 0) }))
+    .filter((r) => r.amountMinor > 0);
 }
 
 /** A count difference worth at least this many LKR minor units is asked about: a whole 5,000 note is never loose change. */

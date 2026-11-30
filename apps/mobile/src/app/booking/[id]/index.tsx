@@ -21,6 +21,7 @@ import {
   guestStayCount,
   issueReceipt,
   listReceipts,
+  moneyOutOnUndo,
   formatReceiptNumber,
   rateFromDecimal,
   rateToDecimal,
@@ -43,7 +44,7 @@ import { View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, DateField, Divider, Field, Info, Line, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm, promptText } from '@/ui/dialogs';
-import { drawerAllows } from '@/ui/drawer';
+import { drawerAllows, drawersAllow } from '@/ui/drawer';
 import { mixedPrices, nightPriceText } from '@/ui/nightPrices';
 import { NUMBER_RULES, moneyRule } from '@/ui/numbers';
 import { RateFields } from '@/ui/RateFields';
@@ -143,12 +144,16 @@ export default function FolioScreen() {
   const removeLine = async (l: FolioLineView) => {
     if (l.voided || !canPay) return;
     if (!(await confirm(t('booking.void_line'), { title: lineName(l), danger: true }))) return;
+    // A ride whose commission came in cash takes it back out of the drawer.
+    if (!(await drawersAllow(ctx, t, moneyOutOnUndo(ctx, { line: l.id })))) return;
     const reason = await promptText(t('booking.void_reason'), { danger: true, required: true });
     if (reason) act(() => voidFolioLine(ctx, l.id, reason));
   };
 
   const removePayment = async (paymentId: string) => {
     if (!canPay || !(await confirm(t('booking.void_payment'), { danger: true }))) return;
+    // The money goes back out of the drawer it was put in.
+    if (!(await drawersAllow(ctx, t, moneyOutOnUndo(ctx, { payment: paymentId })))) return;
     const reason = await promptText(t('booking.void_reason'), { danger: true, required: true });
     if (reason) act(() => voidPayment(ctx, paymentId, reason));
   };

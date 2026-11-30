@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type ExtraItemRow, cancelSale, correctSale, correctionTenders, defaultExtraName, getRate, getSale, issueSaleReceipt, listAllExtraItems, previewSale, rateToDecimal } from '@homey/core';
+import { BASE_CURRENCY, type ExtraItemRow, cancelSale, correctSale, correctionTenders, defaultExtraName, getRate, getSale, issueSaleReceipt, listAllExtraItems, moneyOutOnUndo, previewSale, rateToDecimal } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, Pressable, View } from 'react-native';
@@ -6,6 +6,7 @@ import { BackHandler, Platform, Pressable, View } from 'react-native';
 import { useAction, useApp, useCan, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Divider, Info, Line, Screen, Section, Txt, money } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
+import { drawersAllow } from '@/ui/drawer';
 import { ProductMenu } from '@/ui/ProductMenu';
 import { RateFields } from '@/ui/RateFields';
 import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, missingRateOf, paymentFields, ratesOnScreen, realTenders } from '@/ui/Tenders';
@@ -93,14 +94,17 @@ export default function SaleDetailScreen() {
     return () => sub.remove();
   }, [picking, groupId]);
 
-  const save = () => {
+  const save = async () => {
     if (!check(...paymentFields(tenders, rates))) return;
+    // Money handed back comes out of the drawer: asked first when the drawer holds less.
+    if (!(await drawersAllow(ctx, t, moneyOutOnUndo(ctx, { sale: id, lines: kept, tenders: realTenders(tenders) })))) return;
     const next = act(() => correctSale(ctx, id, { lines: kept, tenders: realTenders(tenders), rates: saleRates }));
     if (next) router.replace(`/sale/${next}`);
   };
 
   const cancel = async () => {
     if (!(await confirm(t('booking.sale_cancel_ask'), { danger: true, confirmLabel: t('booking.sale_cancel') }))) return;
+    if (!(await drawersAllow(ctx, t, moneyOutOnUndo(ctx, { sale: id })))) return;
     if (act(() => (cancelSale(ctx, id), true))) {
       await notify(t('booking.sale_cancelled'));
       router.back();
@@ -132,7 +136,7 @@ export default function SaleDetailScreen() {
             <Line bold label={t('booking.sale_total')} value={money(newTotal)} />
             {short > 0 && kept.length > 0 ? <Line bold tone="danger" label={t('booking.sale_short')} value={money(short)} /> : null}
             {tip > 0 ? <Line bold tone="ok" label={t('booking.tip_label')} value={money(tip)} /> : null}
-            <Btn testID="sale-save" label={t('booking.sale_save')} disabled={kept.length === 0 || short > 0 || !!missingRate || paid === 0} onPress={save} />
+            <Btn testID="sale-save" label={t('booking.sale_save')} disabled={kept.length === 0 || short > 0 || !!missingRate || paid === 0} onPress={() => void save()} />
             <Btn small kind="ghost" testID="sale-keep" label={t('booking.sale_keep')} onPress={() => setEditing(false)} />
           </>
         }>
