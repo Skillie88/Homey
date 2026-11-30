@@ -6,6 +6,8 @@ import {
   type SiteDesign,
   type SyncRow,
   type SyncTransport,
+  calendarLink,
+  isCalendarText,
   listIcalFeeds,
   markIcalFeedError,
   parseIcal,
@@ -296,21 +298,33 @@ export async function ensureCalendarLink(cfg: CloudConfig, propertyId: string, r
   return `${siteUrl.replace(/\/+$/, '')}/ical/${token}.ics`;
 }
 
-/** Download a channel calendar. iCal links are public, unauthenticated URLs chosen by the owner. */
+/** At most this much calendar is read; a real feed of one room is a few kilobytes. */
+const MAX_CALENDAR_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Download a channel calendar. Only the platforms' own https links are read (`calendarLink`, the
+ * same rule as the website's /api/ical), also after a redirect, and only a whole calendar is taken.
+ */
 export async function fetchIcal(url: string, opts: { timeoutMs?: number; fetch?: typeof fetch } = {}): Promise<string> {
-  if (!/^https:\/\//i.test(url)) throw new CloudError('invalid_url', 'The calendar link must start with https://', 0);
+  if (!/^https:\/\//i.test(url.trim())) throw new CloudError('invalid_url', 'The calendar link must start with https://', 0);
+  const link = calendarLink(url);
+  if (!link) throw new CloudError('calendar_host', 'Only calendar links from Booking.com, Airbnb and Agoda can be read', 0);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
   try {
     // A page in a browser may not fetch the platforms' links itself: there the website fetches it (/api/ical).
     const inBrowser = !opts.fetch && typeof document !== 'undefined';
-    const res = await (opts.fetch ?? fetch)(inBrowser ? `/api/ical?url=${encodeURIComponent(url)}` : url, { headers: { Accept: 'text/calendar, text/plain;q=0.8' }, signal: controller.signal });
+    const res = await (opts.fetch ?? fetch)(inBrowser ? `/api/ical?url=${encodeURIComponent(link.href)}` : link.href, { headers: { Accept: 'text/calendar, text/plain;q=0.8' }, signal: controller.signal });
+    // The phone follows redirects by itself: what answered must still be the platform.
+    if (!inBrowser && res.url && !calendarLink(res.url)) throw new CloudError('calendar_host', 'Only calendar links from Booking.com, Airbnb and Agoda can be read', 0);
     if (!res.ok) {
       const refused = inBrowser && res.status === 400;
-      throw new CloudError(refused ? 'calendar_host' : `http_${res.status}`, refused ? 'In the browser only calendar links from Booking.com, Airbnb and Agoda can be read' : `The calendar could not be loaded (${res.status})`, res.status);
+      throw new CloudError(refused ? 'calendar_host' : `http_${res.status}`, refused ? 'Only calendar links from Booking.com, Airbnb and Agoda can be read' : `The calendar could not be loaded (${res.status})`, res.status);
     }
+    if (Number(res.headers.get('content-length') ?? 0) > MAX_CALENDAR_BYTES) throw new CloudError('calendar_too_large', 'The calendar is too large', res.status);
     const text = await res.text();
-    if (!/BEGIN:VCALENDAR/i.test(text)) throw new CloudError('not_a_calendar', 'This link is not a calendar', res.status);
+    if (text.length > MAX_CALENDAR_BYTES) throw new CloudError('calendar_too_large', 'The calendar is too large', res.status);
+    if (!isCalendarText(text)) throw new CloudError('not_a_calendar', 'This link is not a calendar', res.status);
     return text;
   } catch (e) {
     if (e instanceof CloudError) throw e;

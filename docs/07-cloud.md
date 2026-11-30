@@ -172,6 +172,14 @@ Each room has one link that the owner pastes into Booking.com, Airbnb and Agoda,
 close the nights already taken (screen *Platform calendars*, block 2; the other direction, reading the
 platforms' calendars, is block 1 and needs no Cloud).
 
+* **Reading their calendars** (block 1). Only https links on the platforms' own domains are stored
+  or read: `booking.com`, `agoda.com`, Airbnb's country sites listed one by one (`AIRBNB_DOMAINS`
+  in `packages/core/src/ical.ts`) and `homesty.app`, each with its subdomains (`calendarLink`). The
+  phone fetches the link itself and refuses an answer that a redirect brought from elsewhere. The
+  browser app asks the website (`/api/ical`, `apps/web/src/lib/calendarFetch.ts`), which follows
+  at most three redirects by hand, checks each one against the same list, connects only to public
+  addresses (checked on the address it really connects to), stops after 2 MB and 15 s, and answers
+  only with a whole calendar (`BEGIN:VCALENDAR` … `END:VCALENDAR`).
 * **Link.** `<site>/ical/<token>.ics`. `ensure_calendar_link(p_property_id, p_room_id)` (migration
   `0007_calendar_links.sql`, owner or manager, room must have synced) returns the room's token and
   creates it on first use: 64 random hex characters, one per room, the same on every call. Table

@@ -51,6 +51,7 @@
   "unbalanced_entry": "This entry does not add up. Nothing was saved.",
   "empty_entry": "There is no amount to save.",
   "invalid_url": "The link must start with https://",
+  "calendar_host": "Only calendar links from Booking.com, Airbnb and Agoda can be used.",
   "cloud_empty": "Not in Cloud yet. Sync it on the first phone under More → Cloud.",
   "stay_overlaps": "Another booking already has some of these nights.",
   "block_not_found": "This stay is no longer in the platform's calendar.",

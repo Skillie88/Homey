@@ -52,6 +52,8 @@ jobs:
           HOMESTY_REQUIRE_JAVA: '1'
       - name: Website – the committed browser app is built from the current app
         run: node apps/web/scripts/build-webapp.mjs --check
+      - name: Website – route tests (calendar proxy, download)
+        run: npm test -w @homey/web
       - name: Website – build
         run: npm run build -w @homey/web --if-present
       - name: App – web build

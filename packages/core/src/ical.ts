@@ -75,6 +75,53 @@ export function parseIcal(text: string, opts: { tzOffsetMin?: number } = {}): Ic
   return blocks.sort((a, b) => a.start.localeCompare(b.start) || a.uid.localeCompare(b.uid));
 }
 
+// ------------------------------------------------------------------- links
+
+/**
+ * Airbnb's own country sites (the host's calendar link can carry any of them). Listed one by one:
+ * `airbnb.` followed by any ending would let a look-alike domain in.
+ */
+export const AIRBNB_DOMAINS = [
+  'airbnb.com', 'airbnb.ae', 'airbnb.am', 'airbnb.at', 'airbnb.az', 'airbnb.ba', 'airbnb.be', 'airbnb.ca', 'airbnb.cat', 'airbnb.ch',
+  'airbnb.cl', 'airbnb.co.cr', 'airbnb.co.id', 'airbnb.co.il', 'airbnb.co.in', 'airbnb.co.kr', 'airbnb.co.nz', 'airbnb.co.uk', 'airbnb.co.ve',
+  'airbnb.co.za', 'airbnb.com.ar', 'airbnb.com.au', 'airbnb.com.bo', 'airbnb.com.br', 'airbnb.com.bz', 'airbnb.com.co', 'airbnb.com.ec',
+  'airbnb.com.gt', 'airbnb.com.hk', 'airbnb.com.hn', 'airbnb.com.mt', 'airbnb.com.my', 'airbnb.com.ni', 'airbnb.com.pa', 'airbnb.com.pe',
+  'airbnb.com.ph', 'airbnb.com.py', 'airbnb.com.sg', 'airbnb.com.sv', 'airbnb.com.tr', 'airbnb.com.tw', 'airbnb.cz', 'airbnb.de', 'airbnb.dk',
+  'airbnb.es', 'airbnb.fi', 'airbnb.fr', 'airbnb.gr', 'airbnb.gy', 'airbnb.hu', 'airbnb.ie', 'airbnb.is', 'airbnb.it', 'airbnb.jp', 'airbnb.lt',
+  'airbnb.lu', 'airbnb.lv', 'airbnb.me', 'airbnb.mx', 'airbnb.nl', 'airbnb.no', 'airbnb.pl', 'airbnb.pt', 'airbnb.ru', 'airbnb.se',
+];
+
+/** The only places a platform calendar is read from: the platforms themselves and this site's own calendar links. */
+export const CALENDAR_DOMAINS = ['booking.com', 'agoda.com', ...AIRBNB_DOMAINS, 'homesty.app'];
+
+/** True for one of `CALENDAR_DOMAINS` or a subdomain of one (admin.booking.com, www.airbnb.de). */
+export function isCalendarHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  return CALENDAR_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+/**
+ * A link the app may read a calendar from: https, the platform's own host, no user name, no other
+ * port. Anything else is null, so a pasted link can never make the app (or the website's proxy)
+ * fetch an address of its own choosing.
+ */
+export function calendarLink(link: string): URL | null {
+  let url: URL;
+  try {
+    url = new URL(link.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return null;
+  return isCalendarHost(url.hostname) ? url : null;
+}
+
+/** The answer is a whole calendar (VCALENDAR from the first line to the last), not a login page or half a file. */
+export function isCalendarText(text: string): boolean {
+  const body = text.replace(/^﻿/, '').trim();
+  return /^BEGIN:VCALENDAR\b/i.test(body) && /\bEND:VCALENDAR$/i.test(body);
+}
+
 // ------------------------------------------------------------------ export
 
 /** One taken range of a room for the outgoing feed. Dates only: nothing about the guest. */
@@ -210,6 +257,7 @@ export interface IcalBlockRow {
 export function setIcalFeed(ctx: Ctx, input: { channelId: string; roomId: string; url: string }): string {
   const url = input.url.trim();
   if (url && !/^https:\/\//i.test(url)) throw new DomainError('invalid_url', 'The calendar link must start with https://');
+  if (url && !calendarLink(url)) throw new DomainError('calendar_host', 'Only calendar links from Booking.com, Airbnb and Agoda can be used');
   const id = stableId(ctx.propertyId, 'ical-feed', input.channelId, input.roomId);
   ctx.db.tx(() => {
     const existing = ctx.db.get('SELECT id FROM ical_feeds WHERE id = ?', [id]);
