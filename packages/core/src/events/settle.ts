@@ -101,6 +101,34 @@ export function splitOverpayment(over: number, tenders: Array<{ currency: string
   return over < unit ? { tip: 0, rounding: over } : { tip: over, rounding: 0 };
 }
 
+/**
+ * A payment line switched to another currency while its amount is still the one the app filled in (the
+ * rest of the bill): what it should hold now, so it still pays the rest and not the same figure in the new
+ * money. `remaining`: LKR still to pay with this line counted (`previewCheckout().remaining`,
+ * `previewSale`); the line's own LKR value is added back. Null when the new currency has no rate yet
+ * (the field is then emptied); 0 when nothing is left to pay with it.
+ */
+export function restInCurrency(remaining: number, line: { amountMinor: number; currency: string }, currency: string, rates: Record<string, number>): number | null {
+  const value = line.currency === BASE_CURRENCY ? line.amountMinor : rates[line.currency] > 0 ? toBase(line.amountMinor, line.currency, rates[line.currency]) : 0;
+  const rest = remaining + value;
+  if (currency !== BASE_CURRENCY && !(rates[currency] > 0)) return null;
+  if (rest <= 0) return 0;
+  return currency === BASE_CURRENCY ? rest : fromBaseCovering(rest, currency, rates[currency]);
+}
+
+/**
+ * A tip at least this large (LKR 5,000, the largest Sri Lankan note) that is also more than the bill is
+ * asked about once before saving. A real generous tip is a share of the bill (10–20 %) or "keep the
+ * change" below one note; a tip larger than the whole bill and than a 5,000 note is almost always money
+ * typed in the wrong currency or a slip (LKR 850 left standing after switching to USD: USD 850).
+ */
+export const TIP_ASK_FLOOR = 500_000;
+
+/** True when a tip of `tipBase` LKR on a bill of `billBase` LKR should be asked about first (`TIP_ASK_FLOOR`). */
+export function tipNeedsAsk(tipBase: number, billBase: number): boolean {
+  return tipBase >= TIP_ASK_FLOOR && tipBase > Math.max(billBase, 0);
+}
+
 /** Dr FX loss or Cr FX gain for a non-zero difference (positive = gain). */
 export function fxLines(ctx: Ctx, gain: number, dims: Pick<LineInput, 'bookingId' | 'channelId'> = {}): LineInput[] {
   if (gain === 0) return [];

@@ -7,7 +7,7 @@ import { type BookingView, getBooking, receiptedLineIds, settlementRates, voidLi
 import { issueStock, restoreStock } from './inventory';
 import { type ExtraItemRow, requireRate } from './setup';
 import type { Tender } from './payments';
-import { type Source, type Target, allocateSettlement, depositBuckets, receivableBuckets, splitOverpayment } from './settle';
+import { type Source, type Target, allocateSettlement, depositBuckets, receivableBuckets, splitOverpayment, tipNeedsAsk } from './settle';
 
 export type FolioKind = 'night' | 'extra' | 'ride' | 'discount' | 'fee';
 
@@ -522,6 +522,8 @@ export interface CheckoutPreview {
   discountTooLarge: boolean;
   /** LKR left in the guest's favour after the discount, deposits and tenders (credit to give back or keep); 0 when none. */
   credit: number;
+  /** The tip is larger than the bill and than a 5,000 note: "Confirm" asks once before saving it (`tipNeedsAsk`). */
+  askTip: boolean;
 }
 
 /**
@@ -564,7 +566,7 @@ export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMi
   if (owed.some((o) => rate(o.currency) <= 0) || tenders.some((t) => rate(t.currency) <= 0)) {
     // A rate is missing: the screen asks for it before the payment can be taken.
     const due = dueInBase(view, rates);
-    return { due, paid, remaining: due - paid, tip: 0, rounding: 0, discount, ...limits, credit: Math.max(0, paid - due) };
+    return { due, paid, remaining: due - paid, tip: 0, rounding: 0, discount, ...limits, credit: Math.max(0, paid - due), askTip: false };
   }
 
   // 1. Deposits and credits first, as `applyCredits` does at the start of `takePayment`.
@@ -577,7 +579,7 @@ export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMi
   }
   const valued = (list: Target[]) => list.reduce((s, o) => s + toBase(o.txn, o.currency, rate(o.currency)), 0);
   const due = valued(open) - unused;
-  if (tenderSources.length === 0) return { due, paid: 0, remaining: due, tip: 0, rounding: 0, discount, ...limits, credit: open.length === 0 ? unused : 0 };
+  if (tenderSources.length === 0) return { due, paid: 0, remaining: due, tip: 0, rounding: 0, discount, ...limits, credit: open.length === 0 ? unused : 0, askTip: false };
 
   // 2. The tenders against what is still open, as `takePayment` allocates them.
   const second = allocateSettlement(tenderSources, open, rates);
@@ -585,5 +587,6 @@ export function previewCheckout(ctx: Ctx, bookingId: string, input: { discountMi
   const over = paid - applied;
   const left = open.map((o, i) => ({ currency: o.currency, txn: o.txn - second.cleared[i].txn, base: 0 })).filter((o) => o.txn > 0);
   // Paid above the bill is a tip (the checkout books it so); credit the guest already had stays credit.
-  return { due, paid, remaining: valued(left) - unused - over, ...splitOverpayment(over, tenders, rates), discount, ...limits, credit: left.length === 0 ? unused : 0 };
+  const extra = splitOverpayment(over, tenders, rates);
+  return { due, paid, remaining: valued(left) - unused - over, ...extra, discount, ...limits, credit: left.length === 0 ? unused : 0, askTip: tipNeedsAsk(extra.tip, due) };
 }

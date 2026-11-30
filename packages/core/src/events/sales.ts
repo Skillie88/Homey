@@ -9,7 +9,7 @@ import { type ReceiptLine, type ReceiptPayload, type ReceiptRow, formatReceiptNu
 import { chargeExtra } from './folio';
 import { restoreStock } from './inventory';
 import { type Tender, checkTender, tipIncomeLine } from './payments';
-import { fxLines, splitOverpayment } from './settle';
+import { fxLines, splitOverpayment, tipNeedsAsk } from './settle';
 import { type ExtraItemRow, getProperty, requireRate, setRate } from './setup';
 
 /**
@@ -87,17 +87,18 @@ function salePayment(ctx: Ctx, dueBase: number, tenders: Tender[], rates: Record
 
 /**
  * What "Confirm sale" will book for this basket and these tenders: the total, what is paid, what is
- * still short, the tip and any rounding. The sale screens show these figures.
+ * still short, the tip and any rounding. The sale screens show these figures. `askTip`: the tip is larger
+ * than the basket and than a 5,000 note, so saving asks once (`tipNeedsAsk`).
  */
 export function previewSale(
   ctx: Ctx,
   input: { lines: BasketLine[]; tenders: Tender[]; rates?: Record<string, number>; date?: string },
-): { dueBase: number; paidBase: number; short: number; tip: number; rounding: number } {
+): { dueBase: number; paidBase: number; short: number; tip: number; rounding: number; askTip: boolean } {
   const date = input.date ?? ctx.today();
   const dueBase = input.lines.length > 0 ? priceBasket(ctx, input.lines, date).totalBase : 0;
   const known = input.tenders.filter((x) => x.currency === BASE_CURRENCY || (input.rates?.[x.currency] ?? 0) > 0);
   const { paidBase, tip, rounding } = salePayment(ctx, dueBase, known, input.rates ?? {}, date);
-  return { dueBase, paidBase, short: Math.max(0, dueBase - paidBase), tip, rounding };
+  return { dueBase, paidBase, short: Math.max(0, dueBase - paidBase), tip, rounding, askTip: tipNeedsAsk(tip, dueBase) };
 }
 
 /** Writes one sale: Dr money (each tender) / Cr revenue (each product) + Cr Tips (anything above). */

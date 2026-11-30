@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, type CheckoutDraft, NUMBER_RULES, type PayMethod, RATE_SCALE, type Tender, fromBaseCovering, moneyRule, numberOf } from '@homey/core';
+import { BASE_CURRENCY, type CheckoutDraft, NUMBER_RULES, type PayMethod, RATE_SCALE, type Tender, fromBaseCovering, moneyRule, numberOf, restInCurrency } from '@homey/core';
 
 import { useApp } from '@/lib/app';
 import { Btn, Card, Chips, Info, MoneyField, Row, Txt, amountOf, money } from '@/ui';
@@ -43,7 +43,7 @@ export function missingRateOf(tenders: TenderDraft[], ratesE6: Record<string, nu
   return tenders.filter((x) => x.amount).map((x) => x.currency).find((c) => c !== BASE_CURRENCY && !ratesE6[c]);
 }
 
-/** Text in an amount field for `minor` units of `currency`. */
+/** Text in an amount field for `minor` units of `currency` (what the app fills in: mark the line `prefilled`). */
 export const amountText = (minor: number) => String(minor / 100);
 
 /**
@@ -55,12 +55,24 @@ export function Tenders({ tenders, onChange, ratesE6, remaining }: { tenders: Te
   const setTender = (i: number, patch: Partial<TenderDraft>) =>
     onChange(tenders.map((x, j) => (j === i ? { ...x, ...patch, method: (patch.currency ?? x.currency) === BASE_CURRENCY ? (patch.method ?? x.method) : 'cash' } : x)));
 
+  /**
+   * Another currency for a line: an amount the app filled in (the rest) becomes the rest in the new
+   * currency (emptied while that currency has no rate); an amount the owner typed is kept as typed, and a
+   * tip that is then larger than the bill is asked about on saving.
+   */
+  const setCurrency = (i: number, currency: string) => {
+    const x = tenders[i];
+    if (currency === x.currency || !x.prefilled || !x.amount) return setTender(i, { currency });
+    const rest = restInCurrency(remaining, { amountMinor: amountOf(x.amount, x.currency) ?? 0, currency: x.currency }, currency, ratesE6);
+    setTender(i, { currency, amount: rest ? amountText(rest) : '', prefilled: true });
+  };
+
   const fillRest = (currency: string) => {
     if (remaining <= 0 || (currency !== BASE_CURRENCY && !ratesE6[currency])) return;
     // The smallest amount that covers the rest, so it never falls short by a rounding.
     const minor = currency === BASE_CURRENCY ? remaining : fromBaseCovering(remaining, currency, ratesE6[currency]);
     const empty = tenders.findIndex((x) => !x.amount);
-    const row: TenderDraft = { amount: amountText(minor), currency, method: 'cash' };
+    const row: TenderDraft = { amount: amountText(minor), currency, method: 'cash', prefilled: true };
     onChange(empty >= 0 ? tenders.map((x, j) => (j === empty ? row : x)) : [...tenders, row]);
   };
 
@@ -68,8 +80,8 @@ export function Tenders({ tenders, onChange, ratesE6, remaining }: { tenders: Te
     <>
       {tenders.map((x, i) => (
         <Card key={i}>
-          <MoneyField testID={`tender-amount-${i}`} label={t('common.amount')} currency={x.currency} value={x.amount} onChangeText={(v) => setTender(i, { amount: v })} placeholder="0" selectTextOnFocus />
-          <Chips testID={`tender-currency-${i}`} value={x.currency} options={CURRENCIES} onChange={(v) => setTender(i, { currency: v })} />
+          <MoneyField testID={`tender-amount-${i}`} label={t('common.amount')} currency={x.currency} value={x.amount} onChangeText={(v) => setTender(i, { amount: v, prefilled: false })} placeholder="0" selectTextOnFocus />
+          <Chips testID={`tender-currency-${i}`} value={x.currency} options={CURRENCIES} onChange={(v) => setCurrency(i, v)} />
           {x.currency === BASE_CURRENCY ? (
             <Chips<PayMethod> testID={`tender-method-${i}`} value={x.method} options={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={(v) => setTender(i, { method: v })} />
           ) : null}

@@ -71,12 +71,14 @@ export default function SaleScreen() {
   };
 
   const toPay = () => {
-    setTenders([{ amount: amountText(total), currency: BASE_CURRENCY, method: 'cash' }]);
+    setTenders([{ amount: amountText(total), currency: BASE_CURRENCY, method: 'cash', prefilled: true }]);
     setStep('pay');
   };
 
-  const sell = () => {
+  const sell = async () => {
     if (!check(...paymentFields(tenders, rates))) return;
+    // A tip larger than the basket and than a 5,000 note is most likely a slip: asked once.
+    if (pay?.askTip && !(await confirm(t('booking.tip_ask', { amount: money(tip) })))) return;
     const result = act(() =>
       sellBasket(ctx, { lines, tenders: realTenders(tenders), rates: saleRates }),
     );
@@ -101,7 +103,7 @@ export default function SaleScreen() {
                 {short > 0 ? money(short) : tip > 0 ? money(tip) : '✓'}
               </Txt>
             </View>
-            <Btn testID="sale-confirm" label={t('booking.sale_confirm')} disabled={short > 0 || !!missingRate || paid === 0} onPress={sell} />
+            <Btn testID="sale-confirm" label={t('booking.sale_confirm')} disabled={short > 0 || !!missingRate || paid === 0} onPress={() => void sell()} />
             <Btn testID="sale-back-to-basket" small kind="ghost" label={`‹ ${t('booking.sale_back')}`} onPress={() => setStep('pick')} />
           </>
         }>
@@ -120,7 +122,7 @@ export default function SaleScreen() {
           </Row>
         </Card>
         <Section title={t('booking.sale_received')}>
-          <Tenders tenders={tenders} onChange={setTenders} ratesE6={ratesE6} remaining={short} />
+          <Tenders tenders={tenders} onChange={setTenders} ratesE6={ratesE6} remaining={pay ? pay.dueBase - pay.paidBase : total} />
           <RateFields currencies={foreignUsed} rates={rates} onChange={setRates} missing={missingRate} />
         </Section>
         <TipCard tip={tip} />

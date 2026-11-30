@@ -160,6 +160,12 @@ Paid in two currencies, the tip is what is left after converting each tender at 
 the foreign money paid in is booked like any other exchange difference, `Cr FX loss / gain` in the same entry,
 never as a tip or a credit. LKR 29,255 paid with USD 95.92 at 305 (LKR 29,255.60) → `Cr FX loss / gain 0.60`.
 "Rest in USD" asks for the smallest amount that covers the rest (`fromBaseCovering`), so it never falls short.
+Switching the currency of a line whose amount the app filled in (the rest, a sale's prefilled total) fills the
+rest in the new currency (`restInCurrency`; emptied while it has no rate); an amount the owner typed is kept.
+**A tip larger than the bill is asked about** (`tipNeedsAsk`, tests: `tip-ask.test.ts`): at least LKR 5,000
+(the largest note) and more than what was due asks once before saving, “LKR … more than the bill. Save it as a
+tip for you?” (checkout, walk-in sale, changing a sale). A generous tip is a share of the bill or change below
+one note; more than the whole bill is almost always money typed in the wrong currency.
 The same holds for a walk-in sale (3a).
 
 ### 8. Tip and service charge — `addTip`, `payOutTips`

@@ -203,6 +203,7 @@
   "sale_leave": "Leave without selling? The products you picked are not saved.",
   "sale_leave_ok": "Leave",
   "tip_is": "Tip for you: {{amount}}",
+  "tip_ask": "{{amount}} more than the bill. Save it as a tip for you?",
   "tip_is_hint": "The extra above the bill is saved as a tip for you: your income.",
   "tip_change_hint": "Gave change back? Then type only what you kept.",
   "sale_title_at": "Sale {{time}}",

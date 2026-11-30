@@ -26,8 +26,12 @@ export function setPreferredCurrency(db: Db, currency: string): void {
 }
 
 export interface CheckoutDraft {
-  /** Amounts exactly as typed, so a half-entered number is not lost. */
-  tenders: Array<{ amount: string; currency: string; method: PayMethod }>;
+  /**
+   * Amounts exactly as typed, so a half-entered number is not lost. `prefilled`: the amount was put there
+   * by the app (the rest of the bill), not typed by the owner, so changing the currency fills the rest in
+   * the new currency instead of keeping the figure.
+   */
+  tenders: Array<{ amount: string; currency: string; method: PayMethod; prefilled?: boolean }>;
   rates: Record<string, string>;
   tip: string;
   tipCurrency: string;

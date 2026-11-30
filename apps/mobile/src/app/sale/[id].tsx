@@ -57,7 +57,7 @@ export default function SaleDetailScreen() {
 
   const nameOf = (l: { key: string | null; name: string | null }) => defaultExtraName(l.key, l.name, lang) ?? l.name ?? '';
   const newRows = added.map((x) => all.find((p) => p.id === x)).filter((p): p is ExtraItemRow => !!p);
-  const toDrafts = (list: ReturnType<typeof correctionTenders>): TenderDraft[] => list.map((x) => ({ amount: amountText(x.amountMinor), currency: x.currency, method: x.method }));
+  const toDrafts = (list: ReturnType<typeof correctionTenders>): TenderDraft[] => list.map((x) => ({ amount: amountText(x.amountMinor), currency: x.currency, method: x.method, prefilled: true }));
 
   const startEdit = () => {
     setQty(Object.fromEntries(sale.lines.map((l) => [l.extraItemId ?? l.id, l.qtyMilli / 1000])));
@@ -96,6 +96,7 @@ export default function SaleDetailScreen() {
 
   const save = async () => {
     if (!check(...paymentFields(tenders, rates))) return;
+    if (pay.askTip && !(await confirm(t('booking.tip_ask', { amount: money(tip) })))) return;
     // Money handed back comes out of the drawer: asked first when the drawer holds less.
     if (!(await drawersAllow(ctx, t, moneyOutOnUndo(ctx, { sale: id, lines: kept, tenders: realTenders(tenders) })))) return;
     const next = act(() => correctSale(ctx, id, { lines: kept, tenders: realTenders(tenders), rates: saleRates }));
@@ -188,7 +189,7 @@ export default function SaleDetailScreen() {
               setTenders(next);
             }}
             ratesE6={ratesE6}
-            remaining={short}
+            remaining={pay.dueBase - pay.paidBase}
           />
           {/* The change is booked on the day of the sale, at the rates of that day. */}
           <RateFields currencies={foreignUsed} rates={rates} onChange={setRates} missing={missingRate} date={sale.date} />

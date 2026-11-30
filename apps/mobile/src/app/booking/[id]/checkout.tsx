@@ -84,6 +84,8 @@ export default function CheckoutScreen() {
     if (discountError) return void notify(discountError);
     const real = realTenders(tenders);
     if (remaining > 0 && !(await confirm(t('booking.confirm_short', { amount: money(remaining) }), { danger: true, confirmLabel: t('booking.confirm_payment') }))) return;
+    // A tip larger than the bill and than a 5,000 note is most likely a slip (money in the wrong currency): asked once.
+    if (preview.askTip && !(await confirm(t('booking.tip_ask', { amount: money(tipOver) })))) return;
     const tipMinor = amountOf(tip || '0', tipCurrency) ?? 0;
     const receipt = act(() =>
       ctx.db.tx(() => {
