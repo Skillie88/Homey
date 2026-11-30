@@ -172,6 +172,7 @@
   "pin_is_set": "The app is protected with a PIN.",
   "pin_not_set": "No PIN yet. Anyone who picks up this phone can open the app.",
   "pin_explain": "The app locks after 2 minutes in the background.",
+  "pin_browser": "The browser has no PIN; the app on your phone can be locked with one.",
   "pin_set": "Set a PIN",
   "pin_change": "Change PIN",
   "pin_remove": "Remove PIN",

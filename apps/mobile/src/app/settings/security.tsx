@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { useCan, useT } from '@/lib/app';
 import { isEncrypted, random } from '@/platform/database';
-import { biometricAvailable, biometricEnabled, checkPin, clearPin, hasPin, setBiometricEnabled, setPin } from '@/platform/security';
+import { biometricAvailable, biometricEnabled, checkPin, clearPin, hasPin, pinPossible, setBiometricEnabled, setPin } from '@/platform/security';
 import { PinPad } from '@/screens/Lock';
 import { Banner, Btn, Card, Chips, Empty, Info, Screen, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
@@ -73,6 +73,16 @@ export default function SecuritySettings() {
       <Stack.Screen options={{ title: t('settings.security_title') }} />
       {!owner ? (
         <Empty text={t('settings.owner_only')} />
+      ) : !pinPossible ? (
+        <>
+          <Card>
+            <Txt testID="pin-browser">{t('settings.pin_browser')}</Txt>
+          </Card>
+          <Card>
+            <Txt bold>{t('settings.encryption_title')}</Txt>
+            <Txt variant="small">{t('settings.encryption_preview')}</Txt>
+          </Card>
+        </>
       ) : stage ? (
         <View style={{ alignItems: 'center', gap: space.lg, paddingTop: space.lg }}>
           <Txt variant="h2" center>

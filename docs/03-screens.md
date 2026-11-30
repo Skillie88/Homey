@@ -76,7 +76,7 @@ their own words.
 | S5 | Taxes and service charge | 1 | All off by default. Switch **I charge tax to my guests**: one field **Tax percentage** (18 for a new tax: the IRD standard VAT rate, “usual rate in Sri Lanka, change it if yours differs”) and one choice **Tax comes on top of my prices** / **My prices already include the tax**, **Save**. Only then a second switch **I take the tax on my purchases off** (explanation behind “i”): costs get the field **Tax in this amount** (prefilled from amount and percentage, may be 0; also on monthly drafts and to correct a recorded cost). Service charge as before. Several taxes, “charged on”, tax on service charge: under **More options** (opens by itself when more than one tax exists). Month screen and dashboard: block **Tax** (charged, on purchases, to pay / to get back) for the screen's period. |
 | S6 | Chart of accounts | 1 | Rename, fixed/variable switch, add account |
 | S7 | Backup and restore | 1 | Export encrypted file → share; 7-day reminder; restore |
-| S8 | Security | 1 | PIN, fingerprint, auto-lock |
+| S8 | Security | 1 | PIN, fingerprint, auto-lock. In the browser no PIN is offered (one kept in the browser protects nothing): “The browser has no PIN; the app on your phone can be locked with one.”, and a PIN set there by an earlier version is ignored. |
 | S9 | Audit log | 1 | Who, when, what |
 | S10 | About, updates, checksums | 1 | Version, update check (over the air first, then whether a new APK is needed; a version that came over the air: “Version X is ready.” with **Update now**), SHA-256 of an APK update |
 | S11 | Cloud plan (`/cloud`) | 2 | Sign in by e-mail code, subscribe (Stripe, on the website), sync status, staff and roles, inbound e-mail address, import drafts, delete my cloud data |
