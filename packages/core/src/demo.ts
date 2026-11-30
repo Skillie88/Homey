@@ -97,8 +97,8 @@ export function seedDemo(db: Db, host: Host, opts: DemoOptions = {}): Ctx {
     const ctx = createProperty(db, { random: host.random, tzOffsetMin: tz, clock: () => at }, { name: 'Palm Rest', language: lang, ownerName: 'Demo' });
     const rooms = ROOMS.map((r) => ({ ...r, id: addRoom(ctx, { name: r.name[lang], baseRateMinor: r.rate, currency: r.currency }), freeFrom: start }));
     seedExtras(ctx, DICTS[lang].extras as Record<string, string>);
-    setRate(ctx, 'USD', USD);
-    setRate(ctx, 'EUR', EUR);
+    setRate(ctx, 'USD', USD, undefined, 'example');
+    setRate(ctx, 'EUR', EUR, undefined, 'example');
     setOpeningCash(ctx, [{ currency: 'LKR', amountMinor: 15_000_000 }]);
     const accounts = DICTS[lang].accounts as Record<string, string>;
     addRecurringExpense(ctx, { name: accounts.exp_wages ?? 'Wages', accountId: acct(ctx, 'exp_wages'), amountMinor: 12_000_000 });
