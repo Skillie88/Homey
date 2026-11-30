@@ -25,6 +25,11 @@ export function deviceLanguage(): Lang | null {
   }
 }
 
+/** The language in the address; a phone has none. */
+export function pageLanguage(): Lang | null {
+  return null;
+}
+
 /** The language the website asked for, when the demo is opened from it. */
 export function demoLanguage(): Lang | null {
   return null;

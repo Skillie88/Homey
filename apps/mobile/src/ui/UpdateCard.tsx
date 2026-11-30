@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { useApp, useCtx, useQuery, useT } from '@/lib/app';
-import { installUpdate, restartNow, useUpdates, useUpdateWatch } from '@/lib/updates';
+import { installUpdate, offerOf, restartNow, useUpdates, useUpdateWatch } from '@/lib/updates';
 import { canInstallUpdates, releaseNotes, reloadApp, versionCode, versionName } from '@/platform/update';
 import { Banner, Btn, Card, Txt } from '@/ui';
 import { colors } from '@/ui/theme';
@@ -25,11 +25,12 @@ export function UpdateCard() {
   const ctx = useCtx();
   const today = ctx.today();
 
-  const manifest = canInstallUpdates && u.check?.state === 'available' ? u.check.manifest : null;
   // A new APK (newer native code) goes first; a version that came over the air starts by itself at
-  // the next start anyway.
-  const ota = !manifest && u.ota.state === 'ready' ? u.ota : null;
-  const offer = manifest ? { mandatory: manifest.mandatory === true } : ota ? { mandatory: ota.mandatory } : u.newBuild ? { mandatory: false } : null;
+  // the next start anyway. The same answer as About (`offerOf`).
+  const found = offerOf(u);
+  const manifest = found?.how === 'apk' ? found.manifest : null;
+  const ota = found?.how === 'ota' ? found.ota : null;
+  const offer = manifest ? { mandatory: manifest.mandatory === true } : ota ? { mandatory: ota.mandatory } : found ? { mandatory: false } : null;
   const notes = manifest?.notes || (ota ? (ota.notes[lang] ?? ota.notes.en ?? '') : '');
   const show = updateCard(offer, laterUntil, today);
   const later = () => postponeUpdate(ctx.db, today);

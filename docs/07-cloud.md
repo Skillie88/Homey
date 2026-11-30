@@ -316,6 +316,9 @@ the gate, the backup list, `register_device` and the signed licence agree.
   guesthouse with `claim_property`. Publishing, adding photos and showing the page need an active
   plan (section 4); saving a draft does not. `site_row` returns the real `plan_active`.
   Table `sites` (server only) holds the design, what the owner typed, the photo paths and the rooms;
+  WhatsApp as international digits (`94771234567`, what wa.me wants) and the phone as guests dial it
+  (`+94 77 123 4567`), both read by `phoneDigits` in `packages/core/src/sites.ts` with the dialling
+  plan of `HOME_COUNTRY` (Sri Lanka, the one place that names the country);
   `save_my_site` (owner or manager) checks every field, gives the address on the first publish (first
   free one of the app's `slugCandidates`, never a reserved one, kept from then on). The rooms are not
   read from the synced table `rooms` (since 0010; it may lag behind the phone): the app sends
@@ -328,7 +331,12 @@ the gate, the backup list, `register_device` and the signed licence agree.
   guesthouse the caller owns or manages with an active plan, no sub-folders, `.jpg` only, and at most 20 files per
   guesthouse and 60 per account over all its guesthouses (`private.site_photo_room`), so that
   claiming many guesthouses gives no extra room. Photos removed before they were ever saved are
-  deleted by the app at once; the others once the website no longer shows them. Taking the website
+  deleted by the app at once; the others once the website no longer shows them. A photo added and
+  never published (the owner left the screen) is removed the next time My website opens, once it is
+  an hour old (`unusedSitePhotos`: not on the saved page, not on the page being edited; younger files
+  may be another phone's photo being added). When the store refuses a photo, the app removes every
+  file nothing uses and tries once more; at the limit it says “You have the maximum number of
+  photos. Remove one to add another.” Taking the website
   offline hides the page; a photo stays reachable at its address until it is deleted. "Delete my
   data" (the `delete-my-data` function, also from the account page) removes the row (trigger) and
   the photos.
@@ -339,6 +347,34 @@ Each room has one link that the owner pastes into Booking.com, Airbnb and Agoda,
 close the nights already taken (screen *Platform calendars*, block 2; the other direction, reading the
 platforms' calendars, is block 1 and needs no Cloud).
 
+* **Reading their calendars** (block 1). Only https links on the platforms' own domains are stored
+  or read: `booking.com`, `agoda.com`, Airbnb's country sites listed one by one (`AIRBNB_DOMAINS`
+  in `packages/core/src/ical.ts`) and `homesty.app`, each with its subdomains (`calendarLink`). The
+  phone fetches the link itself and refuses an answer that a redirect brought from elsewhere. The
+  browser app asks the website (`/api/ical`, `apps/web/src/lib/calendarFetch.ts`), which follows
+  at most three redirects by hand, checks each one against the same list, connects only to public
+  addresses (checked on the address it really connects to), stops after 2 MB and 15 s, and answers
+  only with a whole calendar (`BEGIN:VCALENDAR` … `END:VCALENDAR`). Emptying the link removes the
+  nights that calendar showed (they would otherwise keep the room, and our link, closed for good).
+  A read that fails keeps its English text on the feed (`last_error`, for support and older
+  versions); the screen shows the sentence for its code (`cloud.err_calendar_*`, `feedErrorKey`).
+* **Reservation or closed night** (`blockKind`, `packages/core/src/ical.ts`). A platform calendar
+  has dates and a SUMMARY only. Airbnb writes `Reserved` for a reservation (with the reservation
+  link in DESCRIPTION) and `Airbnb (Not available)` for nights the host or Airbnb closed.
+  Booking.com writes `CLOSED - Not available` for every taken night, a reservation as well, so its
+  nights are never taken for a reservation. Agoda (not confirmed with a real feed): `Booked` or
+  `Reserved` and the like count as a reservation, `Blocked` or `Not available` as closed. Anything
+  else is "not said". Only a reservation of at most 28 nights (`LONG_STAY_NIGHTS`) becomes a booking
+  without a question (`bookingFromBlock` refuses the others unless `deliberate`); every kind blocks
+  the room on the calendar, in the double-booking warnings and in the feed the other platforms read.
+* **A platform booking that left its calendar** (`listGoneStays`). When a booking of a platform
+  was in that platform's calendar (a block matched it) and a later read no longer has it, while the
+  booking is still to come, Platform calendars shows it with **Cancel it here** and **Keep it**, and
+  Today says how many there are. Nothing is cancelled by itself; *Keep it* (`keepGoneStay`) stops the
+  notice for good, and the notice goes by itself when the platform shows the nights again. A direct
+  booking that a platform only showed as taken is not reported. A read that fails changes nothing; a
+  calendar that comes back without any coming nights while it had some keeps its nights for 24 hours
+  (`last_error` `empty_since:…`, "… sent an empty calendar") and only then counts as read.
 * **Link.** `<site>/ical/<token>.ics`. `ensure_calendar_link(p_property_id, p_room_id)` (migration
   `0007_calendar_links.sql`, owner or manager, room must have synced) returns the room's token and
   creates it on first use: 64 random hex characters, one per room, the same on every call. Table

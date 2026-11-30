@@ -1,4 +1,4 @@
-import { BACKUP_REMINDER_DAYS, channelName, type SaleView, type TodayBooking, backupAgeDays, defaultExtraName, listChannels, listIcalFeeds, listSales, todayOverview } from '@homey/core';
+import { BACKUP_REMINDER_DAYS, channelName, type SaleView, type TodayBooking, backupAgeDays, defaultExtraName, listChannels, listGoneStays, listIcalFeeds, listSales, todayOverview } from '@homey/core';
 import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -29,6 +29,8 @@ export default function TodayScreen() {
       .map((i) => ({ id: i, label: i === 'website' ? t('today.finish_website') : t('setup.bookings_connect', { channel: names[i.slice('calendar:'.length)] ?? '' }) }));
   }, [t, canSite, canSet]);
   const linkCalendars = useQuery((ctx) => ctx.db.getMeta('calendar_offer_seen') !== '1' && listIcalFeeds(ctx).length === 0 && ctx.db.scalar<number>("SELECT COUNT(*) FROM channels WHERE property_id = ? AND kind = 'ota' AND archived = 0", [ctx.propertyId], 0) > 0);
+  // Platform bookings that their platform's calendar no longer shows: the owner decides on Platform calendars.
+  const gone = useQuery((ctx) => listGoneStays(ctx).length);
   const openCalendars = () => {
     db?.tx(() => db.setMeta('calendar_offer_seen', '1'));
     router.push('/ical');
@@ -87,6 +89,7 @@ export default function TodayScreen() {
     canBook && backupAge !== null && backupAge >= BACKUP_REMINDER_DAYS ? <Banner key="b" tone="danger" text={t('today.backup_due', { days: backupAge })} action={t('common.ok')} onPress={() => router.push('/settings/backup')} /> : null,
     canBook && o.draftExpenses > 0 ? <Banner key="d" text={t('today.drafts', { n: o.draftExpenses })} action={t('common.ok')} onPress={() => router.push('/expenses')} /> : null,
     canBook && o.unpaidBills > 0 ? <Banner key="u" text={t('today.bills', { amount: money(o.unpaidBills) })} action={t('common.ok')} onPress={() => router.push('/expenses')} /> : null,
+    canSet && gone > 0 ? <Banner key="g" tone="danger" text={t('booking.ical_gone_count', { n: gone })} action={t('common.ok')} onPress={() => router.push('/ical')} /> : null,
     linkCalendars && canSet && Platform.OS !== 'web' ? <Banner key="c" tone="ok" text={t('today.link_calendars')} action={t('common.ok')} onPress={openCalendars} /> : null,
     // The browser version has no PIN (it is the demo), so it does not ask for one.
     !pinSet && Platform.OS !== 'web' ? <Banner key="p" tone="ok" text={t('today.set_pin')} action={t('common.ok')} onPress={() => router.push('/settings/security')} /> : null,

@@ -150,7 +150,9 @@ on a phone, below).
   schema change. If a phone still ends up on an older version (for example a damaged update store),
   the screen "Your records were saved by a newer Homesty" has **Get the newest version**: it fetches
   the newest update and restarts into it, or says there is no internet, or offers the download page.
-  The database is not changed meanwhile (`database_newer_than_app`).
+  The database is not changed meanwhile (`database_newer_than_app`). In the browser (records saved
+  by a newer build in another tab) the button is **Refresh**: it reloads the page, which brings the
+  newer build; the screen is in the language of the address (`?lang=`) or else of the browser.
 * **Two starts in a row**: each start runs the newest complete version on the phone; a download that
   started earlier goes on or starts again.
 * **Offline for months**: the app keeps running the version it has. Back online, it gets the newest
