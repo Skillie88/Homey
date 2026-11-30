@@ -503,6 +503,34 @@ function pendingFixedDrafts(ctx: Ctx, month: MonthStr): number {
   return rows.reduce((s, r) => s + (r.currency === 'LKR' ? r.amount_minor : r.rate ? toBase(r.amount_minor, r.currency, r.rate) : 0), 0);
 }
 
+/**
+ * The one rule for which days of a month the figures count, on every screen, report and export:
+ * the running month "so far", through today. Check-in posts every night of the stay, each dated its
+ * own night, so the nights not slept yet are in the books ahead of time; they count from their own
+ * day on, never earlier. A past month counts whole; a future month shows what is booked for it.
+ * `to` is also the day balances (trial balance, balance sheet) are taken on.
+ */
+export function reportPeriod(ctx: Ctx, month: MonthStr): { from: string; to: string } {
+  return { from: monthStart(month), to: monthOf(ctx.today()) === month ? ctx.today() : monthEnd(month) };
+}
+
+/**
+ * What the accountant view and its files (journal CSV, trial balance CSV, Excel, monthly report)
+ * show for one month, all through `reportPeriod`, so a file never says another profit than the screen.
+ */
+export function accountantFigures(ctx: Ctx, month: MonthStr, opts: { entries?: boolean } = {}) {
+  const { from, to } = reportPeriod(ctx, month);
+  return {
+    from,
+    to,
+    trial: trialBalance(ctx, to),
+    pnl: profitAndLoss(ctx, from, to),
+    cash: cashSummary(ctx, from, to),
+    tax: taxSummary(ctx, from, to),
+    entries: opts.entries ? journal(ctx, { from, to, limit: 100_000 }) : [],
+  };
+}
+
 /** The owner dashboard for one month, with the previous month and the same month last year. */
 export function dashboard(ctx: Ctx, month?: MonthStr): Dashboard {
   const m = month ?? monthOf(ctx.today());
@@ -510,8 +538,8 @@ export function dashboard(ctx: Ctx, month?: MonthStr): Dashboard {
   const from = monthStart(m);
   const running = monthOf(today) === m;
   // Running month: figures are "so far". Past months are complete; future months show what is booked.
-  const to = running ? today : monthEnd(m);
-  const asOf = today < from ? monthEnd(m) : to;
+  const { to } = reportPeriod(ctx, m);
+  const asOf = to;
   const summary = monthSummary(ctx, m, { through: to });
   const upcoming = running && today < monthEnd(m) ? profitAndLoss(ctx, addDays(today, 1), monthEnd(m)).totalRevenue : 0;
 
@@ -594,7 +622,8 @@ export interface BookingProfit {
  * contribution − (month's other fixed costs ÷ nights sold × this booking's nights) = profit.
  */
 export function bookingProfit(ctx: Ctx, month: MonthStr): BookingProfit[] {
-  return stayProfit(ctx, monthStart(month), monthOf(ctx.today()) === month ? ctx.today() : monthEnd(month));
+  const { from, to } = reportPeriod(ctx, month);
+  return stayProfit(ctx, from, to);
 }
 
 interface StayProfit extends BookingProfit {

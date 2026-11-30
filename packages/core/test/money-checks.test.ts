@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { acct, addRecurringExpense, addRide, collectPartnerCommission, driverBalances, payPartner, confirmDraft, countCash, draftDate, getProperty, updateProperty, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
-import { balance, balanceIn, expectBalanced, world } from './helpers';
+import { accountantFigures, checkIn, createBooking, dashboard, monthSummary, acct, addRecurringExpense, addRide, collectPartnerCommission, driverBalances, payPartner, confirmDraft, countCash, draftDate, getProperty, updateProperty, ensureRecurringDrafts, listExpenses, updateRecurringExpense, drawerShortfall, expenseOpen, getRate, payExpense, recordExpense, moneyBalances, openingCashGiven, ownerContribution, previewCount, setOpeningCash, trialBalance } from '../src';
+import { balance, balanceIn, expectBalanced, guest, world } from './helpers';
 
 const drawer = (w: ReturnType<typeof world>, currency = 'LKR') => moneyBalances(w.ctx).find((b) => b.key === `cash_${currency.toLowerCase()}`)!;
 
@@ -167,6 +167,32 @@ describe('drivers: commission owed to us and fares we hold are told apart', () =
     collectPartnerCommission(w.ctx, { amountMinor: 50_000 });
     expect(driverBalances(w.ctx)).toEqual({ owedToUs: 0, weOwe: 0 });
     expect(balance(w.ctx, 'partner_payable')).toBe(0);
+    expectBalanced(w.ctx);
+  });
+});
+
+describe('nights not slept yet: one rule for screens, reports and exports', () => {
+  it('on 3 December a guest checked in for 4 nights counts 9,000 everywhere, and no file holds entries after today', () => {
+    const w = world('2026-12-03');
+    const g = guest(w);
+    const b = createBooking(w.ctx, { guestId: g, roomId: w.rooms.lkr, channelId: w.channel('direct'), checkIn: '2026-12-03', checkOut: '2026-12-07', rateMinor: 900_000 });
+    checkIn(w.ctx, b);
+    const files = accountantFigures(w.ctx, '2026-12', { entries: true });
+    const screen = dashboard(w.ctx, '2026-12');
+    const rooms = (rows: Array<{ key: string; amount?: number; credit?: number }>) => rows.find((r) => r.key === 'rev_rooms');
+    expect(files.to).toBe('2026-12-03');
+    expect(files.pnl.totalRevenue).toBe(900_000);
+    expect(files.pnl.totalRevenue).toBe(screen.earned);
+    expect(files.pnl.net).toBe(screen.netProfit);
+    expect(files.pnl.net).toBe(monthSummary(w.ctx, '2026-12', { through: w.ctx.today() }).netProfit);
+    expect(rooms(files.trial.rows)?.credit).toBe(900_000);
+    expect(files.cash.received).toBe(screen.received);
+    expect(files.entries.every((e) => e.date <= '2026-12-03')).toBe(true);
+    // The nights ahead are in the books and count from their own day on.
+    w.setDate('2026-12-06');
+    expect(accountantFigures(w.ctx, '2026-12').pnl.totalRevenue).toBe(3_600_000);
+    w.setDate('2027-01-02');
+    expect(accountantFigures(w.ctx, '2026-12').pnl.totalRevenue).toBe(3_600_000);
     expectBalanced(w.ctx);
   });
 });
