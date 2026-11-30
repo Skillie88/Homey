@@ -140,8 +140,14 @@ async function fresh(deps: BillingDeps, id: string): Promise<Stripe.Subscription
 
 const propertyOf = (sub: Stripe.Subscription) => (isUuid(sub.metadata?.property_id) ? sub.metadata.property_id : null);
 
-/** synced: the row now stands for this subscription. kept: the row stands for another one that outranks it (refreshed too). */
-export type SyncResult = 'synced' | 'kept' | 'no_property';
+/**
+ * synced: the row now stands for this subscription. kept: the row stands for another one that
+ * outranks it (refreshed too). Never to be matched, so not worth a retry: unknown_subscription
+ * (Stripe does not know the id: another account or mode, or not a subscription) and no_property
+ * (the subscription names no guesthouse: not made by our Checkout, which always puts the property in
+ * the subscription's metadata, so the order of the events does not matter).
+ */
+export type SyncResult = 'synced' | 'kept' | 'no_property' | 'unknown_subscription';
 
 /**
  * Bring the row of the guesthouse a subscription belongs to in line with Stripe.
@@ -156,14 +162,16 @@ export type SyncResult = 'synced' | 'kept' | 'no_property';
 export async function syncSubscription(deps: BillingDeps, subscriptionId: string, hintPropertyId: string | null): Promise<SyncResult> {
   let propertyId = isUuid(hintPropertyId) ? hintPropertyId : ((await deps.store.byStripeId(subscriptionId))?.property_id ?? null);
   if (!propertyId) {
-    const first = await deps.stripe.subscriptions.retrieve(subscriptionId);
+    const first = await fresh(deps, subscriptionId);
+    if (!first) return 'unknown_subscription';
     propertyId = propertyOf(first);
   }
   if (!isUuid(propertyId)) return 'no_property';
 
   for (let round = 0; round < 5; round++) {
     const current = await deps.store.byProperty(propertyId);
-    const sub = await deps.stripe.subscriptions.retrieve(subscriptionId);
+    const sub = await fresh(deps, subscriptionId);
+    if (!sub) return 'unknown_subscription';
     let winner: Stripe.Subscription = sub;
     const otherId = current?.stripe_subscription_id;
     if (otherId && otherId !== sub.id) {
@@ -279,9 +287,15 @@ export async function handleWebhook(deps: BillingDeps & { secret: string }, raw:
     }
     if (!subscriptionId) return { status: 200, body: { received: true, handled: false } };
     const result = await syncSubscription(deps, subscriptionId, propertyHint);
-    return { status: 200, body: { received: true, handled: result !== 'no_property', result } };
-  } catch {
-    // No detail in the response; Stripe will retry and the dashboard shows the failed delivery.
+    const handled = result === 'synced' || result === 'kept';
+    // Acknowledged so Stripe stops: it can never match. Logged so a wrong key or account shows up.
+    if (!handled) note(deps, 'webhook_ignored', { type: event.type, event: event.id, result });
+    return { status: 200, body: { received: true, handled, result } };
+  } catch (e) {
+    // Stripe or the database did not answer: 500, Stripe delivers again (for up to three days).
+    // No detail in the response; the function log gets the error's name only, never a key.
+    const err = e as { code?: string; type?: string; statusCode?: number; message?: string };
+    note(deps, 'webhook_failed', { type: event.type, event: event.id, reason: String(err.code ?? err.type ?? err.message ?? 'unknown').slice(0, 80), status: err.statusCode ?? null });
     return { status: 500, body: { error: 'processing_failed', message: 'processing_failed' } };
   }
 }
