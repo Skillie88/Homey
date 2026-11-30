@@ -13,11 +13,12 @@ import {
   lastBooking,
   listChannels,
   listRooms,
-  rateFor,
+  nightPrices,
   rateToDecimal,
   receiveDeposit,
   searchGuests,
   stayGross,
+  stayGrossOf,
   suggestRoom,
   channelId as channelIdOf,
   type PayMethod,
@@ -34,6 +35,7 @@ import { confirm } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
 import { RateFields } from '@/ui/RateFields';
 import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
+import { mixedPrices, nightPriceText } from '@/ui/nightPrices';
 import { useNumberCheck } from '@/ui/useNumbers';
 
 const ADULTS = { decimals: 0, min: 'positive', required: true } as const;
@@ -94,13 +96,18 @@ export default function NewBooking() {
   const isOta = channel?.kind === 'ota';
   const nights = isDate(checkIn) && isDate(checkOut) ? diffDays(checkIn, checkOut) : 0;
 
-  // Prefill the price from the seasonal / base rate until the user types their own.
+  // Each night by its own date (a season that starts or ends during the stay prices only its nights),
+  // until the owner types one price for every night.
+  const calendar = useQuery((c) => (roomId && nights > 0 ? nightPrices(c, roomId, checkIn, checkOut) : null), [roomId, checkIn, checkOut, nights]);
+  const calendarKey = calendar ? `${calendar.currency}:${calendar.rates.join(',')}` : '';
+  const mixed = !!calendar && mixedPrices(calendar.rates);
   useEffect(() => {
-    if (!roomId || rateTouched || !isDate(checkIn)) return;
-    const r = rateFor(ctx, roomId, checkIn);
-    setRate(String(r.rateMinor / 100));
-    setCurrency(r.currency);
-  }, [ctx, roomId, checkIn, rateTouched]);
+    if (!calendar || rateTouched) return;
+    // Nights with different prices: the field stays empty, the prices show below it.
+    setRate(mixed ? '' : String(calendar.rates[0] / 100));
+    setCurrency(calendar.currency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calendarKey, rateTouched]);
 
   useEffect(() => {
     if (!channel) return;
@@ -119,11 +126,13 @@ export default function NewBooking() {
   const repeatStays = useQuery((c) => (repeat ? guestStayCount(c, repeat.id) : 0), [repeat]);
   const overlaps = useQuery((c) => (roomId && nights > 0 ? findOverlaps(c, roomId, checkIn, checkOut) : []), [roomId, checkIn, checkOut, nights]);
   const rateMinor = valueOf(rate, moneyRule(currency), 0);
+  // Priced by the calendar until a price is typed (typing the calendar's own single price changes nothing).
+  const byCalendar = !!calendar && (!rateTouched || (!mixed && currency === calendar.currency && rate.trim() !== '' && rateMinor === calendar.rates[0]));
   const depositForeign = depositCurrency !== BASE_CURRENCY;
   const depositRate = depositForeign ? ratesOnScreen(depositRates)[depositCurrency] : undefined;
   const depositMissingRate = depositForeign && !!deposit && !depositRate ? depositCurrency : undefined;
   // Service charge and tax are added the way check-in will post them.
-  const total = useQuery((c) => stayGross(c, rateMinor, nights), [rateMinor, nights]);
+  const total = useQuery((c) => (byCalendar && calendar ? stayGrossOf(c, calendar.rates) : stayGross(c, rateMinor, nights)), [byCalendar, calendarKey, rateMinor, nights]);
 
   const pickGuest = (g: GuestRow) => {
     setGuest(g);
@@ -145,7 +154,7 @@ export default function NewBooking() {
   };
 
   const save = async () => {
-    const rateRule = { ...moneyRule(currency), required: true };
+    const rateRule = { ...moneyRule(currency), required: !byCalendar };
     if (!check([rate, rateRule], [adults, ADULTS], [isOta ? commission : '', NUMBER_RULES.percent], [deposit, moneyRule(depositCurrency)], [depositForeign ? depositRates[depositCurrency] : '', RATE_FIELD])) return;
     if (overlaps.length > 0 && !(await confirm(t('booking.overlap_confirm'), { danger: true }))) return;
     const id = act(() =>
@@ -158,8 +167,7 @@ export default function NewBooking() {
           bookingRef: ref,
           checkIn,
           checkOut,
-          rateMinor,
-          currency,
+          ...(byCalendar && calendar ? { nightRates: calendar.rates, currency: calendar.currency } : { rateMinor, currency }),
           adults: valueOf(adults, ADULTS, 1),
           commissionBps: isOta ? valueOf(commission, NUMBER_RULES.percent, 0) : 0,
           paymentModel: isOta ? model : 'pay_at_property',
@@ -230,17 +238,20 @@ export default function NewBooking() {
             style={{ flex: 2, minWidth: 160 }}
             label={t('booking.rate')}
             currency={currency}
-            number={{ ...moneyRule(currency), required: true }}
+            number={{ ...moneyRule(currency), required: !byCalendar }}
             value={rate}
             onChangeText={(v) => {
               setRate(v);
-              setRateTouched(true);
+              // With different prices per night, emptying the field goes back to them.
+              setRateTouched(!mixed || v.trim() !== '');
             }}
           />
           <Field testID="adults" style={{ flex: 1, minWidth: 80 }} label={t('booking.adults')} value={adults} onChangeText={setAdults} number={ADULTS} />
         </Row>
         <Chips value={currency} options={CURRENCIES} onChange={(v) => { setCurrency(v); setRateTouched(true); }} />
-        {nights > 0 ? <Txt bold>{t('booking.total_stay', { n: nights, amount: money(total, currency) })}</Txt> : null}
+        {byCalendar && mixed && calendar ? <Txt testID="night-prices">{nightPriceText(calendar.rates, calendar.currency, t('common.per_night'))}</Txt> : null}
+        {mixed ? <Txt variant="small">{t('booking.rate_one_price')}</Txt> : null}
+        {nights > 0 ? <Txt bold testID="stay-total">{t('booking.total_stay', { n: nights, amount: money(total, byCalendar && calendar ? calendar.currency : currency) })}</Txt> : null}
       </Section>
 
       <Section title={t('booking.channel')}>
