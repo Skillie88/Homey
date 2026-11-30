@@ -13,7 +13,11 @@ export const maxDuration = 300;
  * Parts of a file can be asked for (Range), so an interrupted download can go on.
  * Without a hint the file for all phones is sent, as in /api/download.
  */
-export async function GET(request: NextRequest) {
+/** The only file name this address answers to (Download.tsx); any other name is not a file of ours. */
+const FILE_NAME = 'homesty.apk';
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ file: string }> }) {
+  if ((await params).file !== FILE_NAME) return new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   const latest = published()[0];
   if (!latest || latest.apks.length === 0) return NextResponse.redirect(new URL('/', request.url), 302);
   const wanted = request.nextUrl.searchParams.get('abi');
