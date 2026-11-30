@@ -204,6 +204,30 @@ export interface SaleView {
   locked: boolean;
 }
 
+/**
+ * When a sale was first made. A changed sale is booked again (a new sale replaces the old one), but
+ * for the owner it is still the sale of that moment: it keeps its time, not the time of the change.
+ */
+function soldAt(ctx: Ctx, saleId: string, createdAt: string): string {
+  let at = createdAt;
+  let id = saleId;
+  for (let hops = 0; hops < 20; hops++) {
+    const row = ctx.db.get<{ detail_json: string | null }>("SELECT detail_json FROM audit_log WHERE action = 'correct_sale' AND entity = 'sale' AND entity_id = ?", [id]);
+    let from: unknown;
+    try {
+      from = row?.detail_json ? (JSON.parse(row.detail_json) as { from?: unknown }).from : undefined;
+    } catch {
+      from = undefined;
+    }
+    if (typeof from !== 'string') break;
+    const first = ctx.db.scalar<string | null>("SELECT MIN(created_at) FROM folio_lines WHERE entry_id = ? AND booking_id IS NULL AND kind = 'extra'", [from], null);
+    if (!first) break;
+    at = first;
+    id = from;
+  }
+  return at;
+}
+
 export function getSale(ctx: Ctx, saleId: string): SaleView {
   const lines = ctx.db.all<SaleLineView & { service_date: string; created_at: string; void_id: string | null }>(
     `SELECT f.id, f.extra_item_id AS extraItemId, x.key, x.name, x.icon, f.qty_milli AS qtyMilli, f.unit_price_minor AS unitPriceMinor,
@@ -232,7 +256,7 @@ export function getSale(ctx: Ctx, saleId: string): SaleView {
   return {
     id: saleId,
     date,
-    time: localTime(lines[0].created_at, property.tz_offset_min),
+    time: localTime(soldAt(ctx, saleId, lines[0].created_at), property.tz_offset_min),
     createdAt: lines[0].created_at,
     lines: lines.map(({ service_date: _d, created_at: _c, void_id: _v, ...l }) => l),
     payments,
@@ -254,7 +278,7 @@ export function listSales(ctx: Ctx, date = ctx.today()): SaleView[] {
       GROUP BY f.entry_id ORDER BY at`,
     [ctx.propertyId, date],
   );
-  return ids.map((r) => getSale(ctx, r.entry_id));
+  return ids.map((r) => getSale(ctx, r.entry_id)).sort((a, b) => a.time.localeCompare(b.time));
 }
 
 function changeable(ctx: Ctx, saleId: string): SaleView {

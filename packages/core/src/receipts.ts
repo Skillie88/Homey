@@ -4,7 +4,7 @@ import { acct } from './accounts';
 import { type Ctx, DomainError, audit } from './db';
 import { getFolio, voidFolioLine } from './events/folio';
 import { getProperty } from './events/setup';
-import { type Lang, defaultExtraName, t } from './i18n';
+import { LANGS, type Lang, defaultExtraName, t } from './i18n';
 import { formatAmount, rateToDecimal } from './money';
 
 export interface ReceiptLine {
@@ -311,7 +311,11 @@ export function verifyReceipt(row: Pick<ReceiptRow, 'payload_json' | 'sha256'>):
 /** The name of a receipt line as the receipt prints it ("Room night", "Breakfast", "Discount (reason)"). */
 export function receiptLineLabel(l: ReceiptLine, lang: Lang): string {
   if (l.kind === 'night') return t(lang, 'receipt.night');
-  if (l.kind === 'discount') return `${t(lang, 'receipt.discount')}${l.description ? ` (${l.description})` : ''}`;
+  if (l.kind === 'discount') {
+    // A discount typed without a reason is stored under the word "Discount" (in the app's language): print it once.
+    const plain = !l.description || LANGS.some((x) => t(x, 'receipt.discount') === l.description);
+    return `${t(lang, 'receipt.discount')}${plain ? '' : ` (${l.description})`}`;
+  }
   if (l.kind === 'fee') return t(lang, `receipt.${l.description === 'no_show_fee' ? 'no_show_fee' : 'cancellation_fee'}`);
   if (l.kind === 'ride') {
     try {
