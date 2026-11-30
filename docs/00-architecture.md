@@ -62,6 +62,13 @@ batches to `sync_push`; the server stamps each accepted row with a monotonically
 `server_seq`. Pull asks `sync_pull(since_seq)`. Both are idempotent, so a dropped connection mid-batch
 is harmless: re-sending produces no duplicates and no gaps.
 
+Every typed number is read by one rule (`readNumber`, `packages/core/src/money.ts`), with a ceiling per
+kind of number, far above anything real: an amount at most 100,000,000 of its currency (`MAX_AMOUNT`, still
+exact for a year of nights with service charge and tax), an exchange rate 10,000, stock and meter readings a
+million units, pieces a million, people 99, a stay 365 nights; above it the field says “This number is too
+large.”. Money arithmetic refuses a result beyond what JavaScript holds exactly, and a journal line above
+`MAX_LINE_MINOR` (LKR 100 billion) is refused (`number_too_large`), so an overflow is never posted.
+
 Receipt numbers are gapless **per device series** (`A-000123`, `B-000045`): a single global gapless
 sequence is impossible offline, and a per-device series is what auditors accept for multi-till setups.
 

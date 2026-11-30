@@ -1,4 +1,5 @@
 import { businessDate } from './dates';
+import { DomainError } from './errors';
 import { randomId, type RandomBytes } from './ids';
 import { MIGRATIONS, SCHEMA_VERSION, TABLE_BY_NAME, sqliteAddColumn, sqliteDDL } from './schema';
 
@@ -211,14 +212,4 @@ export function audit(ctx: Ctx, action: string, entity: string, entityId: string
   });
 }
 
-export class DomainError extends Error {
-  /** `code` is an i18n key under `errors.` so the UI can show a translated message. */
-  constructor(
-    readonly code: string,
-    message?: string,
-    readonly vars: Record<string, string | number> = {},
-  ) {
-    super(message ?? code);
-    this.name = 'DomainError';
-  }
-}
+export { DomainError };

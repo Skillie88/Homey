@@ -74,7 +74,20 @@ const TABLE: Array<[string, NumberRule, number | string]> = [
   ['0', RATE, 'zero'],
   ['150', PCT, 'max'],
   ['100', PCT, 10_000],
-  ['99999999999999999', LKR, 'max'],
+  ['99999999999999999', LKR, 'too_large'],
+  // A ceiling for every kind of number, far above anything real (the retester's 10,000,000,000,000).
+  ['10000000000000', LKR, 'too_large'],
+  ['100,000,000', LKR, 10_000_000_000],
+  ['100,000,000.01', LKR, 'too_large'],
+  ['-100,000,001', moneyRule('LKR', 'any'), 'too_large'],
+  ['10000000000000', RATE, 'too_large'],
+  ['10000', RATE, 10_000_000_000],
+  ['10000000000000', QTY, 'too_large'],
+  ['10000000000000', WHOLE, 'too_large'],
+  ['10000000000000', NUMBER_RULES.people, 'too_large'],
+  ['99', NUMBER_RULES.people, 99],
+  ['100', NUMBER_RULES.people, 'too_large'],
+  ['366', NUMBER_RULES.nights, 'too_large'],
 ];
 
 describe('one rule for typed numbers', () => {

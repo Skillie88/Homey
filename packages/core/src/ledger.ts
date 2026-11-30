@@ -1,6 +1,6 @@
 import { type Ctx, DomainError, type SqlValue } from './db';
 import { addDays, assertDate, maxDate } from './dates';
-import { BASE_CURRENCY, RATE_ONE, RATE_SCALE, assertMinor, mulDiv, toBase } from './money';
+import { BASE_CURRENCY, MAX_LINE_MINOR, RATE_ONE, RATE_SCALE, assertMinor, mulDiv, toBase } from './money';
 
 export type CashCategory =
   | 'guest_receipt'
@@ -119,6 +119,8 @@ export function post(ctx: Ctx, entry: EntryInput): string {
     } else {
       baseMinor = toBase(l.amount, currency, l.rateE6 ?? 0);
     }
+    // Each figure is allowed on its own, together beyond what adds up exactly: refused, never posted.
+    if (Math.abs(l.amount) > MAX_LINE_MINOR || Math.abs(baseMinor) > MAX_LINE_MINOR) throw new DomainError('number_too_large');
     if (l.amount === 0 && baseMinor === 0) continue;
     if (l.amount !== 0 && baseMinor !== 0 && Math.sign(l.amount) !== Math.sign(baseMinor)) {
       throw new Error('line amount and base must have the same sign');

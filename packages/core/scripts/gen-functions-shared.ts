@@ -1,7 +1,7 @@
 /**
  * Supabase edge functions run on Deno, which needs explicit file extensions on imports. This script
  * copies the pure modules the functions share with the app (the booking-import validator and its
- * two dependencies) into supabase/functions/_shared/core/, rewriting only the import specifiers.
+ * dependencies) into supabase/functions/_shared/core/, rewriting only the import specifiers.
  *
  *   npm run gen:functions -w @homey/core
  *
@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const SHARED_DIR = resolve(here, '../../../supabase/functions/_shared/core');
-export const SHARED_MODULES = ['importer', 'dates', 'money'];
+export const SHARED_MODULES = ['importer', 'dates', 'money', 'errors'];
 
 export function generateShared(): Record<string, string> {
   const out: Record<string, string> = {};

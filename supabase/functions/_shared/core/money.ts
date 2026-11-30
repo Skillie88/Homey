@@ -7,6 +7,8 @@
  * currency, stored as an integer scaled by 1e6 (`rateE6`).
  */
 
+import { DomainError } from './errors.ts';
+
 export const BASE_CURRENCY = 'LKR' as const;
 export const CURRENCIES = ['LKR', 'USD', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -48,9 +50,18 @@ function pow10(n: number): bigint {
   return out;
 }
 
+/**
+ * A result of money arithmetic as a number, refused when it is beyond what is exact in JavaScript: an
+ * overflow is never posted ("This number is too large.", `number_too_large`).
+ */
+function exact(n: bigint): number {
+  if (n > BigInt(Number.MAX_SAFE_INTEGER) || n < -BigInt(Number.MAX_SAFE_INTEGER)) throw new DomainError('number_too_large');
+  return Number(n);
+}
+
 /** round(a * b / c) with exact integer arithmetic. */
 export function mulDiv(a: number, b: number, c: number): number {
-  return Number(divRound(BigInt(a) * BigInt(b), BigInt(c)));
+  return exact(divRound(BigInt(a) * BigInt(b), BigInt(c)));
 }
 
 /** Convert an amount in `currency` to LKR minor units at `rateE6`. */
@@ -61,8 +72,8 @@ export function toBase(minor: number, currency: string, rateE6: number): number 
   const shift = exponent(BASE_CURRENCY) - exponent(currency);
   const scaled = BigInt(minor) * BigInt(rateE6);
   const denom = BigInt(RATE_SCALE);
-  if (shift >= 0) return Number(divRound(scaled * pow10(shift), denom));
-  return Number(divRound(scaled, denom * pow10(-shift)));
+  if (shift >= 0) return exact(divRound(scaled * pow10(shift), denom));
+  return exact(divRound(scaled, denom * pow10(-shift)));
 }
 
 /** Convert LKR minor units to `currency` minor units at `rateE6`. */
@@ -73,8 +84,8 @@ export function fromBase(baseMinor: number, currency: string, rateE6: number): n
   const shift = exponent(BASE_CURRENCY) - exponent(currency);
   const num = BigInt(baseMinor) * BigInt(RATE_SCALE);
   const denom = BigInt(rateE6);
-  if (shift >= 0) return Number(divRound(num, denom * pow10(shift)));
-  return Number(divRound(num * pow10(-shift), denom));
+  if (shift >= 0) return exact(divRound(num, denom * pow10(shift)));
+  return exact(divRound(num * pow10(-shift), denom));
 }
 
 /** 300.25 -> 300250000. Typed text is read with `readNumber` ("300,25" is 300.25 too). */
@@ -90,7 +101,7 @@ export function rateToDecimal(rateE6: number): number {
 
 /** Typed text ("1,500.50", "Rs. 1500/-") as minor units of `currency`, negatives allowed. Null when empty or not a number (see `readNumber`). */
 export function parseAmount(input: string, currency: string): number | null {
-  return numberOf(input, { decimals: exponent(currency), currency, min: 'any' });
+  return numberOf(input, moneyRule(currency, 'any'));
 }
 
 /*
@@ -107,16 +118,37 @@ export function parseAmount(input: string, currency: string): number | null {
  * ("15 000") and, in a percentage, a "%" are fine; another currency is refused.
  */
 
-/** Why typed text is not taken. `empty`: nothing typed (the caller decides whether that is fine). */
-export type NumberProblem = 'empty' | 'not_number' | 'unclear' | 'whole' | 'decimals' | 'negative' | 'zero' | 'max' | 'currency';
+/**
+ * Why typed text is not taken. `empty`: nothing typed (the caller decides whether that is fine). `max`:
+ * above a limit the owner knows ("This can be at most 100."); `too_large`: above the ceiling of its kind
+ * of number, far above anything real ("This number is too large.").
+ */
+export type NumberProblem = 'empty' | 'not_number' | 'unclear' | 'whole' | 'decimals' | 'negative' | 'zero' | 'max' | 'too_large' | 'currency';
+
+/**
+ * The largest amount an owner can type, in whole units of any currency: one hundred million (LKR 100,000,000
+ * is about USD 330,000), far above any guesthouse figure. Times a year of nights and 100 % service charge and
+ * tax it is still exact (LKR 1.46e13 minor units, against 9.0e15), so totals and balances stay right.
+ */
+export const MAX_AMOUNT = 100_000_000;
+/** `MAX_AMOUNT` in minor units (all supported currencies have two decimals). */
+export const MAX_AMOUNT_MINOR = MAX_AMOUNT * 100;
+/**
+ * The largest amount one journal line may carry, in minor units (LKR 100,000,000,000): a thousand times
+ * `MAX_AMOUNT`, so even a few hundred such lines still add up exactly. Anything larger is an overflow of
+ * figures that are each allowed (a huge price in dollars at a huge rate) and is refused, never posted.
+ */
+export const MAX_LINE_MINOR = 10_000_000_000_000;
 
 export interface NumberRule {
   /** Digits kept after the dot. The result is the number × 10^decimals as a whole number; 0 = whole numbers only. */
   decimals: number;
   /** `zero` (default): zero or more; `positive`: more than zero; `any`: below zero is fine too. */
   min?: 'any' | 'zero' | 'positive';
-  /** Largest allowed result, scaled like the result (100 % with 2 decimals is 10000). */
+  /** Largest allowed result the owner knows of, scaled like the result (100 % with 2 decimals is 10000). */
   max?: number;
+  /** Largest sensible result of this kind of number, scaled like the result: above it is "too large". */
+  ceiling?: number;
   /** The field's currency: its code or symbol around the number is fine, another currency's is refused. */
   currency?: string;
   /** A "%" after the number is fine. */
@@ -129,17 +161,22 @@ export type NumberRead = { ok: true; value: number } | { ok: false; problem: Num
 export const NUMBER_RULES = {
   /** A percentage as basis points: "15,5" → 1550. */
   percent: { decimals: 2, percent: true, max: 10_000 },
-  /** LKR for one unit of a foreign currency, scaled by 1e6. */
-  rate: { decimals: 6, currency: BASE_CURRENCY, min: 'positive' },
-  /** Stock, kWh, m³: thousandths of a unit, "1,200" → 1200000. */
-  quantity: { decimals: 3 },
-  /** Counted: pieces in the set-up, people, days. */
-  whole: { decimals: 0 },
+  /** LKR for one unit of a foreign currency, scaled by 1e6: at most 10,000 (the rupee is near 300 a dollar). */
+  rate: { decimals: 6, currency: BASE_CURRENCY, min: 'positive', ceiling: 10_000 * RATE_SCALE },
+  /** Stock, kWh, m³: thousandths of a unit, "1,200" → 1200000; at most a million units. */
+  quantity: { decimals: 3, ceiling: 1_000_000_000 },
+  /** Counted: pieces in the set-up, days; at most a million. */
+  whole: { decimals: 0, ceiling: 1_000_000 },
+  /** People in a room: at most 99. */
+  people: { decimals: 0, ceiling: 99 },
+  /** Nights of one stay: at most a year (a stay is never longer, `validateStay`). */
+  nights: { decimals: 0, ceiling: 365 },
 } as const satisfies Record<string, NumberRule>;
 
-/** An amount of `currency`: zero or more unless `min` says otherwise. */
+/** An amount of `currency`: zero or more unless `min` says otherwise, at most `MAX_AMOUNT`. */
 export function moneyRule(currency: string = BASE_CURRENCY, min: NumberRule['min'] = 'zero'): NumberRule {
-  return { decimals: exponent(isCurrency(currency) ? currency : BASE_CURRENCY), currency: isCurrency(currency) ? currency : BASE_CURRENCY, min };
+  const cur = isCurrency(currency) ? currency : BASE_CURRENCY;
+  return { decimals: exponent(cur), currency: cur, min, ceiling: MAX_AMOUNT * 10 ** exponent(cur) };
 }
 
 /** Text around a number that says which currency it is in; `null`: an amount of any currency ("/-"). */
@@ -231,12 +268,13 @@ export function readNumber(text: string, rule: NumberRule): NumberRead {
   if (frac.length > 0 && rule.decimals === 0) return fail('whole');
   if (frac.length > rule.decimals) return fail('decimals');
   const big = BigInt(whole || '0') * pow10(rule.decimals) + BigInt((frac + '0'.repeat(rule.decimals)).slice(0, rule.decimals) || '0');
-  if (big > BigInt(Number.MAX_SAFE_INTEGER)) return fail('max');
+  if (big > BigInt(Number.MAX_SAFE_INTEGER)) return fail('too_large');
   const value = negative && big !== 0n ? -Number(big) : Number(big);
   const min = rule.min ?? 'zero';
   if (value < 0 && min !== 'any') return fail('negative');
   if (value === 0 && min === 'positive') return fail('zero');
   if (rule.max !== undefined && value > rule.max) return fail('max');
+  if (rule.ceiling !== undefined && Math.abs(value) > rule.ceiling) return fail('too_large');
   return { ok: true, value };
 }
 

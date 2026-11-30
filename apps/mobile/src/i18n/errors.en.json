@@ -5,6 +5,7 @@
   "invalid_currency": "This currency is not supported.",
   "invalid_rate": "Enter a valid rate.",
   "invalid_dates": "The leaving date must be after the arrival date.",
+  "stay_too_long": "A stay can be at most 365 nights.",
   "invalid_status": "This is not possible for this booking right now.",
   "invalid_category": "Choose a cost category.",
   "missing_rate": "Enter today's exchange rate for {{currency}} first.",
@@ -82,5 +83,6 @@
   "number_negative": "This cannot be less than zero.",
   "number_zero": "This must be more than zero.",
   "number_max": "This can be at most {{max}}.",
+  "number_too_large": "This number is too large.",
   "number_currency": "Type this amount in {{currency}}."
 }

@@ -4,7 +4,7 @@ import { addDays, assertDate, diffDays, nightsOf } from '../dates';
 import { type BlockKind, type BookingSpan, type IcalBlockRow, LONG_STAY_NIGHTS, blockKind, explainIcalBlocks, matchBlocks } from '../ical';
 import { stableId } from '../ids';
 import { cr, dr, post, reverse } from '../ledger';
-import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, formatMoney, fromBase, isCurrency, toBase } from '../money';
+import { BASE_CURRENCY, MAX_AMOUNT_MINOR, NUMBER_RULES, RATE_ONE, allocate, assertMinor, bps, formatMoney, fromBase, isCurrency, toBase } from '../money';
 import { chargeCredits, loadPricing, priceCharge } from '../pricing';
 import { type PaymentModel, getRate, rateFor, requireRate, setRate } from './setup';
 import { applyCredits, depositBuckets, fxLines } from './settle';
@@ -250,7 +250,14 @@ function validateStay(checkIn: string, checkOut: string): void {
   assertDate(checkIn, 'check-in');
   assertDate(checkOut, 'check-out');
   if (diffDays(checkIn, checkOut) < 1) throw new DomainError('invalid_dates', 'Check-out must be after check-in');
-  if (diffDays(checkIn, checkOut) > 365) throw new DomainError('invalid_dates', 'Stay is too long');
+  if (diffDays(checkIn, checkOut) > NUMBER_RULES.nights.ceiling) throw new DomainError('stay_too_long', 'Stay is too long');
+}
+
+/** People in a room: a whole number, at most `NUMBER_RULES.people` (99). */
+function checkPeople(n: number | undefined): void {
+  if (n === undefined) return;
+  if (!Number.isInteger(n) || n < 0) throw new DomainError('invalid_amount');
+  if (n > NUMBER_RULES.people.ceiling) throw new DomainError('number_too_large');
 }
 
 /**
@@ -259,6 +266,8 @@ function validateStay(checkIn: string, checkOut: string): void {
  */
 export function createBooking(ctx: Ctx, input: BookingInput): string {
   validateStay(input.checkIn, input.checkOut);
+  checkPeople(input.adults);
+  checkPeople(input.children);
   const id = ctx.newId();
   ctx.db.tx(() => {
     const channel = ctx.db.get<{ default_commission_bps: number; default_payment_model: PaymentModel; payout_delay_days: number; kind: string }>(
@@ -374,6 +383,8 @@ export type BookingPatch = Partial<
 
 /** Edit details that do not touch money. Dates, rate and commission go through `changeStay`. */
 export function updateBooking(ctx: Ctx, id: string, patch: BookingPatch): void {
+  checkPeople(patch.adults);
+  checkPeople(patch.children);
   ctx.db.tx(() => {
     const row: Record<string, string | number | null> = {};
     if (patch.guestId !== undefined) row.guest_id = patch.guestId;
@@ -463,6 +474,7 @@ function stayPricing(rates: number[] | null, oneRate: number, nights: number): {
   for (const r of list) {
     assertMinor(r, 'rate');
     if (r < 0) throw new DomainError('invalid_amount');
+    if (r > MAX_AMOUNT_MINOR) throw new DomainError('number_too_large');
   }
   return rates ? { rate_minor: averageRate(list), night_rates: JSON.stringify(list) } : { rate_minor: oneRate, night_rates: null };
 }

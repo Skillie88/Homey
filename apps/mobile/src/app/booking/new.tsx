@@ -39,7 +39,7 @@ import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
 import { mixedPrices, nightPriceText } from '@/ui/nightPrices';
 import { useNumberCheck } from '@/ui/useNumbers';
 
-const ADULTS = { decimals: 0, min: 'positive', required: true } as const;
+const ADULTS = { ...NUMBER_RULES.people, min: 'positive', required: true } as const;
 
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
 

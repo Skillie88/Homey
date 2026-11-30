@@ -21,7 +21,8 @@ export function numberError(t: T, text: string | undefined, rule: FieldRule, onS
 
 export function problemText(t: T, problem: NumberProblem, rule: NumberRule): string {
   if (problem === 'decimals') return t('errors.number_decimals', { n: rule.decimals });
-  if (problem === 'max') return rule.max === undefined ? t('errors.number_not_number') : t('errors.number_max', { max: scaledText(rule.max, rule.decimals) });
+  if (problem === 'max') return rule.max === undefined ? t('errors.number_too_large') : t('errors.number_max', { max: scaledText(rule.max, rule.decimals) });
+  if (problem === 'too_large') return t('errors.number_too_large');
   if (problem === 'currency') return t('errors.number_currency', { currency: rule.currency ?? BASE_CURRENCY });
   if (problem === 'empty') return t('errors.number_empty');
   return t(`errors.number_${problem}`);
