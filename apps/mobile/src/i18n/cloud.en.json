@@ -121,6 +121,7 @@
   "site_err_phone": "Check the phone number.",
   "site_err_email": "Check the e-mail address.",
   "site_err_map": "Paste a link from Google Maps, or leave it empty.",
+  "site_err_map_long": "This map link is too long. In Google Maps, tap Share and copy that link.",
   "site_err_photos": "A photo could not be used. Remove it and add it again.",
   "site_err_needs_contact": "Fill in at least one way to reach you: WhatsApp, phone or e-mail.",
   "site_err_no_free_address": "There is no free address for this name. Change the name or the place a little.",

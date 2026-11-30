@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { guesthouseSlug, phoneDigits, phoneDisplay, slugCandidates, slugify, stripJpegMetadata, whatsappNumber } from '../src';
+import { MAP_LINK_MAX, guesthouseSlug, mapLink, phoneDigits, phoneDisplay, slugCandidates, slugify, stripJpegMetadata, whatsappNumber } from '../src';
 
 describe('address of a guesthouse page', () => {
   const taken = (...slugs: string[]) => (slug: string) => slugs.includes(slug);
@@ -59,6 +59,31 @@ describe('my website', () => {
       expect(phoneDigits(bad), bad).toBeNull();
     }
     expect(phoneDigits('')).toBe('');
+  });
+
+  it('keeps a long Google Maps link whole, only without the part that tracks the sharing', () => {
+    // The tester's link: 491 characters, a normal place link plus what Google adds when sharing.
+    const place = 'https://www.google.com/maps/place/Ella+Rock+View/@6.8667,81.0466,17z/data=!3m1!4b1!4m9!3m8!1s0x3ae465955555555:0x1234567890abcdef!5m2!4m1!1i2!8m2!3d6.8667!4d81.0466!16s%2Fg%2F11abcdefgh';
+    const shared = `${place}?entry=ttu&g_ep=EgoyMDI2MTEyNi4wIKXMDSoASAFQAw%3D%3D&hl=en-GB&gl=lk&utm_source=share&utm_medium=web&extra=${'x'.repeat(200)}`;
+    expect(shared.length).toBe(491);
+    expect(mapLink(shared)).toEqual({ ok: true, link: place });
+    expect(mapLink('https://maps.app.goo.gl/AbCdEf123')).toEqual({ ok: true, link: 'https://maps.app.goo.gl/AbCdEf123' });
+    expect(mapLink('https://www.google.lk/maps?q=Ella+Rock+View&entry=ttu&utm_source=x')).toEqual({ ok: true, link: 'https://www.google.lk/maps?q=Ella+Rock+View' });
+    expect(mapLink('maps.google.com/?cid=1234567890#x')).toEqual({ ok: true, link: 'https://maps.google.com/?cid=1234567890' });
+    expect(mapLink('')).toEqual({ ok: true, link: '' });
+
+    // A place name in Sinhala makes a long address: the data part goes, name and position stay.
+    const name = encodeURIComponent('ඇල්ල රොක් වීව් අමුත්තන්ගේ නිවස');
+    const sinhala = `https://www.google.com/maps/place/${name}/@6.8667,81.0466,17z/data=!4m9!3m8!1s0x3ae465955555555:0x1234567890abcdef!${'8m2!3d6.8667!4d81.0466!'.repeat(6)}16s%2Fg%2F11abcdefgh?entry=ttu`;
+    const short = mapLink(sinhala);
+    expect(short).toEqual({ ok: true, link: `https://www.google.com/maps/place/${name}/@6.8667,81.0466,17z` });
+
+    // Never cut off: too long even so, or not Google Maps at all.
+    expect(mapLink(`https://www.google.com/maps/place/${'x'.repeat(MAP_LINK_MAX)}`)).toEqual({ ok: false, reason: 'too_long' });
+    expect(mapLink('https://www.openstreetmap.org/#map=15/6.87/81.05')).toEqual({ ok: false, reason: 'not_google' });
+    expect(mapLink('https://g.co/kgs/AbCdEf1')).toEqual({ ok: false, reason: 'not_google' });
+    expect(mapLink('https://www.google.com.evil.example/maps')).toEqual({ ok: false, reason: 'not_google' });
+    expect(mapLink('javascript:alert(1)')).toEqual({ ok: false, reason: 'not_google' });
   });
 
   it('removes where a photo was taken, and keeps the picture', () => {

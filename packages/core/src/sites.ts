@@ -118,6 +118,45 @@ export function whatsappNumber(input: string, country = HOME_COUNTRY): string | 
   return phoneDigits(input, country);
 }
 
+/** As long as the server takes a map link (site_content_problem, 0010_sites_free.sql). */
+export const MAP_LINK_MAX = 400;
+/** The address the server takes for a map link: Google Maps only (the same pattern as the server). */
+const MAP_LINK = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]{2,6}\/maps|maps\.google\.[a-z.]{2,6}\/)[^\s<>"']*$/;
+/** Query parameters that say which place to open; the rest of a shared link only tracks how it was shared. */
+const MAP_PARAMS = ['api', 'q', 'query', 'query_place_id', 'cid', 'll', 'z', 'center', 'zoom', 'daddr', 'destination', 'destination_place_id'];
+
+/**
+ * A Google Maps link as the owner pastes it, made as short as it can be while it still opens the
+ * place: the tracking part of a shared link (`?entry=ttu&g_ep=…&utm_…`) is dropped, and when that is
+ * not enough the `/data=…` part of a place link (the name and the map position stay). Never cut off
+ * in the middle: 'too_long' when it still does not fit, 'not_google' for any other address.
+ *   https://www.google.com/maps/place/Ella+Rock+View/@6.86,81.04,17z/data=!3m1…?entry=ttu&g_ep=…
+ *   → https://www.google.com/maps/place/Ella+Rock+View/@6.86,81.04,17z/data=!3m1…
+ */
+export function mapLink(input: string): { ok: true; link: string } | { ok: false; reason: 'not_google' | 'too_long' } {
+  const typed = input.trim();
+  if (!typed) return { ok: true, link: '' };
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`);
+  } catch {
+    return { ok: false, reason: 'not_google' };
+  }
+  if (url.protocol === 'http:') url.protocol = 'https:';
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return { ok: false, reason: 'not_google' };
+  url.hash = '';
+  const keep = new URLSearchParams();
+  for (const [k, v] of url.searchParams) if (MAP_PARAMS.includes(k)) keep.append(k, v);
+  url.search = keep.toString();
+  let link = url.href;
+  if (link.length > MAP_LINK_MAX && /\/maps\/place\//.test(url.pathname)) {
+    url.pathname = url.pathname.replace(/\/data=[^/]*/, '');
+    link = url.href;
+  }
+  if (!MAP_LINK.test(link)) return { ok: false, reason: 'not_google' };
+  return link.length > MAP_LINK_MAX ? { ok: false, reason: 'too_long' } : { ok: true, link };
+}
+
 /**
  * A JPEG without its metadata: drops the Exif and XMP blocks (APP1, which can hold the place a
  * photo was taken), IPTC (APP13) and comments. Pixels, colour profile and JFIF header stay.

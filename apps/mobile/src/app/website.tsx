@@ -1,4 +1,4 @@
-import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, phoneDigits, phoneDisplay, slugCandidates } from '@homey/core';
+import { CURRENCIES, SITE_DESIGNS, type SiteDesign, getProperty, listRooms, mapLink, phoneDigits, phoneDisplay, slugCandidates } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, Switch, View } from 'react-native';
@@ -277,6 +277,7 @@ export default function WebsiteScreen() {
 
   const whatsapp = phoneDigits(form.whatsapp);
   const phone = dialled(form.phone);
+  const map = mapLink(form.map);
   const content = (): SiteContent => ({
     name: form.name.trim(),
     place: form.place.trim(),
@@ -287,7 +288,7 @@ export default function WebsiteScreen() {
     email: form.email.trim(),
     show_prices: prices,
     photos,
-    map: form.map.trim(),
+    map: map.ok ? map.link : '',
     // Sent on every save, so the website shows the rooms as they are in the app now.
     rooms: siteRooms(rooms, prices),
   });
@@ -306,11 +307,15 @@ export default function WebsiteScreen() {
     // Never published as something else than what was typed: a number that cannot be dialled is refused here.
     if (whatsapp === null) return void notify(t('cloud.site_err_whatsapp'));
     if (phone === null) return void notify(t('cloud.site_err_phone'));
+    // Never cut off: a link that does not fit even without its tracking part is refused, not shortened by force.
+    if (!map.ok) return void notify(t(map.reason === 'too_long' ? 'cloud.site_err_map_long' : 'cloud.site_err_map'));
     setBusy('publish');
     setDone(null);
     try {
       const saved = await saveMySite(cfg, { propertyId: ctx.propertyId, design, content: c, publish, slugCandidates: slugCandidates(c.name, c.place) });
       setSite(saved);
+      // What is stored: the map link without its tracking part.
+      setForm((f) => ({ ...f, map: c.map }));
       if (saved.published) markWebsitePublished(ctx.db);
       setDone(t(publish ? 'cloud.site_published' : 'cloud.site_offline_done'));
       // The website no longer shows these: remove the files. A failure only leaves an unused file behind.
@@ -429,7 +434,6 @@ export default function WebsiteScreen() {
             keyboardType="url"
             autoCapitalize="none"
             autoCorrect={false}
-            maxLength={400}
             placeholder="https://maps.app.goo.gl/…"
           />
           <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
