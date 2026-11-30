@@ -1,9 +1,16 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { LoginClient } from '@/components/LoginClient';
 import { LogoMark } from '@/components/Logo';
 import { type LangParams, pageContext } from '@/lib/page';
+import { pageMeta } from '@/lib/page-meta';
 import { googleSignInEnabled, publicCloudConfig } from '@/lib/public-config';
+
+export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
+  const { lang, d } = await pageContext(params);
+  return pageMeta({ lang, path: '/login', title: d.meta.login_title, description: d.meta.login_description });
+}
 
 export default async function Login({ params }: { params: LangParams }) {
   const { lang, d } = await pageContext(params);

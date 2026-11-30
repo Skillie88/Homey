@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 
 import { Logo } from '@/components/Logo';
 import { SitePicture } from '@/components/Scene';
-import { type Lang, isLang } from '@/config';
+import { type Lang, isLang, site } from '@/config';
 import { type Dict, fill, getDict } from '@/i18n';
 import { getExample } from '@/sites/example';
 import { publishedSite } from '@/sites/published';
@@ -36,6 +36,10 @@ export async function generateMetadata({ params, searchParams }: { params: Param
   return {
     title: { absolute: s.place ? `${s.name} · ${s.place}` : s.name },
     description,
+    alternates: {
+      canonical: `/${lang}/stay/${slug}`,
+      languages: { ...Object.fromEntries(site.languages.map((l) => [l, `/${l}/stay/${slug}`])), 'x-default': `/${site.defaultLanguage}/stay/${slug}` },
+    },
     // The made-up example stays out of search engines; a guesthouse's own page is meant to be found.
     robots: s.example ? { index: false, follow: false } : { index: true, follow: true },
   };

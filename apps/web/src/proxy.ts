@@ -45,6 +45,10 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const first = pathname.split('/')[1];
 
+  // The app in the browser (/app, /app/calendar, …) is a page of its own: no language prefix, no policy of ours.
+  // It only passes on the language it was opened in, so that its sign-in screen opens in that language too.
+  if (first === 'app') return rememberAppLanguage(request);
+
   // On a guesthouse's own address every page is that guesthouse's page, in the visitor's language.
   const own = guesthouse(request);
   if (own) {
@@ -52,6 +56,7 @@ export function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = `/${lang}/stay/${own}`;
     const { headers, csp } = secured(request);
+    headers.set('x-lang', lang);
     const response = NextResponse.rewrite(url, { request: { headers } });
     response.headers.set('Content-Security-Policy', csp);
     return response;
@@ -64,11 +69,27 @@ export function proxy(request: NextRequest) {
   }
 
   const { headers, csp } = secured(request);
+  // The language of the address, for pages that are not given it as a parameter (the 404 page).
+  headers.set('x-lang', first);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', csp);
   // Remember the language the visitor is reading in, so "/" brings them back to it.
   if (request.cookies.get('lang')?.value !== first) {
     response.cookies.set('lang', first, { maxAge: YEAR, sameSite: 'lax', path: '/' });
+  }
+  return response;
+}
+
+/**
+ * /app?lang=si: remember Sinhala for this browser. The app sends a visitor without a session to /login, and
+ * the language of that page comes from this cookie when the address no longer carries ?lang= (after a move
+ * to another screen of the app, say).
+ */
+function rememberAppLanguage(request: NextRequest): NextResponse {
+  const response = NextResponse.next();
+  const lang = request.nextUrl.searchParams.get('lang');
+  if (lang && LANGS.includes(lang) && request.cookies.get('lang')?.value !== lang) {
+    response.cookies.set('lang', lang, { maxAge: YEAR, sameSite: 'lax', path: '/' });
   }
   return response;
 }
@@ -99,6 +120,6 @@ function secured(request: NextRequest): { headers: Headers; csp: string } {
 }
 
 export const config = {
-  // Pages only: not the API, Next internals, static files or the app in the browser (its own little site under /app).
-  matcher: ['/((?!api/|_next/|fonts/|app(?:/|$)|demo-app|favicon.ico|robots.txt|sitemap.xml|.*\\.[a-zA-Z0-9]+$).*)'],
+  // Pages only: not the API, Next internals or static files (the files of the app in the browser under /app are among them; its pages only get the language cookie).
+  matcher: ['/((?!api/|_next/|fonts/|demo-app|favicon.ico|robots.txt|sitemap.xml|.*\\.[a-zA-Z0-9]+$).*)'],
 };

@@ -198,6 +198,84 @@ img {
   gap: 4px;
   margin-right: 8px;
 }
+/* On a phone the links sit behind this button. */
+.menubtn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.menubtn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.mobilenav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  display: grid;
+  padding: 6px 12px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 16px 32px rgba(20, 32, 30, 0.14);
+}
+.mobilenav[hidden] {
+  display: none;
+}
+.mobilenav a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.mobilenav a:hover,
+.mobilenav a:focus-visible {
+  background: var(--primary-soft);
+}
+/* Narrow phones: the header gives way instead of overflowing. */
+.topbar-in > * {
+  min-width: 0;
+}
+.topbar-in .logo {
+  max-width: 100%;
+}
+.btn.small.signin {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .topbar-in {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .logo {
+    font-size: 1.3rem;
+  }
+  .langmenu summary {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .btn.small.signin {
+    padding: 4px 12px;
+    font-size: 0.85rem;
+  }
+}
 .topnav a {
   color: var(--text);
   text-decoration: none;
@@ -212,6 +290,10 @@ img {
 @media (min-width: 760px) {
   .topnav {
     display: flex;
+  }
+  .menubtn,
+  .mobilenav {
+    display: none;
   }
 }
 
@@ -232,6 +314,18 @@ img {
   font-size: 0.9rem;
   cursor: pointer;
   user-select: none;
+}
+/* Text for screen readers only. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 .langmenu summary::-webkit-details-marker {
   display: none;
@@ -420,9 +514,13 @@ img {
   font-size: clamp(1.6rem, 6.6vw, 2.7rem);
   letter-spacing: 0;
 }
-/* The highlighted words of the headline: the colour drifts slowly from teal through green to warm amber and back. */
+/*
+ * The highlighted words of the headline: the colour drifts slowly from teal through green to warm amber and back.
+ * Every colour on the way has at least 3:1 contrast with the darkest part of the hero background
+ * (#d3f3ea; 3.4:1 even where the teal glow behind it is strongest): large text needs 3:1.
+ */
 .grad {
-  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-bright) 22%, #22c55e 44%, #f59e0b 66%, var(--primary-bright) 84%, var(--primary) 100%);
+  background: linear-gradient(90deg, var(--primary) 0%, #0e8277 22%, #15803d 44%, #b45309 66%, #0e8277 84%, var(--primary) 100%);
   background-size: 320% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -851,7 +949,8 @@ ol.timeline li > span:last-child {
   bottom: calc(12px + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 12px 8px 12px 12px;
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.97);
@@ -883,7 +982,7 @@ ol.timeline li > span:last-child {
   height: 28px;
 }
 .prompt-body {
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
   display: grid;
   line-height: 1.3;
@@ -908,6 +1007,29 @@ ol.timeline li > span:last-child {
   font-size: 1.5rem;
   line-height: 1;
   cursor: pointer;
+}
+/* On a phone the title gets the full row between the icon and the cross; the button sits under it, as wide as the card. */
+@media (max-width: 559px) {
+  .prompt {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: 'icon body close' 'action action action';
+    gap: 10px 12px;
+  }
+  .prompt-icon {
+    grid-area: icon;
+  }
+  .prompt-body {
+    grid-area: body;
+  }
+  .prompt-close {
+    grid-area: close;
+    align-self: start;
+  }
+  .prompt > .btn {
+    grid-area: action;
+    width: 100%;
+  }
 }
 @media (min-width: 560px) {
   .prompt {
@@ -1727,6 +1849,24 @@ input[type='text']:focus {
 }
 .legal li {
   margin-bottom: 6px;
+}
+/* Long addresses and words break instead of widening the page. */
+.legal p,
+.legal li,
+.legal td,
+.legal h1,
+.legal h2 {
+  overflow-wrap: anywhere;
+}
+.notfound .notfound-code {
+  margin: 0;
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--primary);
+}
+.notfound .actions {
+  justify-content: center;
 }
 table.simple {
   width: 100%;

@@ -1,6 +1,10 @@
+import type { Metadata } from 'next';
+
 import { ConsentClient } from '@/components/ConsentClient';
 import { LogoMark } from '@/components/Logo';
+import { fill } from '@/i18n';
 import { type LangParams, pageContext } from '@/lib/page';
+import { pageMeta } from '@/lib/page-meta';
 import { publicCloudConfig } from '@/lib/public-config';
 
 /**
@@ -23,4 +27,7 @@ export default async function Consent({ params, searchParams }: { params: LangPa
   );
 }
 
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: { params: LangParams }): Promise<Metadata> {
+  const { lang, d } = await pageContext(params);
+  return pageMeta({ lang, path: '/oauth/consent', title: `${d.consent.title} – Homesty`, description: fill(d.consent.back, { site: 'Homesty' }), index: false });
+}

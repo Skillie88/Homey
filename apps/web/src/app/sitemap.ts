@@ -4,6 +4,7 @@ import { SITE_URL, site } from '@/config';
 import { SEO_UPDATED, allSeoPages, seoAlternates } from '@/seo';
 import { publishedSlugs } from '@/sites/published';
 
+// Only pages that may be indexed. The signed-in pages (account, dashboard) and the consent screen are noindex and disallowed in robots.txt, so they are not listed.
 const PAGES = ['', '/login', '/legal/terms', '/legal/privacy', '/legal/delete-account', '/legal/dpa'];
 
 // Guesthouses publish and take their websites offline at any time: read the list on each request.

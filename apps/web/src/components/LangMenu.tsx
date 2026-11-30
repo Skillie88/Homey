@@ -27,12 +27,14 @@ export function LangMenu({ lang, rest, label }: { lang: Lang; rest: string; labe
 
   return (
     <details className="langmenu" ref={ref}>
-      <summary aria-label={`${label}: ${LANG_LABEL[lang]}`} data-testid="lang-menu">
+      <summary data-testid="lang-menu">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <circle cx="12" cy="12" r="9" />
           <path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3Z" />
         </svg>
-        <span>{SHORT[lang]}</span>
+        {/* The name comes from the content of the summary (an aria-label on it is not passed on by every browser): "Language: English". */}
+        <span className="sr-only">{`${label}: ${LANG_LABEL[lang]}`}</span>
+        <span aria-hidden="true">{SHORT[lang]}</span>
       </summary>
       <div className="langmenu-list">
         {site.languages.map((l) => (

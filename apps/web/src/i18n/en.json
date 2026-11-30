@@ -1,7 +1,12 @@
 {
   "meta": {
     "title": "Homesty – simple bookkeeping for guesthouses and homestays in Sri Lanka",
-    "description": "An Android app that shows what you earned, what you actually received and what is left after costs. Works without internet. English, Sinhala and Tamil."
+    "description": "An Android app that shows what you earned, what you actually received and what is left after costs. Works without internet. English, Sinhala and Tamil.",
+    "login_title": "Sign in – Homesty",
+    "login_description": "Sign in to Homesty with an e-mail link or with Google, to use Cloud and open your guesthouse in the browser.",
+    "account_title": "My account – Homesty",
+    "account_description": "Manage Cloud, your subscription and your data.",
+    "not_found_title": "Page not found – Homesty"
   },
   "nav": {
     "how": "How it works",
@@ -15,6 +20,7 @@
     "open_app": "My Homesty",
     "language": "Language",
     "main": "Main menu",
+    "menu": "Menu",
     "demo": "Demo"
   },
   "home": {
@@ -61,7 +67,7 @@
       },
       {
         "q": "Which phones? And on a computer?",
-        "a": "Android 8 or newer. With Cloud you also use your guesthouse on a computer, in your browser."
+        "a": "Android 8 or newer. With Cloud, also on a computer in your browser."
       },
       {
         "q": "What does it cost?",
@@ -73,7 +79,7 @@
       },
       {
         "q": "What if I stop paying for Cloud?",
-        "a": "Nothing is locked. The app stays free and keeps working on your phone, and your records stay yours. What ran on our servers stops: the backup, syncing and your website, until you start Cloud again."
+        "a": "Nothing is locked. The app stays free and keeps working on your phone, and your records stay yours. What ran on our servers stops: the backup, syncing and your website, until you start Cloud again. If Cloud stays stopped for 12 months, we delete the online copy, after telling you by e-mail."
       }
     ],
     "end_title": "Start today",
@@ -139,8 +145,18 @@
     "privacy": "Privacy",
     "terms": "Terms",
     "dpa": "Data processing agreement",
+    "title_privacy": "Privacy policy",
+    "title_terms": "Terms of use",
+    "title_dpa": "Data processing agreement",
+    "title_delete": "Delete your Homesty account and data",
+    "desc_privacy": "What Homesty keeps about you and your guests, why, for how long, and how you can export or delete it.",
+    "desc_terms": "The terms for using the Homesty app, the website and the optional Cloud service.",
+    "desc_dpa": "The agreement under which Homesty processes the data of a guesthouse for the Cloud service, with the list of sub-processors.",
+    "desc_delete": "How to delete your Homesty account and the Cloud data of your guesthouse, and what is kept and for how long.",
+    "last_updated": "Last updated: {{date}}",
+    "version_of": "Version of {{date}}",
     "english_only": "The full text of this document is available in English only for now. A reviewed translation will follow. The short summary on this page is provided in your language.",
-    "template_notice": "TEMPLATE. This text has not yet been reviewed by a lawyer qualified in Sri Lanka. It must be reviewed and completed before it is relied on.",
+    "template_notice": "NOT YET REVIEWED BY A LAWYER. This text has not yet been reviewed by a lawyer qualified in Sri Lanka. It may be changed after that review; changes are announced as described in the terms of use.",
     "summary_title": "In short",
     "privacy_points": [
       "Without Cloud: your records are stored only on your phone. We do not receive them.",
@@ -148,6 +164,27 @@
       "Passport details are optional, need the guest's agreement, are stored encrypted and are deleted automatically after the period you set.",
       "We do not sell data and we do not use guest data for advertising.",
       "You can export or delete your Cloud data at any time from your account page."
+    ],
+    "terms_points": [
+      "The app is free and needs no account. Without Cloud your records are only on your own phone, and keeping backups is your responsibility.",
+      "Cloud is optional: a service fee for what runs on our servers. You can stop it at any time. Amounts already paid are not refunded, unless the law gives you a right to a refund or we stop the service.",
+      "If Cloud stops, nothing is locked: the app keeps working on your phone and you can read and export everything.",
+      "You are responsible for what you record and for following the laws that apply to your business (tax, guest registration, personal data). Homesty does not give tax or legal advice.",
+      "Dutch law applies. Disputes that cannot be solved together go to the competent court in the Netherlands. The consumer protection rules of the country where you live still apply."
+    ],
+    "delete_points": [
+      "If you use Homesty without an account, we hold nothing about you: all records are on your own phone. Removing the app removes them.",
+      "The owner of a guesthouse can delete its Cloud records: on the account page of the website, or on the Cloud screen of the app.",
+      "To delete your account, write from the e-mail address of the account to the support address at the bottom of this page. We delete it within 30 days. If Cloud is active, stop it first or tell us in the same e-mail.",
+      "Deleted: your sign-in, and the Cloud records and websites of the guesthouses you own. Records on your own devices stay there until you remove the app.",
+      "Kept: our own daily backup files are deleted at once; copies inside our hosting provider's own backups disappear within 30 days. Invoices and payment records of the Cloud fee are kept as long as tax law requires (seven years in the Netherlands); server logs up to 30 days."
+    ],
+    "dpa_points": [
+      "We store and process the data of the guesthouse only to provide Cloud, on your instructions. You stay the controller of that data.",
+      "We do not sell the data, do not use it for our own purposes and do not use it to train language models.",
+      "Our sub-processors are listed on this page. The data is stored in Mumbai, India, outside Sri Lanka. We give at least 30 days' notice by e-mail before adding or replacing one.",
+      "We tell you about a personal data breach within 48 hours of becoming aware of it.",
+      "You can export all your data at any time and delete it from the account page. After Cloud ends we keep it for 12 months, tell you by e-mail beforehand, and then delete it (unless the law requires longer storage)."
     ]
   },
   "account": {
@@ -180,12 +217,13 @@
     "export_text": "Download everything we store for this guesthouse as one file.",
     "export_button": "Download my data",
     "delete_title": "Delete my Cloud data",
-    "delete_text": "This permanently deletes everything we store in the Cloud for this guesthouse, including backups. The data on your phone is not touched. This cannot be undone.",
+    "delete_text": "This permanently deletes everything we store in the Cloud for this guesthouse. Our own daily backup files of it are deleted at once; copies inside our hosting provider's own backups disappear within 30 days. The data on your phone is not touched. This cannot be undone.",
     "delete_confirm_label": "Type the name of the guesthouse to confirm: {{name}}",
     "delete_button": "Delete my Cloud data for ever",
     "delete_done": "Your Cloud data has been deleted.",
     "delete_cancel_first": "Stop Cloud first (Manage payment), then delete.",
     "error": "That did not work. Please try again.",
+    "email_required": "Enter your e-mail address.",
     "loading": "Loading…",
     "no_account": "New here? The app is free and needs no account.",
     "google": "Continue with Google",
@@ -198,6 +236,11 @@
     "legal": "Legal",
     "checksums": "Checksums (SHA-256)",
     "trademarks": "Booking.com, Airbnb and Agoda are trademarks of their owners. Homesty is not affiliated with them."
+  },
+  "notfound": {
+    "title": "Page not found",
+    "text": "This page does not exist or has moved.",
+    "home": "Go to the home page"
   },
   "consent": {
     "title": "Allow access?",

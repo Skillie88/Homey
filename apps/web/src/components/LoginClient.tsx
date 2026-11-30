@@ -32,9 +32,12 @@ export function LoginClient({ lang, t, cloud, google }: Props) {
   if (loading || session) return <p className="muted">{t.loading}</p>;
 
   const sendLink = async () => {
-    if (!client || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMessage({ tone: 'danger', text: t.error });
+    const address = email.trim();
+    // Nothing typed, or not an address: say what is needed, not that something failed.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return setMessage({ tone: 'danger', text: t.email_required });
+    if (!client) return setMessage({ tone: 'danger', text: t.error });
     setBusy(true);
-    const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}${destination()}` } });
+    const { error } = await client.auth.signInWithOtp({ email: address, options: { emailRedirectTo: `${window.location.origin}${destination()}` } });
     setBusy(false);
     setMessage(error ? { tone: 'danger', text: t.error } : { tone: 'ok', text: t.link_sent });
   };
@@ -66,15 +69,39 @@ export function LoginClient({ lang, t, cloud, google }: Props) {
           <p className="or">{t.or}</p>
         </>
       ) : null}
-      <p>{t.sign_in_text}</p>
-      {message ? <div className={`notice ${message.tone}`}>{message.text}</div> : null}
-      <label className="field">
-        {t.email}
-        <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="email" />
-      </label>
-      <button type="button" className="btn" disabled={busy} onClick={() => void sendLink()} data-testid="send-link">
-        {t.send_link}
-      </button>
+      <form
+        className="stack"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendLink();
+        }}
+      >
+        <p>{t.sign_in_text}</p>
+        {message ? (
+          <div className={`notice ${message.tone}`} role={message.tone === 'danger' ? 'alert' : 'status'} id="login-message">
+            {message.text}
+          </div>
+        ) : null}
+        <label className="field">
+          {t.email}
+          <input
+            type="email"
+            name="email"
+            required
+            autoComplete="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={message?.tone === 'danger' ? true : undefined}
+            aria-describedby={message ? 'login-message' : undefined}
+            data-testid="email"
+          />
+        </label>
+        <button type="submit" className="btn" disabled={busy} data-testid="send-link">
+          {t.send_link}
+        </button>
+      </form>
     </div>
   );
 }

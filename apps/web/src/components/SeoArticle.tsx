@@ -48,7 +48,7 @@ export function SeoArticle({ market, lang, page, d, available }: { market: Marke
       '@id': `${SITE_URL}/#app`,
       name: site.name,
       description: home.description,
-      operatingSystem: 'Android 8+, Web',
+      operatingSystem: 'Android 8+',
       applicationCategory: 'BusinessApplication',
       applicationSubCategory: 'Accounting',
       url: `${SITE_URL}${seoPath(lang, market, 'home')}`,
@@ -56,8 +56,15 @@ export function SeoArticle({ market, lang, page, d, available }: { market: Marke
       inLanguage: market.languages.map((l) => hreflang(market, l)),
       areaServed: { '@type': 'Country', name: facts.country, identifier: market.code },
       offers: [
-        { '@type': 'Offer', name: 'The app', price: '0', priceCurrency: market.currency, description: 'Free, with all bookkeeping features' },
-        { '@type': 'Offer', name: 'Cloud', price: String(market.prices.cloudMonthly), priceCurrency: market.currency, description: `Optional service fee for what runs on our servers: ${amount(market, market.prices.cloudMonthly)} / month, ${amount(market, market.prices.cloudYearly)} / year` },
+        // Names and descriptions in the language of the page, from the same texts as the price block of the home page.
+        { '@type': 'Offer', name: d.pricing.app_name, price: '0', priceCurrency: market.currency, description: d.pricing.app_line },
+        {
+          '@type': 'Offer',
+          name: `${d.pricing.cloud_name} (${d.pricing.optional})`,
+          price: String(market.prices.cloudMonthly),
+          priceCurrency: market.currency,
+          description: `${d.pricing.cloud_line} ${amount(market, market.prices.cloudMonthly)} ${d.pricing.fee_month}, ${d.pricing.fee_year.replace('{{amount}}', amount(market, market.prices.cloudYearly))}`,
+        },
       ],
       publisher: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: site.name, url: SITE_URL },
     },

@@ -19,7 +19,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     applicationName: site.name,
     title: d.meta.title,
     description: d.meta.description,
-    alternates: { languages: Object.fromEntries(site.languages.map((l) => [l, `/${l}`])) },
     robots: { index: true, follow: true },
     ...shareMeta(d.meta.title, d.meta.description),
   };
