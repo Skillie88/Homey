@@ -1,4 +1,5 @@
 import {
+  channelName,
   BASE_CURRENCY,
   type GuestRow,
   addDays,
@@ -26,7 +27,7 @@ import {
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
-import { useAction, useCtx, useQuery, useT } from '@/lib/app';
+import { useAction, useCtx, useQuery, useApp } from '@/lib/app';
 import { resolveImportDraft } from '@/lib/cloud';
 import { cloudConfig } from '@/lib/cloudSession';
 import { Banner, Btn, Card, Chips, DateField, Field, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
@@ -41,7 +42,7 @@ const ADULTS = { decimals: 0, min: 'positive', required: true } as const;
 const CURRENCIES = ['LKR', 'USD', 'EUR'].map((c) => ({ value: c, label: c }));
 
 export default function NewBooking() {
-  const t = useT();
+  const { t, lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
   const check = useNumberCheck();
@@ -244,7 +245,7 @@ export default function NewBooking() {
       </Section>
 
       <Section title={t('booking.channel')}>
-        <Chips testID="channel" value={channelId} options={channels.map((c) => ({ value: c.id, label: c.name }))} onChange={setChannelId} />
+        <Chips testID="channel" value={channelId} options={channels.map((c) => ({ value: c.id, label: channelName(c.name, lang) }))} onChange={setChannelId} />
         {isOta ? (
           <>
             <Row>

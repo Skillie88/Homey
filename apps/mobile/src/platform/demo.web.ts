@@ -92,7 +92,7 @@ export function demoHome(lang: Lang): void {
 /** Throw the demo's data away and open again: with the example guesthouse, or empty (the set-up screens). */
 export function demoRestart(withExample: boolean, lang: Lang): void {
   // The number makes each request unique: the browser forgets its data once per request, not on every reload.
-  globalThis.location?.assign(`${BASE || '/'}?demo=1&reset=${Date.now()}${withExample ? `&example=1&lang=${lang}` : ''}`);
+  globalThis.location?.assign(`${BASE || '/'}?demo=1&reset=${Date.now()}&lang=${lang}${withExample ? '&example=1' : ''}`);
 }
 
 /** From the demo to the visitor's own guesthouse: the app with their account (the website's sign-in first, when needed). */

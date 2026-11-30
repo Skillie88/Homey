@@ -17,7 +17,7 @@ export async function shareText(text: string, filename: string, mimeType = 'text
 }
 
 /** Render HTML to a PDF and share it. */
-export async function shareHtmlAsPdf(html: string, filename: string): Promise<void> {
+export async function shareHtmlAsPdf(html: string, filename: string, _printLabel?: string): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html });
   const target = new File(Paths.cache, filename);
   if (target.exists) target.delete();

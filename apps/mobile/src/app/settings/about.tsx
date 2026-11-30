@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { ActivityIndicator, Linking } from 'react-native';
+import { ActivityIndicator, Linking, Platform } from 'react-native';
 
 import { useApp, useT } from '@/lib/app';
 import { checkNow, installUpdate, restartNow, useUpdates } from '@/lib/updates';
@@ -57,10 +57,10 @@ export default function AboutScreen() {
       </Card>
 
       <Card>
-        <Txt bold>{t('setup.notice_title')}</Txt>
+        <Txt bold>{t(Platform.OS === 'web' ? 'setup.notice_title_web' : 'setup.notice_title')}</Txt>
         {[1, 2, 3, 4].map((n) => (
           <Txt key={n} variant="small" color={colors.text}>
-            • {t(`setup.notice_${n}`)}
+            • {t(`setup.notice_${n}${Platform.OS === 'web' && (n === 2 || n === 3) ? '_web' : ''}`)}
           </Txt>
         ))}
       </Card>

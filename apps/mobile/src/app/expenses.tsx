@@ -12,6 +12,7 @@ import { useNumberCheck } from '@/ui/useNumbers';
 /** What is confirmed or paid of a cost is more than zero. */
 const PAY = (currency: string) => ({ ...moneyRule(currency, 'positive'), required: true });
 import { colors, space } from '@/ui/theme';
+import { NoAccess } from '@/ui/NoAccess';
 
 type Tab = 'drafts' | 'unpaid' | 'all';
 type Paid = PayMethod | 'later';
@@ -37,7 +38,7 @@ export default function ExpensesScreen() {
   const [method, setMethod] = useState<Paid>('cash');
   const [tax, setTax] = useState('');
 
-  if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
+  if (!allowed) return <NoAccess title={t('money.list_title')} text={t('money.not_allowed')} />;
 
   const current: Tab = tab ?? (drafts.length > 0 ? 'drafts' : unpaid.length > 0 ? 'unpaid' : 'all');
   const rows = current === 'drafts' ? drafts : current === 'unpaid' ? unpaid : all;
@@ -99,7 +100,7 @@ export default function ExpensesScreen() {
   };
 
   const doVoid = async (e: ExpenseView) => {
-    const reason = await promptText(t('money.void_ask'), { placeholder: t('common.reason'), danger: true, confirmLabel: t('money.void_cost') });
+    const reason = await promptText(t('money.void_ask'), { placeholder: t('common.reason'), danger: true, required: true, confirmLabel: t('money.void_cost') });
     if (!reason) return;
     run(() => voidExpense(ctx, e.id, reason));
     setOpenId(null);

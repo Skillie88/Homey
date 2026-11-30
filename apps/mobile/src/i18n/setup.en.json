@@ -1,8 +1,11 @@
 {
   "notice_title": "Your data stays on this phone",
+  "notice_title_web": "Your data stays on this device",
   "notice_1": "All bookings and money records are stored only on this device.",
   "notice_2": "We have no copy. If the phone is lost, broken or reset, we cannot bring your data back.",
+  "notice_2_web": "We have no copy. If this device is lost, broken or reset, we cannot bring your data back.",
   "notice_3": "You are responsible for this phone, for making backups, and for the guest details you keep.",
+  "notice_3_web": "You are responsible for this device, for making backups, and for the guest details you keep.",
   "notice_4": "The app reminds you every 7 days to save a backup file. Keep it somewhere safe, for example WhatsApp or Google Drive.",
   "notice_ack": "I understand. I am responsible for my data and backups.",
   "notice_continue": "Continue",

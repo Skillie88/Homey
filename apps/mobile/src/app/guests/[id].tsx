@@ -1,9 +1,9 @@
-import { LANGS, LANG_LABEL, type Lang, addDays, getGuest, getProperty, listBookings, purgeSensitive, setPassport, updateGuest } from '@homey/core';
+import { LANGS, LANG_LABEL, type Lang, addDays, getGuest, getProperty, listBookings, purgeSensitive, setPassport, updateGuest, channelName } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
+import { useAction, useCan, useCtx, useQuery, useApp } from '@/lib/app';
 import { decryptSensitive, encryptSensitive } from '@/platform/sensitive';
 import { Btn, Card, Chips, Divider, Field, ListItem, Screen, Section, Txt } from '@/ui';
 import { notify } from '@/ui/dialogs';
@@ -11,7 +11,7 @@ import { colors, space } from '@/ui/theme';
 
 export default function GuestScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const t = useT();
+  const { t, lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
   const canEdit = useCan('bookings');
@@ -59,7 +59,7 @@ export default function GuestScreen() {
           {stays.map((b, i) => (
             <View key={b.id}>
               {i > 0 ? <Divider /> : null}
-              <ListItem title={`${b.check_in} → ${b.check_out}`} subtitle={`${b.room_name} · ${b.channel_name}`} right={t(`common.status_${b.status}`)} onPress={() => router.push(`/booking/${b.id}`)} />
+              <ListItem title={`${b.check_in} → ${b.check_out}`} subtitle={`${b.room_name} · ${channelName(b.channel_name, lang)}`} right={t(`common.status_${b.status}`)} onPress={() => router.push(`/booking/${b.id}`)} />
             </View>
           ))}
         </Card>

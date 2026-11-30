@@ -1,10 +1,11 @@
-import { type BookingView, addDays, findOverlaps, listBookings, listIcalBlocks, listRooms } from '@homey/core';
+import { type BookingView, addDays, findOverlaps, listBookings, listIcalBlocks, listRooms, channelName } from '@homey/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { useCtx, useQuery, useT } from '@/lib/app';
+import { useCtx, useQuery, useApp } from '@/lib/app';
 import { Btn, Empty, Row, Txt } from '@/ui';
+import { notify } from '@/ui/dialogs';
 import { colors, space } from '@/ui/theme';
 
 const DAYS = 14;
@@ -15,7 +16,7 @@ const NAME_W = 92;
 const STATUS_COLOR: Record<string, string> = { confirmed: '#BFE3DE', checked_in: colors.primary, checked_out: '#C9CFCC' };
 
 export default function CalendarScreen() {
-  const t = useT();
+  const { t, lang } = useApp();
   const ctx = useCtx();
   const [start, setStart] = useState(() => addDays(ctx.today(), -1));
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(start, i)), [start]);
@@ -73,6 +74,8 @@ export default function CalendarScreen() {
                     const here = (byRoom.get(r.id) ?? []).filter((b) => b.check_in <= d && b.check_out > d);
                     const b = here[0];
                     const clash = here.length > 1 || (b && clashes.has(b.id));
+                    // Everyone whose stay overlaps this one (a double booking): shown as "+1" and named when tapped.
+                    const others = b && clash ? (byRoom.get(r.id) ?? []).filter((o) => o.id !== b.id && o.check_in < b.check_out && o.check_out > b.check_in) : [];
                     const first = b && (b.check_in === d || d === days[0]);
                     const block = b ? undefined : blocks.find((k) => k.room_id === r.id && k.start_date <= d && k.end_date > d);
                     return (
@@ -81,7 +84,9 @@ export default function CalendarScreen() {
                         testID={`cell-${r.name}-${d}`}
                         onPress={() =>
                           b
-                            ? router.push(`/booking/${b.id}`)
+                            ? void (others.length > 0
+                                ? notify([b, ...others].map((x) => x.guest_name).join(' · '), t('booking.double_booked')).then(() => router.push(`/booking/${b.id}`))
+                                : router.push(`/booking/${b.id}`))
                             : block
                               ? router.push(`/booking/new?room=${r.id}&date=${block.start_date}&until=${block.end_date}&channel=${block.channel_id}`)
                               : router.push(`/booking/new?room=${r.id}&date=${d}`)
@@ -98,11 +103,11 @@ export default function CalendarScreen() {
                         }}>
                         {first ? (
                           <Txt variant="small" bold numberOfLines={2} color={clash || b.status === 'checked_in' ? colors.white : colors.text} style={{ fontSize: 11, lineHeight: 14 }}>
-                            {b.guest_name}
+                            {others.length > 0 ? `${b.guest_name} +${others.length}` : b.guest_name}
                           </Txt>
                         ) : block && (block.start_date === d || d === days[0]) ? (
                           <Txt variant="small" bold numberOfLines={2} color={colors.warn} style={{ fontSize: 11, lineHeight: 14 }}>
-                            ? {block.channel_name}
+                            ? {channelName(block.channel_name, lang)}
                           </Txt>
                         ) : null}
                       </Pressable>

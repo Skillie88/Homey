@@ -1,4 +1,4 @@
-import { type MonthSummary, accountName, dashboard, defaultExtraName, monthOf, taxSetup } from '@homey/core';
+import { type MonthSummary, accountName, dashboard, defaultExtraName, monthOf, taxSetup, channelName } from '@homey/core';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -8,6 +8,7 @@ import { Bar, Btn, Card, Divider, Empty, Info, Line, money, Row, Screen, Section
 import { MonthPicker } from '@/ui/MonthPicker';
 import { TaxBlock } from '@/ui/TaxBlock';
 import { colors, icon, space } from '@/ui/theme';
+import { NoAccess } from '@/ui/NoAccess';
 
 const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 1)}%`;
 /** Averages are shown in whole rupees; cents on an average are noise. */
@@ -24,11 +25,7 @@ export default function MonthScreen() {
   const inputTax = useQuery((ctx) => taxSetup(ctx).inputTax);
 
   if (!allowed) {
-    return (
-      <Screen>
-        <Empty text={t('dash.owner_only')} />
-      </Screen>
-    );
+    return <NoAccess title={t('dash.details_title')} text={t('dash.owner_only')} />;
   }
 
   const running = month === thisMonth;
@@ -94,7 +91,7 @@ export default function MonthScreen() {
         <Card testID="dash-outstanding">
           <Line label={t('dash.from_guests')} value={money(d.outstandingGuests)} tone={d.outstandingGuests > 0 ? 'danger' : undefined} />
           {d.outstandingPlatforms.map((p) => (
-            <Line key={p.channelId} label={t('dash.from_platform', { name: p.name })} value={money(p.amount)} />
+            <Line key={p.channelId} label={t('dash.from_platform', { name: channelName(p.name, lang) })} value={money(p.amount)} />
           ))}
           <Divider />
           <Line bold label={t('dash.still_to_come')} value={money(outstandingTotal)} />
@@ -187,7 +184,7 @@ export default function MonthScreen() {
           {d.channels.map((c, i) => (
             <View key={c.channelId} style={{ gap: 4 }}>
               {i > 0 ? <Divider /> : null}
-              <Line bold label={`${c.name} · ${t('common.nights_count', { n: c.nights })}`} value={money(c.net)} />
+              <Line bold label={`${channelName(c.name, lang)} · ${t('common.nights_count', { n: c.nights })}`} value={money(c.net)} />
               <Bar value={c.net} max={channelMax} />
               <Txt variant="small">{c.commission !== 0 ? t('dash.channel_detail', { revenue: money(c.revenue), commission: money(c.commission) }) : t('dash.channel_no_commission')}</Txt>
             </View>

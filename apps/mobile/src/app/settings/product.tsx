@@ -26,6 +26,7 @@ import { useNumberCheck } from '@/ui/useNumbers';
 /** New stock is counted in pieces: a whole number. */
 const PIECES = NUMBER_RULES.whole;
 import { ICONS, colors, icon, space } from '@/ui/theme';
+import { NoAccess } from '@/ui/NoAccess';
 
 const amountText = (minor: number) => (minor ? String(minor / 100) : '');
 const NEW = 'new';
@@ -86,7 +87,8 @@ export default function ProductScreen() {
         }
       : {
           name: '',
-          icon: isGroup ? 'soft_drink' : 'star',
+          // A new product in a group starts with the group's icon.
+          icon: isGroup ? 'soft_drink' : (all.find((g) => g.id === params.parent && g.is_group === 1)?.icon ?? 'star'),
           price: '',
           estCost: '',
           revenueAccountId: fallbackAccount,
@@ -101,7 +103,7 @@ export default function ProductScreen() {
   );
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
-  if (!owner) return <Screen><Empty text={t('settings.owner_only')} /></Screen>;
+  if (!owner) return <NoAccess title={t('settings.extras_title')} text={t('settings.owner_only')} />;
   if (params.id && !item) return <Screen><Empty text={t('common.none')} /></Screen>;
 
   const keepStock = draft.kind === 'simple' && (draft.keepStock ?? keepsStockByDefault({ kind: draft.kind, icon: draft.icon, name: draft.name }));

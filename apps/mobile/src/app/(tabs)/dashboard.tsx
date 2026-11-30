@@ -145,6 +145,9 @@ export default function DashboardScreen() {
                 ) : null}
               </View>
             ))}
+            <Txt variant="small" testID="dash-profit-estimated">
+              {t('dash.row_estimated')}
+            </Txt>
             {report.rows.length > TOP ? <Btn testID="dash-show-all" small kind="ghost" label={all ? t('dash.show_less') : t('dash.show_all', { n: report.rows.length })} onPress={() => setAll(!all)} /> : null}
           </Card>
         )}

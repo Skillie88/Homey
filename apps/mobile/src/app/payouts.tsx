@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, commissionOwed, listChannels, payCommission, platformOpenItems, recordPayout } from '@homey/core';
+import { BASE_CURRENCY, channelName, commissionOwed, listChannels, payCommission, platformOpenItems, recordPayout } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -11,9 +11,10 @@ import { useNumberCheck } from '@/ui/useNumbers';
 
 const PAID = (currency?: string) => ({ ...moneyRule(currency, 'positive'), required: true });
 import { colors, space } from '@/ui/theme';
+import { NoAccess } from '@/ui/NoAccess';
 
 export default function PayoutsScreen() {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const ctx = useCtx();
   const run = useAction();
   const check = useNumberCheck();
@@ -31,7 +32,7 @@ export default function PayoutsScreen() {
   const [invoice, setInvoice] = useState<Record<string, string>>({});
   const [paid, setPaid] = useState<Record<string, string>>({});
 
-  if (!isOwner) return <Screen><Empty text={t('money.owner_only')} /></Screen>;
+  if (!isOwner) return <NoAccess title={t('money.payouts_title')} text={t('money.owner_only')} />;
   if (channels.length === 0) return <Screen><Empty text={t('money.no_platforms')} /></Screen>;
 
   const keyOf = (i: { bookingId: string; currency: string }) => `${i.bookingId}|${i.currency}`;
@@ -86,7 +87,7 @@ export default function PayoutsScreen() {
           setChannelId(v);
           setExcluded(new Set());
         }}
-        options={channels.map((c) => ({ value: c.id, label: c.name }))}
+        options={channels.map((c) => ({ value: c.id, label: channelName(c.name, lang) }))}
       />
 
       <Section title={t('money.open_bookings')}>

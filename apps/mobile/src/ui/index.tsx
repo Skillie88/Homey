@@ -271,10 +271,13 @@ export function ListItem({
   left,
   onPress,
   tone,
+  subtitleTone,
   testID,
 }: {
   title: string;
   subtitle?: string | null;
+  /** 'warn' shows the subtitle in the warning colour. */
+  subtitleTone?: 'warn';
   right?: string | null;
   rightSub?: string | null;
   left?: string;
@@ -290,7 +293,11 @@ export function ListItem({
         <Txt bold style={tone === 'muted' ? { textDecorationLine: 'line-through', color: colors.muted } : undefined}>
           {title}
         </Txt>
-        {subtitle ? <Txt variant="small">{subtitle}</Txt> : null}
+        {subtitle ? (
+          <Txt variant="small" color={subtitleTone === 'warn' ? colors.warn : undefined} bold={subtitleTone === 'warn' ? true : undefined}>
+            {subtitle}
+          </Txt>
+        ) : null}
       </View>
       {right || rightSub ? (
         <View style={{ alignItems: 'flex-end', marginLeft: space.sm, maxWidth: '50%' }}>

@@ -1,9 +1,9 @@
-import { type PaymentModel, addChannel, listChannels, updateChannel } from '@homey/core';
+import { type PaymentModel, addChannel, listChannels, updateChannel, channelName } from '@homey/core';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
+import { useAction, useCan, useCtx, useQuery, useApp } from '@/lib/app';
 import { Btn, Card, Chips, Divider, Empty, Field, Info, ListItem, Row, Screen, Txt } from '@/ui';
 import { confirm, notify } from '@/ui/dialogs';
 import { NUMBER_RULES, valueOf } from '@/ui/numbers';
@@ -26,7 +26,7 @@ interface Draft {
 const percent = (bps: number) => String(bps / 100);
 
 export default function ChannelsSettings() {
-  const t = useT();
+  const { t, lang } = useApp();
   const owner = useCan('settings');
   const act = useAction();
   const check = useNumberCheck();
@@ -70,7 +70,7 @@ export default function ChannelsSettings() {
                 {i > 0 ? <Divider /> : null}
                 <ListItem
                   testID={`channel-${c.key}-${c.name}`}
-                  title={c.name}
+                  title={channelName(c.name, lang)}
                   subtitle={c.kind === 'ota' ? t(`common.model_${c.default_payment_model}`) : t('settings.channel_direct')}
                   right={c.default_commission_bps > 0 ? `${percent(c.default_commission_bps)}%` : null}
                   rightSub={c.default_commission_bps > 0 ? t('settings.channel_commission_short') : null}

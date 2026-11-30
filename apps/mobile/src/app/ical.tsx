@@ -1,5 +1,6 @@
 import {
   type IcalBlockView,
+  channelName,
   type LicenceCheck,
   bookingFromBlock,
   diffDays,
@@ -15,7 +16,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
-import { errorMessage, useAction, useCan, useCtx, useQuery, useT } from '@/lib/app';
+import { errorMessage, useAction, useCan, useCtx, useQuery, useApp } from '@/lib/app';
 import { pollIcalFeed, pollIcalFeeds } from '@/lib/cloud';
 import { cloudConfigured, getSession, licenceState, roomCalendarLink, siteUrl } from '@/lib/cloudSession';
 import { shareLink } from '@/platform/files';
@@ -44,7 +45,7 @@ type Stay = IcalBlockView & { free: boolean };
  *  2. the room's own link onto their site, so they close the nights already taken here (needs Cloud).
  */
 export default function IcalScreen() {
-  const t = useT();
+  const { t, lang } = useApp();
   const ctx = useCtx();
   const act = useAction();
   const allowed = useCan('settings');
@@ -201,7 +202,7 @@ export default function IcalScreen() {
       ) : null}
 
       {rooms.length > 1 ? <Chips testID="ical-room" label={t('booking.ical_room')} value={room.id} options={rooms.map((r) => ({ value: r.id, label: r.name }))} onChange={setRoomId} /> : null}
-      <Chips testID="ical-channel" label={t('booking.ical_platform')} value={channel.id} options={channels.map((c) => ({ value: c.id, label: c.name }))} onChange={setChannelId} />
+      <Chips testID="ical-channel" label={t('booking.ical_platform')} value={channel.id} options={channels.map((c) => ({ value: c.id, label: channelName(c.name, lang) }))} onChange={setChannelId} />
 
       <Section title={t('booking.ical_in_title')}>
         <Card testID="ical-in">

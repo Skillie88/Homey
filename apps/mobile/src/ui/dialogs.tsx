@@ -21,6 +21,8 @@ interface Dialog {
   /** A number by this rule: OK is refused with the reason under the input until it can be taken. */
   number?: FieldRule;
   secure?: boolean;
+  /** A reason that must not stay empty: OK says "Type a reason." and the dialog stays open. */
+  required?: boolean;
   resolve(value: string | boolean | null): void;
 }
 
@@ -39,7 +41,7 @@ export function confirm(message: string, opts: { title?: string; confirmLabel?: 
 /** Ask for a line of text (a reason, a passphrase). Resolves null when cancelled or left empty. */
 export function promptText(
   title: string,
-  opts: { message?: string; placeholder?: string; initial?: string; confirmLabel?: string; danger?: boolean; number?: FieldRule; secure?: boolean } = {},
+  opts: { message?: string; placeholder?: string; initial?: string; confirmLabel?: string; danger?: boolean; number?: FieldRule; secure?: boolean; required?: boolean } = {},
 ): Promise<string | null> {
   return new Promise((resolve) => open({ kind: 'prompt', title, ...opts, resolve: (v) => resolve(typeof v === 'string' && v.trim() ? v.trim() : null) }));
 }
@@ -84,6 +86,7 @@ export function DialogHost() {
               onChangeText={(v) => {
                 setText(v);
                 if (error && current.number) setError(numberError(t, v, current.number));
+                else if (error && current.required && v.trim()) setError(null);
               }}
               placeholder={current.placeholder}
               placeholderTextColor={colors.muted}
@@ -104,7 +107,8 @@ export function DialogHost() {
               kind={current.danger ? 'danger' : 'primary'}
               label={current.confirmLabel ?? t('common.ok')}
               onPress={() => {
-                const problem = current.kind === 'prompt' && current.number ? numberError(t, text, current.number) : null;
+                const problem =
+                  current.kind === 'prompt' && current.required && !text.trim() ? t('common.type_reason') : current.kind === 'prompt' && current.number ? numberError(t, text, current.number) : null;
                 if (problem) setError(problem);
                 else close(current.kind === 'prompt' ? text : true);
               }}

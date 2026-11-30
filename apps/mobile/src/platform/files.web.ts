@@ -15,10 +15,17 @@ export async function shareText(text: string, filename: string, mimeType = 'text
   download(new Blob([text], { type: mimeType }), filename);
 }
 
-export async function shareHtmlAsPdf(html: string, _filename: string): Promise<void> {
+/**
+ * The browser cannot make a PDF file by itself: the page opens in a new tab, with a button (the
+ * label comes from the caller, in the app's language) that prints it or saves it as a PDF.
+ */
+export async function shareHtmlAsPdf(html: string, _filename: string, printLabel?: string): Promise<void> {
   const w = window.open('', '_blank');
   if (!w) return;
-  w.document.write(html);
+  const bar = printLabel
+    ? `<p class="no-print" style="margin:0 0 16px"><button onclick="window.print()" style="font-size:16px;padding:10px 18px">${printLabel.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</button></p><style>@media print{.no-print{display:none}}</style>`
+    : '';
+  w.document.write(bar ? html.replace(/<body[^>]*>/i, (m) => m + bar) : html);
   w.document.close();
 }
 

@@ -7,6 +7,7 @@ import { amountOf, Banner, Btn, Card, Chips, Empty, Field, Info, ListItem, money
 import { confirm, notify } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
+import { NoAccess } from '@/ui/NoAccess';
 
 type How = PayMethod | 'later' | 'opening';
 const qtyText = (milli: number): string => scaledText(milli, 3);
@@ -34,7 +35,7 @@ export default function InventoryItemScreen() {
   const [perSale, setPerSale] = useState('1');
   const [low, setLow] = useState<string | null>(null);
 
-  if (!allowed) return <Screen><Empty text={t('money.not_allowed')} /></Screen>;
+  if (!allowed) return <NoAccess title={t('money.stock_title')} text={t('money.not_allowed')} />;
   if (!item) return <Screen><Empty text={t('common.none')} /></Screen>;
 
   const linked = extras.find((e) => e.inventory_item_id === item.id) ?? null;
