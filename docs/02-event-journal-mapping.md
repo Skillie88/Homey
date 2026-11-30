@@ -191,6 +191,11 @@ they happened (never stored). Bought 24, sold 7 → "17 / 24"; bought 12 more �
 * Refund of a credit balance: `Dr Guest receivable / Cr Cash` · `refund`. Refund of an unused deposit: `Dr Guest deposits / Cr Cash` · `refund`.
 * Cancellation: unposted nights simply never post; a kept deposit: `Dr Guest deposits / Cr Cancellation & no-show fees`.
 * No-show fee: `Dr Guest receivable | Platform receivable / Cr Cancellation & no-show fees` (deposit applied first).
+  The fee is what the guest owes for not arriving and the deposit pays it: deposit 5 000, fee 5 000 → nothing
+  owed, nothing left to give back; fee 3 000 → 2 000 of the deposit stays to give back; fee 8 000 → 3 000 owed.
+  The no-show screen asks only for the fee. Keeping part of the deposit as well is only possible for what the
+  fee left of it; more is refused with “The fee is already paid from the deposit. LKR 0 of it is left.”
+  (`deposit_used_by_fee`), so the kept deposit is never a second fee on top.
 * Void of any charge (before receipt) or credit note (after receipt): the exact reverse of the original
   entry, dated the original date unless that period is locked, linked by `reverses_entry_id`, reason mandatory.
 

@@ -22,6 +22,7 @@
   "refund_exceeds": "You cannot give back more than you are holding in this currency.",
   "exceeds_balance": "This is more than what is owed.",
   "deposit_too_small": "The deposit is smaller than this amount.",
+  "deposit_used_by_fee": "The fee is already paid from the deposit. {{amount}} of it is left.",
   "cancel_after_checkin": "The guest is already checked in. Shorten the stay instead.",
   "platform_needs_ota": "Only a booking platform can collect the payment.",
   "channel_locked_after_checkin": "The channel cannot be changed after check-in.",

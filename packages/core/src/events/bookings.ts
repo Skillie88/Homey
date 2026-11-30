@@ -4,7 +4,7 @@ import { addDays, assertDate, diffDays, nightsOf } from '../dates';
 import { type BookingSpan, type IcalBlockRow, explainIcalBlocks, matchBlocks } from '../ical';
 import { stableId } from '../ids';
 import { cr, dr, post, reverse } from '../ledger';
-import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, isCurrency } from '../money';
+import { BASE_CURRENCY, RATE_ONE, allocate, assertMinor, bps, formatMoney, isCurrency } from '../money';
 import { chargeCredits, loadPricing, priceCharge } from '../pricing';
 import { type PaymentModel, getRate, rateFor, requireRate, setRate } from './setup';
 import { applyCredits, depositBuckets, fxLines } from './settle';
@@ -578,7 +578,10 @@ export interface CancelInput {
   reason: string;
   /** Part of the deposit kept as a cancellation fee, per currency. The rest stays refundable. */
   keepDeposit?: Array<{ currency: string; amountMinor: number }>;
-  /** Fee charged on top (no-show): booked to the guest or, if the platform collects, the platform. */
+  /**
+   * Fee the guest owes for not arriving (no-show): booked to the guest or, if the platform collects,
+   * the platform. A deposit pays it first; only what is left of the deposit can still be kept.
+   */
   feeMinor?: number;
   noShow?: boolean;
 }
@@ -594,6 +597,7 @@ export function cancelBooking(ctx: Ctx, bookingId: string, input: CancelInput): 
     if (b.status !== 'confirmed') throw new DomainError('cancel_after_checkin', 'Shorten the stay instead of cancelling a checked-in booking');
     const date = ctx.today();
     const fees = acct(ctx, 'rev_fees');
+    const depositBefore = depositBuckets(ctx, bookingId);
 
     if (input.feeMinor && input.feeMinor > 0) {
       const fx = requireRate(ctx, b.currency, b.fx_rate_e6 > 0 ? b.fx_rate_e6 : null);
@@ -631,7 +635,12 @@ export function cancelBooking(ctx: Ctx, bookingId: string, input: CancelInput): 
     for (const keep of input.keepDeposit ?? []) {
       if (keep.amountMinor <= 0) continue;
       const held = depositBuckets(ctx, bookingId).find((d) => d.currency === keep.currency);
-      if (!held || held.txn < keep.amountMinor) throw new DomainError('deposit_too_small');
+      if (!held || held.txn < keep.amountMinor) {
+        // The fee is paid from the deposit first: keeping more of it would be a second fee on top.
+        const usedByFee = (input.feeMinor ?? 0) > 0 && depositBefore.some((d) => d.currency === keep.currency && d.txn > (held?.txn ?? 0));
+        if (usedByFee) throw new DomainError('deposit_used_by_fee', 'The fee is already paid from the deposit', { amount: formatMoney(held?.txn ?? 0, keep.currency, { compact: true }) });
+        throw new DomainError('deposit_too_small');
+      }
       const base = keep.amountMinor === held.txn ? held.value : Math.round((held.value * keep.amountMinor) / held.txn);
       post(ctx, {
         date,

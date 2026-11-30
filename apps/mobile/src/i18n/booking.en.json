@@ -42,6 +42,7 @@
   "cancel_reason": "Why is it cancelled?",
   "keep_deposit": "Deposit you keep as a fee",
   "no_show_fee": "No-show fee to charge",
+  "no_show_fee_hint": "The deposit pays this fee first. The rest can be given back.",
   "nights_line": "{{n}} × room night",
   "paid_by_platform": "Paid through {{channel}}",
   "not_on_bill": "Guest pays the driver",

@@ -128,12 +128,16 @@ export default function FolioScreen() {
     const reason = await promptText(t('booking.cancel_reason'), { danger: true, confirmLabel: noShow ? t('booking.no_show') : t('booking.cancel_booking') });
     if (!reason) return;
     let feeMinor: number | undefined;
+    const held = folio.deposits.map((d) => money(d.amount, d.currency)).join(' + ');
     if (noShow) {
-      const fee = await promptText(t('booking.no_show_fee'), { numeric: true, message: b.currency, initial: '0' });
+      // One question: what the guest owes for not arriving. The deposit pays it first, the rest stays to give back.
+      const message = held ? `${b.currency} · ${t('booking.deposit_held')}: ${held}. ${t('booking.no_show_fee_hint')}` : b.currency;
+      const fee = await promptText(t('booking.no_show_fee'), { numeric: true, message, initial: '0' });
       feeMinor = fee ? (amountOf(fee, b.currency) ?? 0) : 0;
     }
     const keepDeposit: Array<{ currency: string; amountMinor: number }> = [];
-    for (const d of folio.deposits) {
+    // A cancellation keeps part of the deposit as its fee; a no-show's fee is the question above.
+    for (const d of noShow ? [] : folio.deposits) {
       const keep = await promptText(t('booking.keep_deposit'), { numeric: true, message: `${t('booking.deposit_held')}: ${money(d.amount, d.currency)}`, initial: '0' });
       const minor = keep ? (amountOf(keep, d.currency) ?? 0) : 0;
       if (minor > 0) keepDeposit.push({ currency: d.currency, amountMinor: minor });
