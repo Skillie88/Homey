@@ -1,13 +1,14 @@
-import { BASE_CURRENCY, type ExtraItemRow, defaultExtraName, fromBase, getRate, listAllExtraItems, priceBasket, rateToDecimal, sellBasket } from '@homey/core';
+import { BASE_CURRENCY, type ExtraItemRow, defaultExtraName, fromBaseCovering, getRate, listAllExtraItems, previewSale, priceBasket, rateToDecimal, sellBasket } from '@homey/core';
 import { Stack, router, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, Pressable, View } from 'react-native';
 
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
-import { Banner, Btn, Card, Divider, Field, Info, Line, Row, Screen, Section, Txt, money } from '@/ui';
+import { Banner, Btn, Card, Divider, Info, Line, Row, Screen, Section, Txt, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
 import { ProductMenu } from '@/ui/ProductMenu';
-import { FOREIGN, RATE_FIELD, type TenderDraft, Tenders, TipCard, amountText, emptyTender, missingRateOf, paidOf, paymentFields, ratesOnScreen, realTenders } from '@/ui/Tenders';
+import { RateFields } from '@/ui/RateFields';
+import { FOREIGN, type TenderDraft, Tenders, TipCard, amountText, emptyTender, missingRateOf, paymentFields, ratesOnScreen, realTenders } from '@/ui/Tenders';
 import { useNumberCheck } from '@/ui/useNumbers';
 import { colors, icon, space } from '@/ui/theme';
 
@@ -39,11 +40,14 @@ export default function SaleScreen() {
   const dirty = lines.length > 0;
 
   const ratesE6 = useMemo(() => ratesOnScreen(rates), [rates]);
-  const paid = paidOf(tenders, ratesE6);
-  const short = total - paid;
-  const tip = paid > total ? paid - total : 0;
   const missingRate = missingRateOf(tenders, ratesE6);
   const foreignUsed = FOREIGN.filter((c) => tenders.some((x) => x.currency === c));
+  const saleRates = Object.fromEntries(foreignUsed.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]]));
+  // The core says what "Confirm sale" will book: what is short, the tip, and rounding that is no tip.
+  const pay = useQuery((c) => (step === 'pay' ? previewSale(c, { lines, tenders: realTenders(tenders), rates: saleRates }) : null), [step, key, JSON.stringify(tenders), JSON.stringify(saleRates)]);
+  const paid = pay?.paidBase ?? 0;
+  const short = pay?.short ?? total;
+  const tip = pay?.tip ?? 0;
 
   useEffect(() => {
     if (Platform.OS === 'web' || (!groupId && step === 'pick')) return;
@@ -74,7 +78,7 @@ export default function SaleScreen() {
   const sell = () => {
     if (!check(...paymentFields(tenders, rates))) return;
     const result = act(() =>
-      sellBasket(ctx, { lines, tenders: realTenders(tenders), rates: Object.fromEntries(foreignUsed.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]])) }),
+      sellBasket(ctx, { lines, tenders: realTenders(tenders), rates: saleRates }),
     );
     if (!result) return;
     setLast({ id: result.saleId, total: result.dueBase, tip: result.tip });
@@ -110,16 +114,14 @@ export default function SaleScreen() {
           <Row>
             {FOREIGN.filter((c) => ratesE6[c]).map((c) => (
               <Txt key={c} color={colors.muted}>
-                {t('booking.or_in', { amount: money(fromBase(total, c, ratesE6[c]), c) })}
+                {t('booking.or_in', { amount: money(fromBaseCovering(total, c, ratesE6[c]), c) })}
               </Txt>
             ))}
           </Row>
         </Card>
         <Section title={t('booking.sale_received')}>
           <Tenders tenders={tenders} onChange={setTenders} ratesE6={ratesE6} remaining={short} />
-          {foreignUsed.map((c) => (
-            <Field key={c} testID={`rate-${c}`} label={t('common.rate_for', { currency: c })} number={RATE_FIELD} value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
-          ))}
+          <RateFields currencies={foreignUsed} rates={rates} onChange={setRates} missing={missingRate} />
         </Section>
         <TipCard tip={tip} />
       </Screen>

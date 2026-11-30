@@ -7,21 +7,24 @@ import {
   diffDays,
   findOverlaps,
   findRepeatGuest,
+  getRate,
   guestStayCount,
   isDate,
   lastBooking,
   listChannels,
   listRooms,
   rateFor,
+  rateToDecimal,
   receiveDeposit,
   searchGuests,
+  stayGross,
   suggestRoom,
   channelId as channelIdOf,
   type PayMethod,
   type PaymentModel,
 } from '@homey/core';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useAction, useCtx, useQuery, useT } from '@/lib/app';
 import { resolveImportDraft } from '@/lib/cloud';
@@ -29,6 +32,8 @@ import { cloudConfig } from '@/lib/cloudSession';
 import { Banner, Btn, Card, Chips, DateField, Field, ListItem, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
 import { NUMBER_RULES, moneyRule, valueOf } from '@/ui/numbers';
+import { RateFields } from '@/ui/RateFields';
+import { RATE_FIELD, ratesOnScreen } from '@/ui/Tenders';
 import { useNumberCheck } from '@/ui/useNumbers';
 
 const ADULTS = { decimals: 0, min: 'positive', required: true } as const;
@@ -81,6 +86,8 @@ export default function NewBooking() {
   const [deposit, setDeposit] = useState('');
   const [depositCurrency, setDepositCurrency] = useState<string>(BASE_CURRENCY);
   const [depositMethod, setDepositMethod] = useState<PayMethod>('cash');
+  // Foreign money needs the day's rate; offline and never fetched there is none, so it is asked here.
+  const [depositRates, setDepositRates] = useState<Record<string, string>>(() => Object.fromEntries(['USD', 'EUR'].map((c) => [c, String(rateToDecimal(getRate(ctx, c) ?? 0) || '')])));
   const [notes, setNotes] = useState('');
 
   const channel = channels.find((c) => c.id === channelId);
@@ -111,8 +118,12 @@ export default function NewBooking() {
   const repeat = useQuery((c) => (!guest && (phone.replace(/\D/g, '').length >= 7 || (name.trim() && country.trim())) ? findRepeatGuest(c, { name, phone, country }) : null), [name, phone, country, guest]);
   const repeatStays = useQuery((c) => (repeat ? guestStayCount(c, repeat.id) : 0), [repeat]);
   const overlaps = useQuery((c) => (roomId && nights > 0 ? findOverlaps(c, roomId, checkIn, checkOut) : []), [roomId, checkIn, checkOut, nights]);
-  const rateMinor = amountOf(rate, currency) ?? 0;
-  const total = useMemo(() => rateMinor * Math.max(nights, 0), [rateMinor, nights]);
+  const rateMinor = valueOf(rate, moneyRule(currency), 0);
+  const depositForeign = depositCurrency !== BASE_CURRENCY;
+  const depositRate = depositForeign ? ratesOnScreen(depositRates)[depositCurrency] : undefined;
+  const depositMissingRate = depositForeign && !!deposit && !depositRate ? depositCurrency : undefined;
+  // Service charge and tax are added the way check-in will post them.
+  const total = useQuery((c) => stayGross(c, rateMinor, nights), [rateMinor, nights]);
 
   const pickGuest = (g: GuestRow) => {
     setGuest(g);
@@ -135,7 +146,7 @@ export default function NewBooking() {
 
   const save = async () => {
     const rateRule = { ...moneyRule(currency), required: true };
-    if (!check([rate, rateRule], [adults, ADULTS], [isOta ? commission : '', NUMBER_RULES.percent], [deposit, moneyRule(depositCurrency)])) return;
+    if (!check([rate, rateRule], [adults, ADULTS], [isOta ? commission : '', NUMBER_RULES.percent], [deposit, moneyRule(depositCurrency)], [depositForeign ? depositRates[depositCurrency] : '', RATE_FIELD])) return;
     if (overlaps.length > 0 && !(await confirm(t('booking.overlap_confirm'), { danger: true }))) return;
     const id = act(() =>
       ctx.db.tx(() => {
@@ -155,7 +166,7 @@ export default function NewBooking() {
           notes: notes.trim() || null,
         });
         const dep = amountOf(deposit, depositCurrency);
-        if (dep && dep > 0) receiveDeposit(ctx, { bookingId, amountMinor: dep, currency: depositCurrency, method: depositCurrency === BASE_CURRENCY ? depositMethod : 'cash' });
+        if (dep && dep > 0) receiveDeposit(ctx, { bookingId, amountMinor: dep, currency: depositCurrency, method: depositCurrency === BASE_CURRENCY ? depositMethod : 'cash', rateE6: depositRate });
         return bookingId;
       }),
     );
@@ -256,10 +267,12 @@ export default function NewBooking() {
 
       <Section title={`${t('booking.deposit_now')} (${t('common.optional')})`}>
         <MoneyField testID="deposit" label={t('common.amount')} currency={depositCurrency} value={deposit} onChangeText={setDeposit} placeholder="0" />
-        <Chips value={depositCurrency} options={CURRENCIES} onChange={setDepositCurrency} />
+        <Chips testID="deposit-currency" value={depositCurrency} options={CURRENCIES} onChange={setDepositCurrency} />
         {depositCurrency === BASE_CURRENCY ? (
           <Chips<PayMethod> value={depositMethod} options={(['cash', 'bank', 'card'] as PayMethod[]).map((m) => ({ value: m, label: t(`methods.${m}`) }))} onChange={setDepositMethod} />
-        ) : null}
+        ) : (
+          <RateFields currencies={[depositCurrency]} used={deposit ? [depositCurrency] : []} rates={depositRates} onChange={setDepositRates} missing={depositMissingRate} />
+        )}
       </Section>
       <Field label={`${t('common.notes')} (${t('common.optional')})`} value={notes} onChangeText={setNotes} multiline />
     </Screen>

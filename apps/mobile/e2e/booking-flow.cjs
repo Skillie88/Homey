@@ -139,6 +139,28 @@ const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).
   assert.match(await text('booking-Ben Carter'), /LKR 350/);
   await shot('today');
 
+  // ---- a stay 17 months ahead: checking it in asks first, "Cancel" leaves it booked.
+  // The deposit in euros asks for the rate on the form: this guesthouse knows no rate (no rates are served here).
+  await home();
+  await click('new-booking');
+  await fill('guest-name', 'Future Guest');
+  await fill('check-in', plus(520));
+  await fill('check-out', plus(522));
+  await fill('deposit', '50');
+  await click('deposit-currency-EUR');
+  await wait('rate-EUR');
+  assert.match(await page.locator('body').innerText(), /Enter today's exchange rate for EUR first\./);
+  await fill('rate-EUR', '330');
+  await click('save-booking');
+  await wait('check-in-btn');
+  assert.match(await page.locator('body').innerText(), /Deposit held\s+EUR 50/);
+  await click('check-in-btn');
+  await wait('dialog');
+  assert.equal(await text('dialog'), `This stay is from ${plus(520)} to ${plus(522)}. Check in anyway? Cancel Check in anyway`);
+  await click('dialog-cancel');
+  assert.match(await text('folio-header'), /Booked/);
+  await home();
+
   // ---- walk-in sale: paid above the bill shows the change line; afterwards a forgotten water is
   // added to the saved sale, and the payment follows (the tip stays)
   const rupees = (s) => Number(s.replace(/[^0-9.]/g, ''));

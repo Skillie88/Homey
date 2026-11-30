@@ -187,12 +187,61 @@ export function issueReceipt(ctx: Ctx, bookingId: string, opts: { language?: Lan
   });
 }
 
+/** Lines of `orig` that are still on the books (not voided by an earlier credit note or a change). */
+function liveLines(ctx: Ctx, orig: ReceiptPayload): ReceiptLine[] {
+  return orig.lines.filter((l) => !ctx.db.get("SELECT id FROM voids WHERE target_table = 'folio_lines' AND target_id = ?", [l.id]));
+}
+
+/** The newest receipt (not credit note) of a stay: the one that shows the bill as it stands. */
+function latestReceiptId(ctx: Ctx, bookingId: string): string | null {
+  return ctx.db.scalar<string | null>("SELECT id FROM receipts WHERE booking_id = ? AND kind = 'receipt' ORDER BY issued_at DESC, number DESC LIMIT 1", [bookingId], null);
+}
+
 /**
- * Correct an issued receipt. The original row is never touched: the chosen charges (default: all) are
- * reversed in the ledger and a credit note with the next number in the same series documents it.
+ * The lines a credit note can still take off this receipt: a stay's newest receipt (an older one was
+ * replaced by it), and only lines that are still on the books. Empty for a walk-in sale (changed on
+ * the sale itself), a credit note, or a receipt whose every line was credited.
+ */
+export function creditableLines(ctx: Ctx, receiptId: string): ReceiptLine[] {
+  const row = getReceipt(ctx, receiptId);
+  if (row.kind !== 'receipt' || !row.booking_id || latestReceiptId(ctx, row.booking_id) !== row.id) return [];
+  return liveLines(ctx, JSON.parse(row.payload_json) as ReceiptPayload);
+}
+
+export interface CreditNotePreview {
+  /** The chosen lines, as they stand on the receipt. */
+  lines: ReceiptLine[];
+  /** What comes off the guest's bill per currency (positive; platform-paid nights are not the guest's). */
+  credited: Array<{ currency: string; amount: number }>;
+  /** The guest's bill afterwards per currency: + still owed, − credit for the guest. Empty = nothing either way. */
+  balances: Array<{ currency: string; amount: number }>;
+}
+
+/** What a credit note for these lines would do to the guest's bill, before the owner confirms it. */
+export function previewCreditNote(ctx: Ctx, receiptId: string, lineIds: string[]): CreditNotePreview {
+  const wanted = new Set(lineIds);
+  const lines = creditableLines(ctx, receiptId).filter((l) => wanted.has(l.id));
+  const row = getReceipt(ctx, receiptId);
+  const off = new Map<string, number>();
+  for (const l of lines) if (!l.platformPaid) off.set(l.currency, (off.get(l.currency) ?? 0) + l.grossMinor);
+  const after = new Map<string, number>();
+  for (const b of row.booking_id ? getFolio(ctx, row.booking_id).balances : []) after.set(b.currency, (after.get(b.currency) ?? 0) + b.txn);
+  for (const [currency, amount] of off) after.set(currency, (after.get(currency) ?? 0) - amount);
+  return {
+    lines,
+    credited: [...off.entries()].filter(([, a]) => a !== 0).map(([currency, amount]) => ({ currency, amount })),
+    balances: [...after.entries()].filter(([, a]) => a !== 0).map(([currency, amount]) => ({ currency, amount })),
+  };
+}
+
+/**
+ * Correct an issued receipt. The original row is never touched: the charges the owner chose as wrong
+ * are reversed in the ledger and a credit note with the next number in the same series documents
+ * them; the rest of the stay stays in the books. `lineIds` left out means the whole receipt.
  */
 export function issueCreditNote(ctx: Ctx, receiptId: string, input: { reason: string; lineIds?: string[] }): ReceiptRow {
   if (!input.reason.trim()) throw new DomainError('reason_required');
+  if (input.lineIds && input.lineIds.length === 0) throw new DomainError('choose_lines');
   return ctx.db.tx(() => {
     const original = getReceipt(ctx, receiptId);
     if (original.kind !== 'receipt') throw new DomainError('not_a_receipt');
@@ -201,8 +250,7 @@ export function issueCreditNote(ctx: Ctx, receiptId: string, input: { reason: st
     if (!orig.booking) throw new DomainError('use_correct_sale');
     const booking = orig.booking;
     const wanted = new Set(input.lineIds ?? orig.lineIds);
-    const lines = orig.lines.filter((l) => wanted.has(l.id));
-    const live = lines.filter((l) => !ctx.db.get("SELECT id FROM voids WHERE target_table = 'folio_lines' AND target_id = ?", [l.id]));
+    const live = creditableLines(ctx, receiptId).filter((l) => wanted.has(l.id));
     if (live.length === 0) throw new DomainError('already_credited');
     for (const l of live) voidFolioLine(ctx, l.id, input.reason, { viaCreditNote: true });
 
@@ -224,9 +272,21 @@ export function issueCreditNote(ctx: Ctx, receiptId: string, input: { reason: st
       reason: input.reason.trim(),
       creditedLineIds: live.map((l) => l.id),
     }));
-    audit(ctx, 'issue', 'credit_note', row.id, { number: formatReceiptNumber(row.series, row.number), original: orig.number, reason: input.reason });
+    audit(ctx, 'issue', 'credit_note', row.id, { number: formatReceiptNumber(row.series, row.number), original: orig.number, reason: input.reason, lines: live.length, of: orig.lines.length });
     return row;
   });
+}
+
+/**
+ * A stay whose newest document is a credit note is being corrected: whatever was right must be put
+ * back on the bill (nights, extras) and a new receipt given, also after the guest has left.
+ * Null when there is nothing to finish. Credit notes of every version count, also whole receipts.
+ */
+export function bookingCorrection(ctx: Ctx, bookingId: string): { creditNoteId: string; number: string; originalNumber: string | null } | null {
+  const last = ctx.db.get<ReceiptRow>('SELECT * FROM receipts WHERE booking_id = ? ORDER BY issued_at DESC, number DESC LIMIT 1', [bookingId]);
+  if (!last || last.kind !== 'credit_note') return null;
+  const p = JSON.parse(last.payload_json) as ReceiptPayload;
+  return { creditNoteId: last.id, number: p.number, originalNumber: p.originalNumber ?? null };
 }
 
 export function getReceipt(ctx: Ctx, id: string): ReceiptRow {
@@ -248,7 +308,8 @@ export function verifyReceipt(row: Pick<ReceiptRow, 'payload_json' | 'sha256'>):
 
 // ---------------------------------------------------------------- rendering
 
-function lineLabel(l: ReceiptLine, lang: Lang): string {
+/** The name of a receipt line as the receipt prints it ("Room night", "Breakfast", "Discount (reason)"). */
+export function receiptLineLabel(l: ReceiptLine, lang: Lang): string {
   if (l.kind === 'night') return t(lang, 'receipt.night');
   if (l.kind === 'discount') return `${t(lang, 'receipt.discount')}${l.description ? ` (${l.description})` : ''}`;
   if (l.kind === 'fee') return t(lang, `receipt.${l.description === 'no_show_fee' ? 'no_show_fee' : 'cancellation_fee'}`);
@@ -281,7 +342,7 @@ function groupLines(p: ReceiptPayload): Group[] {
   const groups = new Map<string, Group>();
   for (const l of p.lines) {
     if (l.kind === 'ride' && l.grossMinor === 0) continue;
-    const label = lineLabel(l, p.language);
+    const label = receiptLineLabel(l, p.language);
     const key = [l.kind, label, l.unitPriceMinor, l.currency, l.platformPaid].join('|');
     const g = groups.get(key) ?? { label, qtyMilli: 0, unit: l.unitPriceMinor, gross: 0, currency: l.currency, platformPaid: l.platformPaid };
     g.qtyMilli += l.kind === 'discount' ? 0 : l.qtyMilli;

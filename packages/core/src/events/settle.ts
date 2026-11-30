@@ -80,6 +80,27 @@ export function allocateSettlement(sources: Source[], targets: Target[], rates: 
   };
 }
 
+/**
+ * The smallest amount of `currency` worth at least `baseMinor` LKR: what to ask for so the payment
+ * never falls short by a rounding (LKR 29,255.00 at 305 → USD 95.92, worth LKR 29,255.60).
+ */
+export function fromBaseCovering(baseMinor: number, currency: string, rateE6: number): number {
+  const minor = fromBase(baseMinor, currency, rateE6);
+  return toBase(minor, currency, rateE6) < baseMinor ? minor + 1 : minor;
+}
+
+/**
+ * Money received above what is due. Less than the smallest unit of the foreign money paid in is
+ * rounding, not a tip: USD 95.92 for LKR 29,255.00 at 305 is LKR 0.60 over, less than one US cent
+ * (LKR 3.05). It is booked like any other exchange difference (`fxLines`, FX loss / gain); what is
+ * bigger is a real overpayment (a tip, or a credit for the guest).
+ */
+export function splitOverpayment(over: number, tenders: Array<{ currency: string }>, rates: Record<string, number>): { tip: number; rounding: number } {
+  if (!(over > 0)) return { tip: 0, rounding: 0 };
+  const unit = Math.max(1, ...tenders.filter((t) => t.currency !== BASE_CURRENCY && rates[t.currency] > 0).map((t) => toBase(1, t.currency, rates[t.currency])));
+  return over < unit ? { tip: 0, rounding: over } : { tip: over, rounding: 0 };
+}
+
 /** Dr FX loss or Cr FX gain for a non-zero difference (positive = gain). */
 export function fxLines(ctx: Ctx, gain: number, dims: Pick<LineInput, 'bookingId' | 'channelId'> = {}): LineInput[] {
   if (gain === 0) return [];

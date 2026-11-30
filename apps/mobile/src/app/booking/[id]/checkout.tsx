@@ -7,13 +7,12 @@ import {
   addDiscount,
   checkOut,
   clearCheckoutDraft,
-  dueInBase,
-  fromBase,
+  fromBaseCovering,
   getFolio,
   getRate,
-  getRateInfo,
   issueReceipt,
   loadCheckoutDraft,
+  previewCheckout,
   rateToDecimal,
   saveCheckoutDraft,
   takePayment,
@@ -25,8 +24,9 @@ import { View } from 'react-native';
 import { useAction, useApp, useCtx, useQuery } from '@/lib/app';
 import { Banner, Btn, Card, Chips, Field, Line, MoneyField, Row, Screen, Section, Txt, amountOf, money } from '@/ui';
 import { confirm } from '@/ui/dialogs';
-import { FOREIGN, RATE_FIELD, type TenderDraft, Tenders, TipCard, emptyTender, paidOf, paymentFields, realTenders, tenderValue, typedRate } from '@/ui/Tenders';
-import { moneyRule } from '@/ui/numbers';
+import { RateFields } from '@/ui/RateFields';
+import { FOREIGN, type TenderDraft, Tenders, TipCard, emptyTender, paymentFields, ratesOnScreen, realTenders } from '@/ui/Tenders';
+import { moneyRule, valueOf } from '@/ui/numbers';
 import { useNumberCheck } from '@/ui/useNumbers';
 import { colors } from '@/ui/theme';
 
@@ -63,28 +63,18 @@ export default function CheckoutScreen() {
     return () => clearTimeout(timer);
   }, [ctx, id, tenders, rates, tip, tipCurrency, discount, discountReason, receiptLanguage]);
 
-  // Rates are typed in by the owner, not fetched: warn when the saved one is from an earlier day
-  // and the owner has not changed it on this screen.
-  const stale = useQuery((c) =>
-    FOREIGN.map((cur) => ({ cur, info: getRateInfo(c, cur) })).filter((x) => x.info && x.info.rateDate < c.today() && String(rateToDecimal(x.info.rateE6)) === (rates[x.cur] ?? '')),
-    [rates],
-  );
   const usesForeign = (cur: string) => folio.balances.some((x) => x.currency === cur) || tenders.some((x) => x.currency === cur && x.amount);
 
-  const ratesE6 = useMemo(() => {
-    const out: Record<string, number> = { LKR: 1_000_000 };
-    for (const c of FOREIGN) {
-      const n = typedRate(rates[c]);
-      if (n > 0) out[c] = Math.round(n * 1_000_000);
-    }
-    return out;
-  }, [rates]);
-  const discountMinor = amountOf(discount || '0', b.currency) ?? 0;
-  const due = dueInBase(folio, ratesE6) - tenderValue(discountMinor, b.currency, ratesE6);
-  const paid = paidOf(tenders, ratesE6);
-  const remaining = due - paid;
+  const ratesE6 = useMemo(() => ratesOnScreen(rates), [rates]);
+  // Only what the number rule takes reaches the preview; the field itself says what it refuses.
+  const discountMinor = valueOf(discount, moneyRule(b.currency), 0);
+  const typedRates = Object.fromEntries(FOREIGN.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]]));
+  // The core works out what "Confirm" will post (discount with its service charge and tax, deposits
+  // first, then the tenders); the screen only shows it.
+  const preview = useQuery((c) => previewCheckout(c, id, { discountMinor, tenders: realTenders(tenders), rates: typedRates }), [id, discountMinor, JSON.stringify(tenders), JSON.stringify(typedRates)]);
+  const { due, paid, remaining } = preview;
   // Paid above what is due: a tip, the owner's income (not a credit, no change handed back).
-  const tipOver = paid > 0 ? Math.max(0, paid - Math.max(due, 0)) : 0;
+  const tipOver = preview.tip;
   const missingRate = [...folio.balances.map((x) => x.currency), ...tenders.filter((x) => x.amount).map((x) => x.currency)].find((c) => c !== BASE_CURRENCY && !ratesE6[c]);
 
   const submit = async () => {
@@ -99,7 +89,7 @@ export default function CheckoutScreen() {
           takePayment(ctx, {
             bookingId: id,
             tenders: real,
-            rates: Object.fromEntries(FOREIGN.filter((c) => ratesE6[c]).map((c) => [c, ratesE6[c]])),
+            rates: typedRates,
             overpaidAsTip: true,
             tip: tipMinor > 0 ? { amountMinor: tipMinor, currency: tipCurrency, method: 'cash' } : undefined,
           });
@@ -140,7 +130,7 @@ export default function CheckoutScreen() {
         <Row>
           {FOREIGN.filter((c) => ratesE6[c]).map((c) => (
             <Txt key={c} testID={`due-${c}`} color={colors.muted}>
-              {t('booking.or_in', { amount: money(fromBase(Math.max(due, 0), c, ratesE6[c]), c) })}
+              {t('booking.or_in', { amount: money(fromBaseCovering(Math.max(due, 0), c, ratesE6[c]), c) })}
             </Txt>
           ))}
         </Row>
@@ -148,17 +138,7 @@ export default function CheckoutScreen() {
       </Card>
 
       <Section title={t('booking.rates_today')}>
-        <Row>
-          {FOREIGN.map((c) => (
-            <Field key={c} testID={`rate-${c}`} style={{ flex: 1, minWidth: 130 }} label={t('common.rate_for', { currency: c })} number={RATE_FIELD} value={rates[c] ?? ''} onChangeText={(v) => setRates({ ...rates, [c]: v })} selectTextOnFocus />
-          ))}
-        </Row>
-        {missingRate ? <Banner tone="danger" text={t('errors.missing_rate', { currency: missingRate })} /> : null}
-        {stale
-          .filter((x) => usesForeign(x.cur))
-          .map((x) => (
-            <Banner key={x.cur} text={t('booking.rate_stale', { currency: x.cur, date: x.info?.rateDate ?? '' })} />
-          ))}
+        <RateFields currencies={FOREIGN} used={FOREIGN.filter(usesForeign)} rates={rates} onChange={setRates} missing={missingRate} />
       </Section>
 
       <Section title={t('booking.paying_with')}>

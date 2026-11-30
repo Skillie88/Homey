@@ -9,6 +9,7 @@ import { type ReceiptLine, type ReceiptPayload, type ReceiptRow, formatReceiptNu
 import { chargeExtra } from './folio';
 import { restoreStock } from './inventory';
 import { type Tender, checkTender, tipIncomeLine } from './payments';
+import { fxLines, splitOverpayment } from './settle';
 import { type ExtraItemRow, getProperty, requireRate, setRate } from './setup';
 
 /**
@@ -42,6 +43,8 @@ export interface SaleResult {
   paidBase: number;
   /** LKR received above the basket, booked as tip income. */
   tip: number;
+  /** LKR above the basket by less than the smallest unit of the foreign money paid in: rounding (FX), not a tip. */
+  rounding: number;
 }
 
 export interface PricedBasketLine {
@@ -73,6 +76,30 @@ export function priceBasket(ctx: Ctx, lines: BasketLine[], date = ctx.today()): 
   return { lines: out, totalBase: out.reduce((s, l) => s + l.baseMinor, 0) };
 }
 
+/** The payment of a sale against `dueBase`: each tender at the rate of the payment, the tip and any rounding. */
+function salePayment(ctx: Ctx, dueBase: number, tenders: Tender[], rates: Record<string, number>, date: string) {
+  const rateOf = (currency: string) => (currency === BASE_CURRENCY ? RATE_ONE : (rates[currency] ?? requireRate(ctx, currency, null, date)));
+  const values = tenders.map((x) => toBase(x.amountMinor, x.currency, rateOf(x.currency)));
+  const paidBase = values.reduce((s, v) => s + v, 0);
+  const { tip, rounding } = splitOverpayment(paidBase - dueBase, tenders, Object.fromEntries(tenders.map((x) => [x.currency, rateOf(x.currency)])));
+  return { rateOf, values, paidBase, tip, rounding };
+}
+
+/**
+ * What "Confirm sale" will book for this basket and these tenders: the total, what is paid, what is
+ * still short, the tip and any rounding. The sale screens show these figures.
+ */
+export function previewSale(
+  ctx: Ctx,
+  input: { lines: BasketLine[]; tenders: Tender[]; rates?: Record<string, number>; date?: string },
+): { dueBase: number; paidBase: number; short: number; tip: number; rounding: number } {
+  const date = input.date ?? ctx.today();
+  const dueBase = input.lines.length > 0 ? priceBasket(ctx, input.lines, date).totalBase : 0;
+  const known = input.tenders.filter((x) => x.currency === BASE_CURRENCY || (input.rates?.[x.currency] ?? 0) > 0);
+  const { paidBase, tip, rounding } = salePayment(ctx, dueBase, known, input.rates ?? {}, date);
+  return { dueBase, paidBase, short: Math.max(0, dueBase - paidBase), tip, rounding };
+}
+
 /** Writes one sale: Dr money (each tender) / Cr revenue (each product) + Cr Tips (anything above). */
 function postSale(ctx: Ctx, input: { lines: BasketLine[]; tenders: Tender[]; rates: Record<string, number>; date: string }): SaleResult {
   if (input.lines.length === 0) throw new DomainError('empty_basket');
@@ -82,17 +109,15 @@ function postSale(ctx: Ctx, input: { lines: BasketLine[]; tenders: Tender[]; rat
   const saleId = ctx.newId();
   const charges = input.lines.map((l) => chargeExtra(ctx, { ...l, date, booking: null }));
   const dueBase = charges.reduce((s, c) => s + toBase(c.gross, c.currency, c.rateE6), 0);
-  const rateOf = (currency: string) => (currency === BASE_CURRENCY ? RATE_ONE : (input.rates[currency] ?? requireRate(ctx, currency, null, date)));
-  const values = input.tenders.map((x) => toBase(x.amountMinor, x.currency, rateOf(x.currency)));
-  const paidBase = values.reduce((s, v) => s + v, 0);
+  const { rateOf, values, paidBase, tip, rounding } = salePayment(ctx, dueBase, input.tenders, input.rates, date);
   // Nothing is left owing on a walk-in sale: there is no bill to carry it.
   if (paidBase < dueBase) throw new DomainError('sale_short', undefined, { amount: dueBase - paidBase });
-  const tip = paidBase - dueBase;
 
   const lines: LineInput[] = [
     ...input.tenders.map((x, i) => dr(moneyAccount(ctx, x.method, x.currency), x.amountMinor, { currency: x.currency, rateE6: rateOf(x.currency), base: values[i], cash: 'guest_receipt' })),
     ...charges.flatMap((c) => c.lines),
     ...(tip > 0 ? [tipIncomeLine(ctx, tip)] : []),
+    ...fxLines(ctx, rounding),
   ];
   post(ctx, { id: saleId, date, eventType: 'sale', sourceTable: 'sale', sourceId: saleId, lines });
   for (const c of charges) c.record(saleId);
@@ -116,7 +141,7 @@ function postSale(ctx: Ctx, input: { lines: BasketLine[]; tenders: Tender[]; rat
       created_at: ctx.now(),
     });
   });
-  return { saleId, dueBase, paidBase, tip };
+  return { saleId, dueBase, paidBase, tip, rounding };
 }
 
 /**
@@ -171,6 +196,8 @@ export interface SaleView {
   paidBase: number;
   /** LKR received above the total (tip income). */
   tip: number;
+  /** LKR received above the total by less than the smallest unit of the foreign money paid: rounding. */
+  rounding: number;
   /** False once the sale was changed (replaced by a new one) or cancelled. */
   live: boolean;
   /** The sale falls in a closed period: it cannot be changed any more. */
@@ -195,7 +222,10 @@ export function getSale(ctx: Ctx, saleId: string): SaleView {
        FROM payments WHERE property_id = ? AND entry_id = ? AND kind = 'sale' ORDER BY created_at, rowid`,
     [ctx.propertyId, saleId],
   );
-  const tip = -ctx.db.scalar<number>('SELECT COALESCE(SUM(base_minor), 0) FROM journal_lines WHERE entry_id = ? AND account_id = ?', [saleId, acct(ctx, 'rev_tips')], 0);
+  const credited = (key: string) => -ctx.db.scalar<number>('SELECT COALESCE(SUM(base_minor), 0) FROM journal_lines WHERE entry_id = ? AND account_id = ?', [saleId, acct(ctx, key)], 0);
+  const tip = credited('rev_tips');
+  // A walk-in sale has no exchange difference other than rounding of the foreign money paid in.
+  const rounding = credited('exp_fx');
   const paidBase = payments.reduce((s, p) => s + p.baseMinor, 0);
   const property = getProperty(ctx);
   const date = lines[0].service_date;
@@ -206,9 +236,10 @@ export function getSale(ctx: Ctx, saleId: string): SaleView {
     createdAt: lines[0].created_at,
     lines: lines.map(({ service_date: _d, created_at: _c, void_id: _v, ...l }) => l),
     payments,
-    totalBase: paidBase - tip,
+    totalBase: paidBase - tip - rounding,
     paidBase,
     tip: tip === 0 ? 0 : tip,
+    rounding: rounding === 0 ? 0 : rounding,
     live: lines.every((l) => l.void_id === null),
     locked: property.locked_through !== null && date <= property.locked_through,
   };
@@ -302,7 +333,7 @@ const defaultReason = (ctx: Ctx, key: 'sale_changed' | 'sale_cancelled') => t(ge
 export function correctionTenders(ctx: Ctx, saleId: string, lines: BasketLine[]): Tender[] {
   const sale = getSale(ctx, saleId);
   const due = priceBasket(ctx, withSalePrices(sale, lines), sale.date).totalBase;
-  let diff = sale.paidBase - (due + sale.tip);
+  let diff = sale.paidBase - (due + sale.tip + sale.rounding);
   const tenders = sale.payments.map((p) => ({ amountMinor: p.amountMinor, currency: p.currency, method: p.method, rateE6: p.rateE6, base: p.baseMinor }));
   if (diff < 0) {
     const lkr = tenders.find((x) => x.currency === BASE_CURRENCY);

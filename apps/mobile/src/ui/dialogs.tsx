@@ -98,7 +98,7 @@ export function DialogHost() {
             </Txt>
           ) : null}
           <View style={styles.actions}>
-            {current.kind !== 'notify' ? <Btn kind="ghost" label={t('common.cancel')} onPress={() => close(null)} style={{ flex: 1 }} /> : null}
+            {current.kind !== 'notify' ? <Btn testID="dialog-cancel" kind="ghost" label={t('common.cancel')} onPress={() => close(null)} style={{ flex: 1 }} /> : null}
             <Btn
               testID="dialog-ok"
               kind={current.danger ? 'danger' : 'primary'}
