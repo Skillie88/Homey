@@ -7,7 +7,12 @@
 --
 -- Now: grants_cloud is computed by Postgres from plan and status, cannot be written, and is what
 -- every gate reads: the functions below, the inbound-email function, /api/licence and the account page.
+--
+-- cancel_at: when the owner chose "stop at the end of the period" in Manage payment, the moment Cloud
+-- stops. Stripe keeps the subscription active until then; the account page and the app say until when.
 -- Idempotent: safe to run again.
+
+alter table public.subscriptions add column if not exists cancel_at timestamptz;
 
 alter table public.subscriptions
   add column if not exists grants_cloud boolean

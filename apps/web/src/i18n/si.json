@@ -170,6 +170,7 @@
     "status_canceled": "නවතා ඇත",
     "status_incomplete": "ගෙවීම බලාපොරොත්තුවෙන්",
     "renews": "ගෙවා ඇති කාලය",
+    "stops_on": "Cloud {{date}} දින නවතී; එතෙක් එය ක්‍රියා කරයි.",
     "role": "ඔබේ භූමිකාව",
     "plan_free": "අක්‍රියයි",
     "plan_cloud": "සක්‍රියයි",

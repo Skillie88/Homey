@@ -170,6 +170,7 @@
     "status_canceled": "Stopped",
     "status_incomplete": "Waiting for payment",
     "renews": "Paid until",
+    "stops_on": "Cloud stops on {{date}} and keeps working until then.",
     "role": "Your role",
     "plan_free": "Off",
     "plan_cloud": "On",

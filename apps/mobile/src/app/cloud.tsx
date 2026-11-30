@@ -168,7 +168,10 @@ export default function CloudScreen() {
     if (!licence) return t('cloud.state_off');
     if (licence.state === 'active' && payment === 'past_due') return t('cloud.state_payment_failed');
     if (!on && payment === 'unpaid') return t('cloud.state_payment_stopped');
-    if (licence.state === 'active') return t('cloud.state_active', { date: (licence.validUntil ?? '').slice(0, 10) });
+    // The paid period's end, not the token's own limit (at most 30 days ahead); older tokens have only validUntil.
+    const paidUntil = (licence.payload?.paidUntil ?? licence.validUntil ?? '').slice(0, 10);
+    if (licence.state === 'active' && licence.payload?.stopsAt) return t('cloud.state_ending', { date: licence.payload.stopsAt.slice(0, 10) });
+    if (licence.state === 'active') return t('cloud.state_active', { date: paidUntil });
     if (licence.state === 'grace') return t('cloud.state_grace', { date: (licence.graceUntil ?? '').slice(0, 10) });
     if (licence.state === 'lapsed' || licence.readOnlyReason === 'subscription_ended') return t('cloud.state_lapsed');
     return t('cloud.state_off');

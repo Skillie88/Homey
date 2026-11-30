@@ -13,6 +13,8 @@ export interface SubscriptionRow {
   plan: string | null;
   status: string | null;
   current_period_end: string | null;
+  /** The owner chose to stop: Cloud ends at this moment (Stripe keeps the subscription active until then). */
+  cancel_at: string | null;
   updated_at?: string;
   /** Cloud is on. Computed by Postgres from plan and status (0017); read, never written. */
   grants_cloud?: boolean | null;
@@ -118,12 +120,14 @@ export function rowFor(sub: Stripe.Subscription, propertyId: string, prices: Pri
     plan: planOf(sub, prices) ?? 'free',
     status: sub.status,
     current_period_end: periodEnd(sub),
+    // "Stop at the end of the period": older API versions set cancel_at_period_end only.
+    cancel_at: sub.cancel_at ? new Date(sub.cancel_at * 1000).toISOString() : sub.cancel_at_period_end ? periodEnd(sub) : null,
   };
 }
 
 const sameInstant = (a: string | null | undefined, b: string | null | undefined) => (a && b ? Date.parse(a) === Date.parse(b) : !a && !b);
 function sameRow(a: SubscriptionRow, b: SubscriptionRow): boolean {
-  return a.stripe_customer_id === b.stripe_customer_id && a.stripe_subscription_id === b.stripe_subscription_id && a.plan === b.plan && a.status === b.status && sameInstant(a.current_period_end, b.current_period_end);
+  return a.stripe_customer_id === b.stripe_customer_id && a.stripe_subscription_id === b.stripe_subscription_id && a.plan === b.plan && a.status === b.status && sameInstant(a.current_period_end, b.current_period_end) && sameInstant(a.cancel_at, b.cancel_at);
 }
 
 const isMissing = (e: unknown) => (e as { code?: string })?.code === 'resource_missing' || (e as { statusCode?: number })?.statusCode === 404;

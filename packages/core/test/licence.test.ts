@@ -106,6 +106,10 @@ describe('licence', () => {
     ]) {
       expect(buildLicencePayload({ propertyId: 'p', ...sub }, now)).toMatchObject({ plan: 'free', validUntil: now });
     }
+    // The screens say until when it is paid, and when it stops after "stop at the end of the period":
+    // the real period end, not the token's own 30-day limit.
+    expect(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2027-12-01T00:00:00.000Z', cancelAt: null }, now)).toMatchObject({ validUntil: '2027-01-31T00:00:00.000Z', paidUntil: '2027-12-01T00:00:00.000Z', stopsAt: null });
+    expect(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2027-01-20T00:00:00.000Z', cancelAt: '2027-01-20T00:00:00.000Z' }, now)).toMatchObject({ validUntil: '2027-01-20T00:00:00.000Z', paidUntil: '2027-01-20T00:00:00.000Z', stopsAt: '2027-01-20T00:00:00.000Z' });
     // End to end: what the server issues is what the phone accepts.
     const issued = signLicence(buildLicencePayload({ propertyId: 'p', plan: 'cloud', status: 'active', grantsCloud: true, currentPeriodEnd: '2027-02-01T00:00:00.000Z' }, now), PRIVATE);
     expect(verifyLicence(issued, PUBLIC, '2027-01-15T00:00:00Z', { propertyId: 'p' }).state).toBe('active');

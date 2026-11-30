@@ -16,7 +16,7 @@ test('first payment, every order of the three events, each delivered twice', asy
     }
     assert.deepEqual(
       { ...c.row(), updated_at: undefined },
-      { property_id: P, stripe_customer_id: 'cus_1', stripe_subscription_id: 'sub_1', plan: 'cloud', status: 'active', current_period_end: new Date((NOW + 30 * 86_400) * 1000).toISOString(), updated_at: undefined },
+      { property_id: P, stripe_customer_id: 'cus_1', stripe_subscription_id: 'sub_1', plan: 'cloud', status: 'active', current_period_end: new Date((NOW + 30 * 86_400) * 1000).toISOString(), cancel_at: null, updated_at: undefined },
     );
   }
 });

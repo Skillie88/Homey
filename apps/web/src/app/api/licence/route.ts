@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     if (!(await memberRole(env, propertyId, user.id))) return fail(403, 'not_a_member');
     const sub = await getSubscription(env, propertyId);
     const payload = buildLicencePayload(
-      { propertyId, plan: sub?.plan ?? null, status: sub?.status ?? null, grantsCloud: sub?.grants_cloud ?? null, currentPeriodEnd: sub?.current_period_end ?? null },
+      { propertyId, plan: sub?.plan ?? null, status: sub?.status ?? null, grantsCloud: sub?.grants_cloud ?? null, currentPeriodEnd: sub?.current_period_end ?? null, cancelAt: sub?.cancel_at ?? null },
       new Date().toISOString(),
     );
     return json({ token: signLicence(payload, signingKey), payload });

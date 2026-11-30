@@ -28,6 +28,10 @@ export interface LicencePayload {
   status: string;
   issuedAt: string;
   validUntil: string;
+  /** End of the paid period, for "paid until" (validUntil is at most 30 days away). Absent in older tokens and on plan "free". */
+  paidUntil?: string;
+  /** The owner chose to stop Cloud: it ends at this moment. Null when it renews. */
+  stopsAt?: string | null;
 }
 
 export const LICENCE_GRACE_DAYS = 30;
@@ -130,7 +134,7 @@ export function signLicence(payload: LicencePayload, privateKeyHex: string): str
  * Postgres (supabase/migrations/0017_cloud_payments.sql), the same value the server's gates read.
  */
 export function buildLicencePayload(
-  input: { propertyId: string; plan: string | null; status: string | null; grantsCloud: boolean | null | undefined; currentPeriodEnd: string | null },
+  input: { propertyId: string; plan: string | null; status: string | null; grantsCloud: boolean | null | undefined; currentPeriodEnd: string | null; cancelAt?: string | null },
   nowIso: string,
 ): LicencePayload {
   const now = Date.parse(nowIso);
@@ -140,7 +144,8 @@ export function buildLicencePayload(
     return { v: 1, propertyId: input.propertyId, plan: 'free', status: input.status ?? 'none', issuedAt: nowIso, validUntil: nowIso };
   }
   const validUntil = new Date(Math.min(periodEnd, now + LICENCE_GRACE_DAYS * DAY_MS)).toISOString();
-  return { v: 1, propertyId: input.propertyId, plan: input.plan as LicencePlan, status: input.status ?? 'none', issuedAt: nowIso, validUntil };
+  const stopsAt = input.cancelAt && Number.isFinite(Date.parse(input.cancelAt)) ? new Date(input.cancelAt).toISOString() : null;
+  return { v: 1, propertyId: input.propertyId, plan: input.plan as LicencePlan, status: input.status ?? 'none', issuedAt: nowIso, validUntil, paidUntil: new Date(periodEnd).toISOString(), stopsAt };
 }
 
 // ------------------------------------------------------------- device side

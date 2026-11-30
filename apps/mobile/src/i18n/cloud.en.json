@@ -15,6 +15,7 @@
   "start": "Start Cloud",
   "manage": "Manage payment",
   "state_active": "Cloud is on, paid until {{date}}.",
+  "state_ending": "Cloud is on until {{date}}, then it stops.",
   "state_payment_failed": "The payment could not be taken; Cloud keeps working while you fix it in Manage payment.",
   "state_payment_stopped": "The payment could not be taken, so Cloud has stopped; fix it in Manage payment.",
   "state_grace": "Could not check payment. Cloud keeps working until {{date}}.",

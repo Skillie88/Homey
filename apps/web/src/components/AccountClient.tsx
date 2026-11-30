@@ -22,6 +22,8 @@ interface PropertyView {
   /** Cloud is on: the row's grants_cloud, computed by the database (our price and a live status). */
   grantsCloud: boolean;
   currentPeriodEnd: string | null;
+  /** The owner chose to stop: Cloud ends then. */
+  cancelAt: string | null;
 }
 
 type Message = { tone: 'ok' | 'danger' | ''; text: string } | null;
@@ -51,11 +53,11 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
     if (ids.length === 0) return setProperties([]);
     const [props, subs] = await Promise.all([
       client.from('property').select('id, name').in('id', ids),
-      client.from('subscriptions').select('property_id, plan, status, grants_cloud, current_period_end').in('property_id', ids),
+      client.from('subscriptions').select('property_id, plan, status, grants_cloud, current_period_end, cancel_at').in('property_id', ids),
     ]);
     if (props.error) return setMessage({ tone: 'danger', text: t.error });
     const names = new Map(((props.data ?? []) as Array<{ id: string; name: string }>).map((p) => [p.id, p.name]));
-    const subById = new Map(((subs.data ?? []) as Array<{ property_id: string; plan: string | null; status: string | null; grants_cloud: boolean | null; current_period_end: string | null }>).map((s) => [s.property_id, s]));
+    const subById = new Map(((subs.data ?? []) as Array<{ property_id: string; plan: string | null; status: string | null; grants_cloud: boolean | null; current_period_end: string | null; cancel_at: string | null }>).map((s) => [s.property_id, s]));
     setProperties(
       rows.map((m) => ({
         id: m.property_id,
@@ -65,6 +67,7 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
         status: subById.get(m.property_id)?.status ?? null,
         grantsCloud: subById.get(m.property_id)?.grants_cloud === true,
         currentPeriodEnd: subById.get(m.property_id)?.current_period_end ?? null,
+        cancelAt: subById.get(m.property_id)?.cancel_at ?? null,
       })),
     );
   }, [client, session, t]);
@@ -191,6 +194,7 @@ export function AccountClient({ lang, t, pricing, cloud }: Props) {
               <dt>{t.role}</dt>
               <dd>{p.role}</dd>
             </dl>
+            {live && p.cancelAt ? <p className="small">{fill(t.stops_on, { date: p.cancelAt.slice(0, 10) })}</p> : null}
             {/* Stripe retries a failed renewal (past_due, Cloud on); after the last try it is unpaid (Cloud off) until it is fixed. */}
             {p.status === 'past_due' ? <div className="notice danger">{t.payment_failed}</div> : null}
             {p.status === 'unpaid' ? <div className="notice danger">{t.payment_failed_stopped}</div> : null}
