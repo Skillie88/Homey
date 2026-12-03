@@ -62,9 +62,9 @@ export function SiteHeader({ lang, labels, cloud }: { lang: Lang; labels: Dict['
         </Link>
         <nav className="topnav" aria-label={labels.main}>
           {links.map(([id, label]) => (
-            <Link key={id} href={`/${lang}#${id}`}>
+            <a key={id} href={`/${lang}#${id}`}>
               {label}
-            </Link>
+            </a>
           ))}
           <a href={demoUrl(lang)} data-testid="nav-demo">
             {labels.demo}
@@ -82,9 +82,9 @@ export function SiteHeader({ lang, labels, cloud }: { lang: Lang; labels: Dict['
       </div>
       <nav className="mobilenav" id="site-menu" ref={menuRef} aria-label={labels.main} hidden={!open} data-testid="menu">
         {links.map(([id, label]) => (
-          <Link key={id} href={`/${lang}#${id}`} onClick={() => setOpen(false)}>
+          <a key={id} href={`/${lang}#${id}`} onClick={() => setOpen(false)}>
             {label}
-          </Link>
+          </a>
         ))}
         <a href={demoUrl(lang)} onClick={() => setOpen(false)}>
           {labels.demo}

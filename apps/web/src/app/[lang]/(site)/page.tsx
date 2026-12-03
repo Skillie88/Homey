@@ -95,7 +95,7 @@ export default async function Home({ params }: { params: LangParams }) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: searchData(d.meta.description, faq) }} />
-      <section className="hero">
+      <section className="hero home-hero">
         <div className="wrap hero-in">
           <div className="hero-text">
             <h1>
@@ -106,7 +106,10 @@ export default async function Home({ params }: { params: LangParams }) {
                 <li key={point}>{point}</li>
               ))}
             </ul>
-            {download('hero-download', true)}
+            <div className="hero-actions">
+              {download('hero-download', true)}
+              {available ? <a className="btn ghost desktop-demo" href={demoHref}>{h.cta_demo}</a> : null}
+            </div>
           </div>
           <div className="phone" aria-hidden="true">
             {/* A real screen of the app in the visitor's language (apps/mobile/e2e/screens.cjs). */}
@@ -163,9 +166,9 @@ export default async function Home({ params }: { params: LangParams }) {
 
       <section className="band">
         <div className="wrap">
-          <h2 data-reveal>{h.screens_title}</h2>
+          <h2 id="screens-title" data-reveal>{h.screens_title}</h2>
         </div>
-        <div className="shots" data-reveal>
+        <div className="shots" role="region" aria-labelledby="screens-title" tabIndex={0} data-reveal>
           {shots.map(([name, caption]) => (
             <figure className="shot" key={name}>
               <img src={`/screens/${lang}/${name}.webp`} alt={caption} width={390} height={760} loading="lazy" decoding="async" />
@@ -227,7 +230,7 @@ export default async function Home({ params }: { params: LangParams }) {
       </section>
 
       <section className="band" id="faq">
-        <div className="wrap narrow">
+        <div className="wrap home-faq">
           <h2 data-reveal>{h.faq_title}</h2>
           <div className="faq">
             {faq.map((item) => (

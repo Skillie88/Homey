@@ -32,34 +32,36 @@ export function LegalDoc({ doc, d, lang, kind, template, children }: { doc: Lega
         </div>
       ) : null}
       {lang !== 'en' ? <div className="notice">{d.legal.english_only}</div> : null}
-      <div className="card">
-        <h2>{d.legal.summary_title}</h2>
+      <aside className="card legal-summary" aria-labelledby="legal-summary-title">
+        <h2 id="legal-summary-title">{d.legal.summary_title}</h2>
         <ul className="ticks">
           {points.map((point) => (
             <li key={point}>{point}</li>
           ))}
         </ul>
-      </div>
-      {children}
-      <div lang="en">
-        {doc.intro?.map((p) => (
-          <p key={p}>{p}</p>
-        ))}
-        {doc.sections.map((s) => (
-          <section key={s.h}>
-            <h2>{s.h}</h2>
-            {s.p?.map((p) => (
-              <p key={p}>{p}</p>
-            ))}
-            {s.li ? (
-              <ul>
-                {s.li.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        ))}
+      </aside>
+      <div className="legal-body">
+        {children}
+        <div lang="en">
+          {doc.intro?.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+          {doc.sections.map((s) => (
+            <section key={s.h}>
+              <h2>{s.h}</h2>
+              {s.p?.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+              {s.li ? (
+                <ul>
+                  {s.li.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ))}
+        </div>
       </div>
     </article>
   );
